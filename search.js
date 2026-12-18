@@ -1,3 +1,5 @@
+import { amount } from "./offers.js";
+import { micro, product } from "./metadata.js";
 import { rank } from "./rank.js";
 import { load } from "cheerio";
 import https from "node:https";
@@ -73,10 +75,12 @@ function download(u) {
     req.on("error", reject);
   });
 }
-async function page(url) {
+export async function page(url, restrictedHost) {
   for (let i = 0; i < 4; i++) {
-    let u = check(url),
-      r = await download(u);
+    let u = check(url);
+    if (restrictedHost && host(u) !== restrictedHost)
+      throw Error("Fremde Domain");
+    const r = await download(u);
     if (!r.next) return [u, load(r.html)];
     url = r.next;
   }
@@ -144,6 +148,7 @@ export async function search(s, q, read = page, analyze = false) {
         a = pick(s.link || "a[href]"),
         img = pick("img");
       rows.push({
+        meta: micro(c),
         description: desc.attr("content") || desc.text(),
         title: t.attr("content") || t.text(),
         price: p.attr("content") || p.text(),
@@ -169,6 +174,7 @@ export async function search(s, q, read = page, analyze = false) {
           typeof v.description === "string"
             ? load(v.description.slice(0, 16000), null, false).text()
             : "",
+        meta: product(v),
         title: v.name,
         link: v.url || o.url,
         img: img?.url || img,
@@ -210,11 +216,17 @@ export async function search(s, q, read = page, analyze = false) {
         ? prev.description
         : desc;
     map.set(url, {
+      ...v.meta,
+      ...prev,
       name,
       url,
       description,
       img: prev?.img || abs(v.img),
-      price: prev?.price || clean(v.price),
+      price: amount(prev?.price)
+        ? prev.price
+        : amount(v.meta?.price)
+          ? v.meta.price
+          : prev?.price || clean(v.price) || v.meta?.price,
     });
   }
   const result = { items: rank([...map.values()], q).slice(0, 60), path };

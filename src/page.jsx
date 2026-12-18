@@ -1,3 +1,4 @@
+import { comparisons, enrich } from "../offers.js";
 import { rank, compare } from "../rank.js";
 import React from "react";
 import { useState as state, useEffect, useRef } from "react";
@@ -186,6 +187,70 @@ function Thumb({ p }) {
     </div>
   );
 }
+function ProductDetails({ p, offers }) {
+  const availability =
+    Object.assign(Object.create(null), {
+      InStock: "Auf Lager",
+      OutOfStock: "Ausverkauft",
+      SoldOut: "Ausverkauft",
+      PreOrder: "Vorbestellbar",
+      BackOrder: "Nachbestellt",
+      Discontinued: "Eingestellt",
+    })[p.availability] || p.availability;
+  const attrs = [
+    p.color,
+    p.size,
+    p.material,
+    availability,
+    p.rating &&
+      "★ " +
+        p.rating +
+        "/" +
+        (p.bestRating || 5) +
+        (p.ratingCount ? " (" + p.ratingCount + ")" : ""),
+  ].filter(Boolean);
+  return (
+    <>
+      {attrs.length > 0 && <div className="attrs">{attrs.join(" · ")}</div>}
+      {offers && (
+        <details className="matches deals">
+          <summary>
+            {offers.length} Angebote ab {offers[0].price}
+          </summary>
+          {offers.map((o) => (
+            <a
+              key={o.url + o.shop}
+              href={o.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {o.shop} · {o.price} ↗
+            </a>
+          ))}
+          <div>Artikelpreise ohne Versand</div>
+        </details>
+      )}
+      {(p.gtin || p.mpn || p.sku || p.detailStatus) && (
+        <details className="matches">
+          <summary>Artikeldaten</summary>
+          {p.detailTitle && <div>{p.detailTitle}</div>}
+          {p.gtin && <div>GTIN · {p.gtin}</div>}
+          {p.mpn && <div>MPN · {p.mpn}</div>}
+          {p.sku && <div>SKU · {p.sku}</div>}
+          {p.ambiguous && <div>Variante nicht eindeutig</div>}
+          {p.detailStatus === "ok" && (
+            <div>
+              Details vom {new Date(p.checkedAt).toLocaleString("de-DE")}
+            </div>
+          )}
+          {p.detailStatus && p.detailStatus !== "ok" && (
+            <div>Keine zusätzlichen Daten verfügbar</div>
+          )}
+        </details>
+      )}
+    </>
+  );
+}
 export default function App() {
   let [groups, G] = state([demo]),
     [gid, I] = state("demo"),
@@ -194,6 +259,7 @@ export default function App() {
     [q, Q] = state("Deck"),
     [rows, R] = state(rank(products, "Deck")),
     [errors, E] = state([]),
+    [loadingDetails, D] = state(0),
     [busy, B] = state(false),
     [modal, M] = state(null),
     [test, T] = state(null),
@@ -333,6 +399,7 @@ export default function App() {
     H("");
     E([]);
     B(false);
+    D(0);
     seq.current++;
   }
   function edit(m) {
@@ -348,6 +415,7 @@ export default function App() {
   async function search(e) {
     e.preventDefault();
     let n = ++seq.current;
+    D(0);
     B(true);
     E([]);
     R([]);
@@ -361,7 +429,28 @@ export default function App() {
           let d = await query(s, term);
           if (seq.current != n) return;
           if (d.error) E((a) => [...a, { s, error: d.error }]);
-          else R((a) => [...a, ...d.items]);
+          else {
+            R((a) => [...a, ...d.items]);
+            const host = (v) => new URL(v).hostname.replace(/^www\./, "");
+            const jobs = d.items.filter((p) => host(p.url) === host(s.url));
+            D((count) => count + jobs.length);
+            async function enrichRows() {
+              for (const p of jobs) {
+                if (seq.current !== n) return;
+                let meta;
+                try {
+                  meta = await api("/api/details", { url: p.url, sid: s.id });
+                } catch {
+                  meta = { detailStatus: "unavailable" };
+                }
+                if (seq.current !== n) return;
+                const updated = rank([enrich(p, meta)], term)[0];
+                R((a) => a.map((x) => (x.id === p.id ? updated : x)));
+                D((count) => Math.max(0, count - 1));
+              }
+            }
+            void enrichRows();
+          }
         }),
       );
     if (seq.current == n) B(false);
@@ -375,6 +464,7 @@ export default function App() {
         : !money(a) - !money(b) || (money(a) - money(b)) * Number(sort),
     );
   else if (page === 0) list.sort(compare);
+  const deals = comparisons(rows);
   function field(k, label, placeholder, required = false) {
     return (
       <label>
@@ -648,6 +738,11 @@ export default function App() {
                 <ChevronDown />
               </div>
             </div>
+            {page === 0 && loadingDetails > 0 && (
+              <div className="progress">
+                Produktdetails werden ergänzt · noch {loadingDetails}
+              </div>
+            )}
             {!page &&
               errors.map(({ s, error }) => (
                 <button key={s.id} onClick={() => edit({ ...s, kind: "shop" })}>
@@ -671,6 +766,9 @@ export default function App() {
                       <div>
                         <b>{p.brand || p.name}</b>
                         {p.brand && <div>{p.name}</div>}
+                        {page === 0 && (
+                          <ProductDetails p={p} offers={deals.get(p)} />
+                        )}
                         {page === 0 && p.relevance?.total > 0 && (
                           <details className="matches">
                             <summary

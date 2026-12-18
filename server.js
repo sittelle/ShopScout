@@ -61,6 +61,16 @@ createServer(async (req, res) => {
       if (route === "/mcp") return await handleMcp(req, res, db, data);
       if (route === "/api/state")
         return res.end(JSON.stringify({ rev: db.write(data) }));
+      if (route === "/api/details") {
+        const s = db
+          .read()
+          .groups.flatMap((g) => g.shops)
+          .find((s) => s.id === data.sid);
+        const host = (v) => new URL(v).hostname.replace(/^www\./, "");
+        if (!s || host(s.url) !== host(data.url))
+          return res.writeHead(403).end("{}");
+        return res.end(JSON.stringify(await db.details(data.url)));
+      }
       if (route === "/api/search")
         return res.end(JSON.stringify(await search(data.shop, data.q)));
       return res.writeHead(404).end();

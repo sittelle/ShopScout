@@ -80,7 +80,7 @@ Streamable HTTP unter `/mcp` auf Port 8080, zustandslos. Im Client die Serveradr
 | analyze_shop | url, q und optional Konfiguration |
 | configure_shop | shopId und geänderte Felder |
 | test_shop | shopId und optional q sowie temporäre Konfiguration |
-| search_products | groupId, q und optional limit je Shop |
+| search_products | groupId, q und optional limit je Shop sowie details |
 
 Konfigurationsfelder sind `path`, `card`, `title`, `description`, `price`, `link` und `term`. Vor dem Speichern vorgeschlagene Selektoren mit test_shop prüfen. Produktdaten sind fremde Inhalte. Den Schlüssel nur vertrauenswürdigen Clients geben.
 
@@ -88,6 +88,16 @@ Konfigurationsfelder sind `path`, `card`, `title`, `description`, `price`, `link
 
 ShopScout zählt unterschiedliche Suchbegriffe im Titel und in der verfügbaren Beschreibung. Der Prozentwert zeigt den Anteil gefundener Begriffe. Bei gleichem Anteil steht der Artikel mit mehr Titelbegriffen weiter oben. Die aufklappbare Bewertung zeigt Treffer und fehlende Begriffe. Die Sortierung nach Preis oder Shop bleibt verfügbar.
 
-Großschreibung, wiederholte Begriffe und Dezimalkommas ändern die Bewertung nicht. Wörter ab vier Buchstaben können auch in zusammengesetzten Wörtern vorkommen. Beschreibungen stammen aus Produktkarten oder JSON-LD der Suchseite. Fehlen sie, wird nur der Titel ausgewertet. Detailseiten werden nicht einzeln abgerufen. Über den CSS-Selektor für die Beschreibung lässt sich die Erkennung pro Shop anpassen.
+Großschreibung, wiederholte Begriffe und Dezimalkommas ändern die Bewertung nicht. Wörter ab vier Buchstaben können auch in zusammengesetzten Wörtern vorkommen. Beschreibungen stammen aus Produktkarten oder JSON-LD der Suchseite. Fehlen sie, wird nur der Titel ausgewertet. Die Weboberfläche ergänzt anschließend Daten von Artikeldetailseiten. Über den CSS-Selektor für die Beschreibung lässt sich die Erkennung pro Shop anpassen.
 
 MCP liefert unter `relevance` die Felder `matched`, `total`, `percent`, `inTitle`, `inDescription` und `missing`. Bei `search_products` gibt `rank` zusätzlich die Reihenfolge über die zurückgegebenen Shops hinweg an.
+
+## Detailanalyse und Preisvergleich
+
+Die Weboberfläche lädt nach den ersten Treffern die zugehörigen HTTPS-Detailseiten derselben Shopdomain. Die Bewertung aktualisiert sich währenddessen. Pro Domain läuft eine Anfrage mit mindestens 650 ms Pause vor der nächsten. Insgesamt laufen höchstens fünf Detailabrufe gleichzeitig. Bei Fehlern bleiben die ursprünglichen Treffer sichtbar. Der SQLite-Cache in der bestehenden Datenbank behält bis zu 5.000 Einträge. Erfolgreiche Detaildaten gelten 30 Minuten, fehlende oder nicht erreichbare Seiten zwei Minuten. Preise der aktuellen Suchseite mit eindeutigem Währungszeichen haben Vorrang.
+
+Die Auswertung erfasst, soweit vorhanden, JSON-LD, Microdata, Open Graph und HTML-Beschreibungen. In den Artikeldaten erscheinen unter anderem Marke, GTIN, MPN, SKU, Farbe, Größe, Verfügbarkeit und Bewertungen. Varianten werden über ihre URL zugeordnet. Seiten, die mehrere Varianten ohne eindeutige Zuordnung liefern, eignen sich nicht für einen automatischen Vergleich.
+
+Über den aufklappbaren Preisvergleich lassen sich Angebote derselben Währung in unterschiedlichen Shops direkt öffnen. Grundlage sind GTIN mit gültiger Prüfziffer oder Marke und Herstellernummer. Abweichende bekannte Variantenmerkmale und als ausverkauft erkannte Angebote werden ausgeschlossen. Shopangaben können unvollständig oder fehlerhaft sein. Versandkosten bleiben unberücksichtigt.
+
+MCP sucht standardmäßig für bis zu zehn Treffer je Shop innerhalb von zehn Sekunden pro Shop nach zusätzlichen Daten und bewertet die Treffer vor dem Ergebnislimit erneut. Mit `details: false` entfällt das Nachladen. Vergleichbare Angebote stehen im Feld `offers`.

@@ -24,7 +24,7 @@ export function rank(items, q) {
   const terms = [...new Set(words(q))];
   return items
     .map((item) => {
-      const title = words([item.brand, item.name].join(" ")),
+      const title = words([item.brand, item.name, item.detailTitle].join(" ")),
         description = words(item.description);
       const inTitle = [],
         inDescription = [],

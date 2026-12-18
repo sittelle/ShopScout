@@ -476,3 +476,7 @@ details {
 .matches{margin:4px 0 0;font-size:13px;font-weight:400}
 .matches summary{font-weight:600}
 .matches p{margin:6px 0;max-height:160px;overflow:auto}
+.progress,.attrs{font-size:13px;color:#666;line-height:1.55}
+.progress{margin:0 0 12px}
+.deals summary{color:#176048;background:#e4f4e9;border-radius:6px;padding:4px 8px;width:fit-content}
+.deals a{display:block;color:#17513c;padding:6px 8px;margin:4px 0}

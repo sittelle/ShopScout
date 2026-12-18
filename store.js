@@ -1,3 +1,4 @@
+import { detailCache } from "./details.js";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { check } from "./search.js";
@@ -70,5 +71,5 @@ export function openStore(file) {
       );
     return data.rev + 1;
   }
-  return { read, write, close: () => db.close() };
+  return { read, write, details: detailCache(db), close: () => db.close() };
 }
