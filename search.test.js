@@ -1,0 +1,55 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { load } from "cheerio";
+import { external, search } from "./search.js";
+const url = "https://shop.example";
+const fixture = (html) => async (u) => [u, load(html)];
+test("Suchformular, relative Links, Preise und Duplikate", async () => {
+  const d = await search({ url }, "deck 8", async (u) => {
+    if (u.pathname === "/")
+      return [u, load('<form action="/find"><input name="s"></form>')];
+    assert.equal(u.searchParams.get("s"), "deck 8");
+    return [
+      u,
+      load(
+        '<div class="product"><a href="/abc"><h2>Deck</h2></a><span class="price">39 €</span></div>'.repeat(
+          2,
+        ),
+      ),
+    ];
+  });
+  assert.equal(d.items.length, 1);
+  assert.equal(d.items[0].url, url + "/abc");
+  assert.equal(d.items[0].price, "39 €");
+});
+test("Manuelle Selektoren", async () => {
+  const d = await search(
+    { url, path: "/find?q={q}", card: "li", title: "b", price: "i" },
+    "test",
+    fixture('<li><a href="/p"><b>Board</b></a><i>25 €</i></li>'),
+  );
+  assert.equal(d.items[0].name, "Board");
+});
+test("JSON-LD", async () => {
+  const d = await search(
+    { url, path: "/?q={q}" },
+    "test",
+    fixture(
+      '<script type="application/ld+json">{"@type":"Product","name":"Board","url":"/p","offers":{"price":24,"priceCurrency":"EUR"}}</script>',
+    ),
+  );
+  assert.equal(d.items[0].price, "24 EUR");
+});
+test("Lokale Adressen und fremde Suchdomains sperren", async () => {
+  for (let ip of [
+    "127.0.0.1",
+    "192.168.1.1",
+    "169.254.169.254",
+    "::1",
+    "::ffff:10.0.0.1",
+  ])
+    assert.equal(external(ip), false);
+  await assert.rejects(
+    search({ url, path: "https://other.example/?q={q}" }, "test"),
+  );
+});

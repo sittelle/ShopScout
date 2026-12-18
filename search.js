@@ -1,0 +1,191 @@
+import { load } from "cheerio";
+import https from "node:https";
+import dns from "node:dns";
+import ip from "ipaddr.js";
+function check(url) {
+  let u = new URL(url);
+  if (
+    u.protocol != "https:" ||
+    u.port ||
+    u.username ||
+    u.password ||
+    !/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(u.hostname) ||
+    /\.(local|internal|localhost|home|test)$/.test(u.hostname)
+  )
+    throw Error("Öffentliche HTTPS-Adresse erforderlich.");
+  return u;
+}
+export function external(address) {
+  return ip.process(address).range() === "unicast";
+}
+function lookup(host, options, cb) {
+  dns.lookup(host, { all: true }, (err, addresses) => {
+    if (err) return cb(err);
+    const a = addresses.filter((x) => external(x.address));
+    if (!a.length) return cb(Error("Adresse gesperrt"));
+    if (options.all) cb(null, a);
+    else cb(null, a[0].address, a[0].family);
+  });
+}
+function download(u) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(
+      u,
+      {
+        lookup,
+        agent: false,
+        signal: AbortSignal.timeout(7000),
+        headers: { Accept: "text/html", "User-Agent": "ShopScout/1.0" },
+      },
+      (res) => {
+        res.on("error", reject);
+        if (
+          res.statusCode >= 300 &&
+          res.statusCode < 400 &&
+          res.headers.location
+        ) {
+          resolve({ next: new URL(res.headers.location, u) });
+          res.destroy();
+          return;
+        }
+        if (
+          res.statusCode !== 200 ||
+          !res.headers["content-type"]?.includes("html")
+        ) {
+          reject(
+            Error("Keine Shopseite erhalten (HTTP " + res.statusCode + ")."),
+          );
+          res.destroy();
+          return;
+        }
+        let chunks = [],
+          n = 0;
+        res.on("data", (b) => {
+          if ((n += b.length) > 4000000) res.destroy(Error("Seite zu groß"));
+          else chunks.push(b);
+        });
+        res.on("end", () =>
+          resolve({ html: Buffer.concat(chunks).toString() }),
+        );
+      },
+    );
+    req.on("error", reject);
+  });
+}
+async function page(url) {
+  for (let i = 0; i < 4; i++) {
+    let u = check(url),
+      r = await download(u);
+    if (!r.next) return [u, load(r.html)];
+    url = r.next;
+  }
+  throw Error("Zu viele Weiterleitungen");
+}
+const host = (u) => u.hostname.replace(/^www\./, "");
+export async function search(s, q, read = page) {
+  let base = check(s.url),
+    path = s.path;
+  if (!q?.trim()) throw Error("Suchbegriff fehlt");
+  if (!path) {
+    let [u, $] = await read(base);
+    $("form input[name]").each((_, e) => {
+      let key = $(e).attr("name");
+      if (
+        path ||
+        !(
+          $(e).attr("type") == "search" ||
+          /^(q|s|query|search|keyword|search_query)$/i.test(key)
+        )
+      )
+        return;
+      let form = $(e).closest("form"),
+        a = new URL(form.attr("action") || u.href, u);
+      if (host(a) != host(u) || form.attr("method")?.toLowerCase() == "post")
+        return;
+      form.find("input[type=hidden][name]").each((_, el) => {
+        let k = $(el).attr("name");
+        if (!/token|csrf/i.test(k)) a.searchParams.set(k, $(el).val());
+      });
+      a.searchParams.set(key, "SCOUTQUERY");
+      path = a.href.replace("SCOUTQUERY", "{q}");
+    });
+    path ||= "/search?q={q}";
+  }
+  if (!path.includes("{q}")) throw Error("In der Suchadresse fehlt {q}.");
+  let target = check(
+    new URL(path.replaceAll("{q}", encodeURIComponent(q)), base),
+  );
+  if (host(target) != host(base))
+    throw Error("Suchadresse muss zum Shop gehören.");
+  let [u, $] = await read(target),
+    rows = [],
+    json = [];
+  let card =
+    s.card ||
+    '.product-card, .product-item, .product-box, .product, .product-tile, .card-wrapper, product-card, [itemtype*="schema.org/Product"], [data-product-id]';
+  $(card)
+    .slice(0, 80)
+    .each((_, el) => {
+      let c = $(el),
+        pick = (sel) => (c.is(sel) ? c : c.find(sel).first());
+      let t = pick(
+          s.title ||
+            '.product-name,.product-title,.product-item-link,.card__heading,h2,h3,[itemprop="name"]',
+        ),
+        p = pick(
+          s.price ||
+            '.price,.product-price,.money,[itemprop="price"],.price-item',
+        ),
+        a = pick(s.link || "a[href]"),
+        img = pick("img");
+      rows.push({
+        title: t.attr("content") || t.text(),
+        price: p.attr("content") || p.text(),
+        link: a.attr("href"),
+        label: a.attr("title"),
+        anchor: a.text(),
+        img: img.attr("data-src") || img.attr("src"),
+        alt: img.attr("alt"),
+      });
+    });
+  $('script[type="application/ld+json"]').each((_, el) => {
+    try {
+      json.push(JSON.parse($(el).html()));
+    } catch {}
+  });
+  function visit(v) {
+    if (!v || typeof v != "object") return;
+    if ([v["@type"]].flat().includes("Product")) {
+      let o = [v.offers].flat()[0] || {},
+        img = [v.image].flat()[0];
+      rows.push({
+        title: v.name,
+        link: v.url || o.url,
+        img: img?.url || img,
+        price: (o.price || o.lowPrice || "") + " " + (o.priceCurrency || ""),
+      });
+    } else Object.values(v).forEach(visit);
+  }
+  if (!s.card) visit(json);
+  let clean = (x) =>
+    String(x || "")
+      .replace(/&amp;/g, "&")
+      .replace(/&nbsp;/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 160);
+  function abs(x) {
+    try {
+      if (x) return check(new URL(clean(x), u)).href;
+    } catch {}
+  }
+  let map = new Map();
+  for (let v of rows) {
+    let name =
+        clean(v.title) || clean(v.label) || clean(v.alt) || clean(v.anchor),
+      url = abs(v.link);
+    if (name && url && (!map.has(url) || !map.get(url).price))
+      map.set(url, { name, url, img: abs(v.img), price: clean(v.price) });
+  }
+  return { items: [...map.values()].slice(0, 60), path };
+}
