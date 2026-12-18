@@ -147,5 +147,17 @@ test("MCP liefert sortierte Angebote aus zwei Shops", async () => {
   const p = JSON.parse(r.content[0].text)[0].items[0];
   assert.equal(p.relevance.percent, 100);
   assert.equal(p.offers[0].shop, "b");
+  const filtered = await client.callTool({
+    name: "search_products",
+    arguments: {
+      groupId: "one",
+      q: "Deck Ahorn",
+      filters: { allWords: true, maxPrice: 40 },
+    },
+  });
+  assert.deepEqual(
+    JSON.parse(filtered.content[0].text).map((row) => row.items.length),
+    [0, 1],
+  );
   await client.close();
 });

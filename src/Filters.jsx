@@ -1,0 +1,161 @@
+import React, { useState } from "react";
+import { SlidersHorizontal, ChevronDown } from "lucide-react";
+import { fields, options } from "../filters.js";
+import { amount } from "../offers.js";
+
+export default function Filters({ rows, f, set, reset, shop }) {
+  const [open, toggle] = useState(false);
+  const update = (patch) => set({ ...f, ...patch });
+  const count = Object.entries(f).filter(
+    ([k, v]) => k !== "allWords" && (Array.isArray(v) ? v.length : v !== ""),
+  ).length;
+  const currencies = [
+    ...new Set(
+      rows
+        .map((p) => amount(p.price)?.currency)
+        .filter(Boolean)
+        .concat(f.currency || []),
+    ),
+  ].sort();
+  const invalid =
+    f.minPrice !== "" &&
+    f.maxPrice !== "" &&
+    Number(f.minPrice) > Number(f.maxPrice);
+  return (
+    <div className="facets">
+      <div className="filterline">
+        <button
+          className="control"
+          aria-expanded={open}
+          aria-controls="attributes"
+          onClick={() => toggle(!open)}
+        >
+          <SlidersHorizontal />
+          Filter{count > 0 ? " (" + count + ")" : ""}
+          <ChevronDown />
+        </button>
+        <label className="allwords">
+          <input
+            type="checkbox"
+            checked={!!f.allWords}
+            onChange={(e) => update({ allWords: e.target.checked })}
+          />
+          Alle Suchwörter
+        </label>
+        {(shop || f.allWords || count > 0) && (
+          <button className="clear" onClick={reset}>
+            Zurücksetzen
+          </button>
+        )}
+      </div>
+      <div id="attributes" hidden={!open}>
+        {open && (
+          <>
+            {Object.entries(fields).map(([k, title]) => {
+              const selected = f[k] || [],
+                values = options(rows, k, selected);
+              if (!values.length) return null;
+              return (
+                <fieldset key={k}>
+                  <legend>{title}</legend>
+                  <div className="values">
+                    {values.map(({ value, count }) => {
+                      const active = selected.includes(value);
+                      return (
+                        <button
+                          key={value}
+                          aria-pressed={active}
+                          onClick={() =>
+                            update({
+                              [k]: active
+                                ? selected.filter((x) => x !== value)
+                                : [...selected, value],
+                            })
+                          }
+                        >
+                          {value} <span>{count}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              );
+            })}
+            <div className="limits">
+              {currencies.length > 0 && (
+                <>
+                  <label>
+                    Währung
+                    <select
+                      value={f.currency || ""}
+                      onChange={(e) =>
+                        update({
+                          currency: e.target.value,
+                          minPrice: "",
+                          maxPrice: "",
+                        })
+                      }
+                    >
+                      <option value="">Alle</option>
+                      {currencies.map((c) => (
+                        <option key={c}>{c}</option>
+                      ))}
+                    </select>
+                  </label>
+                  {["minPrice", "maxPrice"].map((k, i) => (
+                    <label key={k}>
+                      {i ? "Preis bis" : "Preis ab"}
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        inputMode="decimal"
+                        placeholder="Offen"
+                        value={f[k] ?? ""}
+                        onChange={(e) =>
+                          update({
+                            [k]: e.target.value,
+                            currency:
+                              f.currency ||
+                              (currencies.includes("EUR")
+                                ? "EUR"
+                                : currencies[0]),
+                          })
+                        }
+                      />
+                    </label>
+                  ))}
+                </>
+              )}
+              {(f.minRating || rows.some((p) => p.rating)) && (
+                <label>
+                  Bewertung
+                  <select
+                    value={f.minRating || ""}
+                    onChange={(e) => update({ minRating: e.target.value })}
+                  >
+                    <option value="">Alle</option>
+                    {[3, 4, 4.5, 5].map((n) => (
+                      <option key={n} value={n}>
+                        Ab {String(n).replace(".", ",")} ★
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+            {invalid && (
+              <div role="alert">
+                Der Mindestpreis liegt über dem Höchstpreis.
+              </div>
+            )}
+            <div className="hint">
+              Die Auswahl basiert auf den Angaben der Shops. Weitere Werte
+              können beim Laden hinzukommen.
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -473,10 +473,145 @@ details {
     flex-wrap: nowrap;
   }
 }
-.matches{margin:4px 0 0;font-size:13px;font-weight:400}
-.matches summary{font-weight:600}
-.matches p{margin:6px 0;max-height:160px;overflow:auto}
-.progress,.attrs{font-size:13px;color:#666;line-height:1.55}
-.progress{margin:0 0 12px}
-.deals summary{color:#176048;background:#e4f4e9;border-radius:6px;padding:4px 8px;width:fit-content}
-.deals a{display:block;color:#17513c;padding:6px 8px;margin:4px 0}
+.matches {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 400;
+}
+.matches summary {
+  font-weight: 600;
+}
+.matches p {
+  margin: 6px 0;
+  max-height: 160px;
+  overflow: auto;
+}
+.progress,
+.attrs {
+  font-size: 13px;
+  color: #666;
+  line-height: 1.55;
+}
+.progress {
+  margin: 0 0 12px;
+}
+.deals summary {
+  color: #176048;
+  background: #e4f4e9;
+  border-radius: 6px;
+  padding: 4px 8px;
+  width: fit-content;
+}
+.deals a {
+  display: block;
+  color: #17513c;
+  padding: 6px 8px;
+  margin: 4px 0;
+}
+.facets {
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+.filterline,
+.values,
+.allwords {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.filterline {
+  gap: 12px;
+}
+.filterline .control {
+  padding: 10px 34px 10px 38px;
+}
+.filterline .control[aria-expanded="true"] {
+  border-color: #e45922;
+  color: #ab390f;
+}
+.filterline .control[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.allwords {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 40px;
+}
+.allwords input {
+  accent-color: #c94c1c;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.clear {
+  color: #a63612;
+  font-size: 13px;
+  margin-left: auto;
+}
+#attributes {
+  background: white;
+  border: 1px solid #e3e3de;
+  border-radius: 14px;
+  padding: 18px;
+  margin-top: 10px;
+}
+.facets fieldset {
+  margin: 0 0 16px;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.facets legend,
+.limits label {
+  padding: 0;
+  font-weight: 600;
+  font-size: 13px;
+}
+.values {
+  margin-top: 7px;
+  max-height: 150px;
+  overflow: auto;
+}
+.values button {
+  border: 1px solid #deded9;
+  border-radius: 22px;
+  font-size: 13px;
+  padding: 8px 12px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.values button span {
+  font-weight: 400;
+}
+.values [aria-pressed="true"] {
+  color: white;
+  background: #292923;
+  border-color: #292923;
+}
+.limits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+  gap: 10px;
+}
+.limits input,
+.limits select {
+  display: block;
+  width: 100%;
+  font-size: 16px;
+  appearance: auto;
+  padding: 8px;
+  border: 1px solid #deded9;
+  border-radius: 8px;
+  margin-top: 5px;
+  font-weight: 400;
+}
+.facets .hint {
+  color: #65655f;
+  font-size: 13px;
+  margin-top: 10px;
+}
+.facets [role="alert"] {
+  color: #a2360f;
+  margin-top: 10px;
+}

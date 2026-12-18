@@ -1,3 +1,4 @@
+import { matches } from "./filters.js";
 import { comparisons, enrich } from "./offers.js";
 import { compare, rank } from "./rank.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -7,7 +8,7 @@ import { search } from "./search.js";
 import { id, name, url, config } from "./store.js";
 const q = z.string().trim().min(1).max(300);
 export function makeServer(db, run = search) {
-  const server = new McpServer({ name: "shopscout", version: "1.2.0" });
+  const server = new McpServer({ name: "shopscout", version: "1.3.0" });
   function tool(key, description, inputSchema, fn, write = false) {
     server.registerTool(
       key,
@@ -93,9 +94,25 @@ export function makeServer(db, run = search) {
       groupId: id,
       q,
       details: z.boolean().default(true),
+      filters: z
+        .object({
+          allWords: z.boolean().optional(),
+          brand: z.array(name).optional(),
+          size: z.array(name).optional(),
+          color: z.array(name).optional(),
+          material: z.array(name).optional(),
+          availability: z.array(name).optional(),
+          minRating: z.number().min(0).max(5).optional(),
+          currency: z
+            .enum(["EUR", "GBP", "USD", "CHF", "CAD", "AUD"])
+            .optional(),
+          minPrice: z.number().nonnegative().optional(),
+          maxPrice: z.number().nonnegative().optional(),
+        })
+        .optional(),
       limit: z.number().int().min(1).max(60).default(10),
     },
-    async ({ q, limit, details }, { group }) => {
+    async ({ q, limit, details, filters }, { group }) => {
       let queue = [...group.shops],
         out = [];
       async function worker() {
@@ -129,6 +146,7 @@ export function makeServer(db, run = search) {
               }
             }
             row.items = rank(items, q)
+              .filter((item) => matches(item, filters))
               .slice(0, limit)
               .map((item) => ({ ...item, shop: s.name, sid: s.id }));
           } catch (e) {
@@ -141,8 +159,8 @@ export function makeServer(db, run = search) {
         .flatMap((row) => row.items || [])
         .sort(compare)
         .forEach((item, index) => (item.relevance.rank = index + 1));
-      const matches = comparisons(out.flatMap((row) => row.items || []));
-      for (const [item, offers] of matches) item.offers = offers;
+      const offersByItem = comparisons(out.flatMap((row) => row.items || []));
+      for (const [item, offers] of offersByItem) item.offers = offers;
       return out;
     },
   );

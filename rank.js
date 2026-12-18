@@ -5,6 +5,7 @@ function words(value) {
       .normalize("NFKC")
       .toLowerCase()
       .replaceAll("ß", "ss")
+      .replace(/(\d)\s+(mm|cm|inch|zoll|kg|g|a)\b/g, "$1$2")
       .replace(/(?<=\d),(?=\d)/g, ".")
       .match(
         /\p{N}+(?:\.\p{N}+)?[\p{L}\p{M}]*|[\p{L}\p{M}]+[\p{L}\p{M}\p{N}]*/gu,

@@ -101,3 +101,17 @@ Die Auswertung erfasst, soweit vorhanden, JSON-LD, Microdata, Open Graph und HTM
 Über den aufklappbaren Preisvergleich lassen sich Angebote derselben Währung in unterschiedlichen Shops direkt öffnen. Grundlage sind GTIN mit gültiger Prüfziffer oder Marke und Herstellernummer. Abweichende bekannte Variantenmerkmale und als ausverkauft erkannte Angebote werden ausgeschlossen. Shopangaben können unvollständig oder fehlerhaft sein. Versandkosten bleiben unberücksichtigt.
 
 MCP sucht standardmäßig für bis zu zehn Treffer je Shop innerhalb von zehn Sekunden pro Shop nach zusätzlichen Daten und bewertet die Treffer vor dem Ergebnislimit erneut. Mit `details: false` entfällt das Nachladen. Vergleichbare Angebote stehen im Feld `offers`.
+
+## Ergebnisse filtern
+
+„Alle Suchwörter“ zeigt nur Treffer, bei denen alle unterschiedlichen Suchbegriffe in Marke, Titel oder Beschreibung gefunden wurden. Das gilt auch für nachgeladene Artikeldaten. Die Einstellung bleibt während der Sitzung bei einer neuen Suche aktiv. Die übrigen Filter werden bei einer neuen Suche zurückgesetzt.
+
+Unter „Filter“ erscheinen die verfügbaren Werte für Marke, Größe, Farbe, Material und Verfügbarkeit. Mehrere Werte eines Merkmals gelten alternativ, verschiedene Merkmale müssen gemeinsam zutreffen. Ein aktiver Filter schließt Artikel ohne die benötigten Angaben aus. Die Preisgrenzen gelten einschließlich der eingegebenen Werte für die ausgewählte Währung. Die Bewertung ist auf fünf Sterne umgerechnet.
+
+MCP akzeptiert bei `search_products` optional ein Objekt `filters`. Beispiel für alle Suchwörter, zwei Marken und ein Preislimit:
+
+```json
+{"allWords":true,"brand":["Spitfire","Bones"],"currency":"EUR","maxPrice":65}
+```
+
+Weitere optionale Felder sind `size`, `color`, `material`, `availability` (jeweils Listen), `minPrice` und `minRating`. Ohne Währungsangabe gelten MCP-Preisgrenzen in EUR.

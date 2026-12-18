@@ -1,3 +1,5 @@
+import Filters from "./Filters.jsx";
+import { matches, label } from "../filters.js";
 import { comparisons, enrich } from "../offers.js";
 import { rank, compare } from "../rank.js";
 import React from "react";
@@ -188,15 +190,7 @@ function Thumb({ p }) {
   );
 }
 function ProductDetails({ p, offers }) {
-  const availability =
-    Object.assign(Object.create(null), {
-      InStock: "Auf Lager",
-      OutOfStock: "Ausverkauft",
-      SoldOut: "Ausverkauft",
-      PreOrder: "Vorbestellbar",
-      BackOrder: "Nachbestellt",
-      Discontinued: "Eingestellt",
-    })[p.availability] || p.availability;
+  const availability = label("availability", p.availability);
   const attrs = [
     p.color,
     p.size,
@@ -264,6 +258,7 @@ export default function App() {
     [modal, M] = state(null),
     [test, T] = state(null),
     [filter, H] = state(""),
+    [facets, setFacets] = state({}),
     [sort, S] = state(""),
     [ready, A] = state(false),
     seq = useRef(0),
@@ -400,6 +395,7 @@ export default function App() {
     E([]);
     B(false);
     D(0);
+    setFacets((prev) => ({ allWords: prev.allWords }));
     seq.current++;
   }
   function edit(m) {
@@ -416,6 +412,7 @@ export default function App() {
     e.preventDefault();
     let n = ++seq.current;
     D(0);
+    setFacets((prev) => ({ allWords: prev.allWords }));
     B(true);
     E([]);
     R([]);
@@ -456,7 +453,13 @@ export default function App() {
     if (seq.current == n) B(false);
   }
   let all = page == 2 ? fav : rows,
-    list = all.filter((p) => !filter || p.sid == filter);
+    list = all.filter(
+      (p) => (!filter || p.sid == filter) && (page === 2 || matches(p, facets)),
+    );
+  const reset = () => {
+    H("");
+    setFacets({});
+  };
   if (sort)
     list.sort((a, b) =>
       sort == "shop"
@@ -464,7 +467,7 @@ export default function App() {
         : !money(a) - !money(b) || (money(a) - money(b)) * Number(sort),
     );
   else if (page === 0) list.sort(compare);
-  const deals = comparisons(rows);
+  const deals = comparisons(page === 0 ? list : []);
   function field(k, label, placeholder, required = false) {
     return (
       <label>
@@ -699,7 +702,13 @@ export default function App() {
           <>
             <div className="bar">
               <h2>
-                {page == 2 ? "Merkliste" : "Ergebnisse"} <em>{list.length}</em>
+                {page == 2 ? "Merkliste" : "Ergebnisse"}{" "}
+                <em>
+                  {list.length}
+                  {page === 0 && list.length !== rows.length
+                    ? " von " + rows.length
+                    : ""}
+                </em>
               </h2>
               {!page && gid == "demo" && <small>Demodaten</small>}
               <span style={{ flex: 1 }} />
@@ -738,6 +747,15 @@ export default function App() {
                 <ChevronDown />
               </div>
             </div>
+            {page === 0 && (
+              <Filters
+                rows={rows}
+                f={facets}
+                set={setFacets}
+                reset={reset}
+                shop={filter}
+              />
+            )}
             {page === 0 && loadingDetails > 0 && (
               <div className="progress">
                 Produktdetails werden ergänzt · noch {loadingDetails}
@@ -856,6 +874,17 @@ export default function App() {
                     "Noch keine Artikel gemerkt."
                   ) : busy ? (
                     "Shops werden durchsucht …"
+                  ) : rows.length ? (
+                    <>
+                      {loadingDetails
+                        ? "Bisher passt kein Artikel zu den Filtern."
+                        : "Kein Artikel passt zu den Filtern."}
+                      <button style={{ margin: "8px auto" }} onClick={reset}>
+                        Filter zurücksetzen
+                      </button>
+                    </>
+                  ) : errors.length ? (
+                    "Keine auswertbaren Ergebnisse. Bitte die Shopmeldungen prüfen."
                   ) : !group.shops.length ? (
                     <button onClick={() => P(1)}>Jetzt Shops hinzufügen</button>
                   ) : !q ? (
