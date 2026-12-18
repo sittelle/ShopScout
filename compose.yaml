@@ -3,12 +3,6 @@ services:
     build: .
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-8080}:8080"
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.services.shopscout.loadbalancer.server.port=8080"
-      - "traefik.docker.network=traefik-public"
-    networks:
-      - traefik-public
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
@@ -19,7 +13,3 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-
-networks:
-  traefik-public:
-    external: true
