@@ -1,3 +1,4 @@
+import { rank, compare } from "../rank.js";
 import React from "react";
 import { useState as state, useEffect, useRef } from "react";
 import {
@@ -191,7 +192,7 @@ export default function App() {
     [page, P] = state(0),
     [fav, F] = state([]),
     [q, Q] = state("Deck"),
-    [rows, R] = state(products),
+    [rows, R] = state(rank(products, "Deck")),
     [errors, E] = state([]),
     [busy, B] = state(false),
     [modal, M] = state(null),
@@ -328,7 +329,7 @@ export default function App() {
   function select(id) {
     I(id);
     Q(id == "demo" ? "Deck" : "");
-    R(id == "demo" ? products : []);
+    R(id == "demo" ? rank(products, "Deck") : []);
     H("");
     E([]);
     B(false);
@@ -353,14 +354,7 @@ export default function App() {
     H("");
     let term = q.trim();
     if (group.demo || gid == "demo")
-      R(
-        products.filter((p) =>
-          term
-            .toLowerCase()
-            .split(/\s+/)
-            .every((w) => (p.brand + " " + p.name).toLowerCase().includes(w)),
-        ),
-      );
+      R(rank(products, term).filter((p) => p.relevance.matched));
     else
       await Promise.all(
         group.shops.map(async (s) => {
@@ -380,6 +374,7 @@ export default function App() {
         ? a.shop.localeCompare(b.shop)
         : !money(a) - !money(b) || (money(a) - money(b)) * Number(sort),
     );
+  else if (page === 0) list.sort(compare);
   function field(k, label, placeholder, required = false) {
     return (
       <label>
@@ -643,7 +638,9 @@ export default function App() {
                   value={sort}
                   onChange={(e) => S(e.target.value)}
                 >
-                  <option value="">Standard</option>
+                  <option value="">
+                    {page === 2 ? "Standard" : "Relevanz"}
+                  </option>
                   <option value="1">Preis aufsteigend</option>
                   <option value="-1">Preis absteigend</option>
                   <option value="shop">Shop A–Z</option>
@@ -674,6 +671,41 @@ export default function App() {
                       <div>
                         <b>{p.brand || p.name}</b>
                         {p.brand && <div>{p.name}</div>}
+                        {page === 0 && p.relevance?.total > 0 && (
+                          <details className="matches">
+                            <summary
+                              style={{
+                                color: p.relevance.missing.length
+                                  ? "#86511c"
+                                  : "#186046",
+                              }}
+                            >
+                              {p.relevance.matched} von {p.relevance.total}{" "}
+                              Begriffen · {p.relevance.percent}%
+                            </summary>
+                            {p.relevance.inTitle.length > 0 && (
+                              <div>
+                                Im Titel · {p.relevance.inTitle.join(", ")}
+                              </div>
+                            )}
+                            {p.relevance.inDescription.length > 0 && (
+                              <div>
+                                In der Beschreibung ·{" "}
+                                {p.relevance.inDescription.join(", ")}
+                              </div>
+                            )}
+                            {p.relevance.missing.length > 0 && (
+                              <div>
+                                Nicht gefunden ·{" "}
+                                {p.relevance.missing.join(", ")}
+                              </div>
+                            )}
+                            <p>
+                              {p.description ||
+                                "Keine Beschreibung verfügbar. Nur der Titel wurde geprüft."}
+                            </p>
+                          </details>
+                        )}
                       </div>
                     </div>
                     <div className="seller">
@@ -790,6 +822,11 @@ export default function App() {
                       )}
                       {field("card", "Produktkarte", ".product")}
                       {field("title", "Artikelname", "h2")}
+                      {field(
+                        "description",
+                        "Beschreibung",
+                        ".product-description",
+                      )}
                       {field("price", "Preis", ".price")}
                       {field("link", "Link", "a[href]")}
                     </details>

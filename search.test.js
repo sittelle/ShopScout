@@ -65,3 +65,50 @@ test("Analyse liefert konkrete Selektor-Kandidaten", async () => {
   assert.equal(result.candidates[0].card, ".my-product");
   assert.ok(result.candidates[0].children.includes("span.price"));
 });
+import { rank } from "./rank.js";
+test("Abdeckung vor Titelanteil, Suchwörter zählen nur einmal", () => {
+  const r = rank(
+    [
+      { name: "Baker Deck" },
+      { name: "Baker", description: "Skateboarddeck 8.25" },
+      { name: "BAKER Deck 8.25" },
+    ],
+    "Baker DECK 8,25 baker",
+  );
+  assert.deepEqual(
+    r.map((x) => x.relevance.percent),
+    [100, 100, 67],
+  );
+  assert.equal(r[0].name, "BAKER Deck 8.25");
+  assert.deepEqual(r[1].relevance.inDescription, ["deck", "8.25"]);
+  assert.deepEqual(r[2].relevance.missing, ["8.25"]);
+  assert.equal(rank([{ name: "Deck 8.25" }], "8")[0].relevance.matched, 0);
+});
+test("JSON-LD ergänzt HTML-Treffer mit Beschreibung ohne Preisverlust", async () => {
+  const r = await search(
+    { url, path: "/?q={q}" },
+    "Baker Ahorn",
+    fixture(`<div class="product"><a href="/abc"><h2>Baker</h2></a><span class="price">39 €</span></div>
+ <script type="application/ld+json">{"@type":"Product","url":"/abc","name":"Baker","description":"<b>Ahorn</b>"}</script>`),
+  );
+  assert.equal(r.items.length, 1);
+  assert.equal(r.items[0].price, "39 €");
+  assert.equal(r.items[0].description, "Ahorn");
+  assert.equal(r.items[0].relevance.percent, 100);
+});
+test("Automatische und manuelle Beschreibung und Sortierung vor dem Limit", async () => {
+  const html = Array.from(
+    { length: 61 },
+    (_, i) =>
+      `<div class="product"><a href="/${i}"><h2>Deck</h2></a><div class="description">${i === 60 ? "Rot" : "Blau"}</div><p>Ahorn</p></div>`,
+  ).join("");
+  const s = { url, path: "/?q={q}" };
+  const r = await search(s, "Rot Deck", fixture(html));
+  assert.equal(r.items.length, 60);
+  assert.equal(r.items[0].url, url + "/60");
+  assert.equal(
+    (await search({ ...s, description: "p" }, "Ahorn", fixture(html))).items[0]
+      .relevance.percent,
+    100,
+  );
+});

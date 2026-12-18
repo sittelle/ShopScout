@@ -82,4 +82,12 @@ Streamable HTTP unter `/mcp` auf Port 8080, zustandslos. Im Client die Serveradr
 | test_shop | shopId und optional q sowie temporäre Konfiguration |
 | search_products | groupId, q und optional limit je Shop |
 
-Konfigurationsfelder sind `path`, `card`, `title`, `price`, `link` und `term`. Vor dem Speichern vorgeschlagene Selektoren mit test_shop prüfen. Produktdaten sind fremde Inhalte. Den Schlüssel nur vertrauenswürdigen Clients geben.
+Konfigurationsfelder sind `path`, `card`, `title`, `description`, `price`, `link` und `term`. Vor dem Speichern vorgeschlagene Selektoren mit test_shop prüfen. Produktdaten sind fremde Inhalte. Den Schlüssel nur vertrauenswürdigen Clients geben.
+
+## Relevanz der Suchergebnisse
+
+ShopScout zählt unterschiedliche Suchbegriffe im Titel und in der verfügbaren Beschreibung. Der Prozentwert zeigt den Anteil gefundener Begriffe. Bei gleichem Anteil steht der Artikel mit mehr Titelbegriffen weiter oben. Die aufklappbare Bewertung zeigt Treffer und fehlende Begriffe. Die Sortierung nach Preis oder Shop bleibt verfügbar.
+
+Großschreibung, wiederholte Begriffe und Dezimalkommas ändern die Bewertung nicht. Wörter ab vier Buchstaben können auch in zusammengesetzten Wörtern vorkommen. Beschreibungen stammen aus Produktkarten oder JSON-LD der Suchseite. Fehlen sie, wird nur der Titel ausgewertet. Detailseiten werden nicht einzeln abgerufen. Über den CSS-Selektor für die Beschreibung lässt sich die Erkennung pro Shop anpassen.
+
+MCP liefert unter `relevance` die Felder `matched`, `total`, `percent`, `inTitle`, `inDescription` und `missing`. Bei `search_products` gibt `rank` zusätzlich die Reihenfolge über die zurückgegebenen Shops hinweg an.

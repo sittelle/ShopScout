@@ -23,6 +23,7 @@ export const config = {
   path: optional.describe("Suchpfad mit {q}, etwa /search?q={q}"),
   card: optional.describe("CSS-Selektor der Produktkarte"),
   title: optional.describe("CSS-Selektor des Titels"),
+  description: optional.describe("CSS-Selektor der Artikelbeschreibung"),
   price: optional.describe("CSS-Selektor des Preises"),
   link: optional.describe("CSS-Selektor des Links"),
   term: optional.describe("Testbegriff"),

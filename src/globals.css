@@ -473,3 +473,6 @@ details {
     flex-wrap: nowrap;
   }
 }
+.matches{margin:4px 0 0;font-size:13px;font-weight:400}
+.matches summary{font-weight:600}
+.matches p{margin:6px 0;max-height:160px;overflow:auto}

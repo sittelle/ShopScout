@@ -1,3 +1,4 @@
+import { rank } from "./rank.js";
 import { load } from "cheerio";
 import https from "node:https";
 import dns from "node:dns";
@@ -132,6 +133,10 @@ export async function search(s, q, read = page, analyze = false) {
           s.title ||
             '.product-name,.product-title,.product-item-link,.card__heading,h2,h3,[itemprop="name"]',
         ),
+        desc = pick(
+          s.description ||
+            '.product-description,.product-short-description,.product-item-description,.product-desc,.short-description,.card__description,.description,[itemprop="description"]',
+        ),
         p = pick(
           s.price ||
             '.price,.product-price,.money,[itemprop="price"],.price-item',
@@ -139,6 +144,7 @@ export async function search(s, q, read = page, analyze = false) {
         a = pick(s.link || "a[href]"),
         img = pick("img");
       rows.push({
+        description: desc.attr("content") || desc.text(),
         title: t.attr("content") || t.text(),
         price: p.attr("content") || p.text(),
         link: a.attr("href"),
@@ -159,6 +165,10 @@ export async function search(s, q, read = page, analyze = false) {
       let o = [v.offers].flat()[0] || {},
         img = [v.image].flat()[0];
       rows.push({
+        description:
+          typeof v.description === "string"
+            ? load(v.description.slice(0, 16000), null, false).text()
+            : "",
         title: v.name,
         link: v.url || o.url,
         img: img?.url || img,
@@ -166,28 +176,48 @@ export async function search(s, q, read = page, analyze = false) {
       });
     } else Object.values(v).forEach(visit);
   }
-  if (!s.card) visit(json);
-  let clean = (x) =>
+  const cardCount = rows.length;
+  visit(json);
+  let clean = (x, max = 160) =>
     String(x || "")
       .replace(/&amp;/g, "&")
       .replace(/&nbsp;/g, " ")
       .replace(/\s+/g, " ")
       .trim()
-      .slice(0, 160);
+      .slice(0, max);
   function abs(x) {
     try {
-      if (x) return check(new URL(clean(x), u)).href;
+      if (x) return check(new URL(clean(x, 4096), u)).href;
     } catch {}
   }
   let map = new Map();
-  for (let v of rows) {
-    let name =
-        clean(v.title) || clean(v.label) || clean(v.alt) || clean(v.anchor),
-      url = abs(v.link);
-    if (name && url && (!map.has(url) || !map.get(url).price))
-      map.set(url, { name, url, img: abs(v.img), price: clean(v.price) });
+  for (let [index, v] of rows.entries()) {
+    const url = abs(v.link);
+    if (!url) continue;
+    const prev = map.get(url);
+    if (index >= cardCount && s.card && !prev) continue;
+    const name =
+      prev?.name ||
+      clean(v.title, 512) ||
+      clean(v.label) ||
+      clean(v.alt) ||
+      clean(v.anchor);
+    if (!name) continue;
+    const desc = clean(v.description, 4096);
+    const description =
+      prev?.description &&
+      (s.description || prev.description.length >= desc.length)
+        ? prev.description
+        : desc;
+    map.set(url, {
+      name,
+      url,
+      description,
+      img: prev?.img || abs(v.img),
+      price: prev?.price || clean(v.price),
+    });
   }
-  const result = { items: [...map.values()].slice(0, 60), path };
+  const result = { items: rank([...map.values()], q).slice(0, 60), path };
   if (analyze) {
     const counts = new Map();
     $("a[href]")
