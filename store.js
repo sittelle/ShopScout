@@ -1,0 +1,73 @@
+import { DatabaseSync } from "node:sqlite";
+import { z } from "zod";
+import { check } from "./search.js";
+export const id = z
+  .string()
+  .min(1)
+  .max(128)
+  .refine((v) => v !== "demo");
+export const name = z.string().trim().min(1).max(150);
+export const url = z
+  .string()
+  .max(2048)
+  .refine((v) => {
+    try {
+      check(v);
+      return true;
+    } catch {
+      return false;
+    }
+  }, "Öffentliche HTTPS-Adresse erforderlich");
+const optional = z.string().max(2048).optional();
+export const config = {
+  path: optional.describe("Suchpfad mit {q}, etwa /search?q={q}"),
+  card: optional.describe("CSS-Selektor der Produktkarte"),
+  title: optional.describe("CSS-Selektor des Titels"),
+  price: optional.describe("CSS-Selektor des Preises"),
+  link: optional.describe("CSS-Selektor des Links"),
+  term: optional.describe("Testbegriff"),
+};
+const shop = z.object({ id, name, url, ...config });
+const group = z.object({ id, name, shops: z.array(shop).max(100) });
+const favorite = z.object({
+  id: z.string(),
+  name: z.string(),
+  sid: z.string(),
+  shop: z.string(),
+  brand: z.string().optional(),
+  art: z.number().optional(),
+  price: z.string().optional(),
+  url: url.optional(),
+  img: url.optional(),
+});
+const schema = z.object({
+  groups: z.array(group).max(200),
+  fav: z.array(favorite).max(5000),
+});
+export function openStore(file) {
+  const db = new DatabaseSync(file);
+  db.exec(`CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY, rev INTEGER NOT NULL, value TEXT NOT NULL);
+ INSERT OR IGNORE INTO state VALUES(1,0,'{"groups":[],"fav":[]}')`);
+  function read() {
+    let row = db.prepare("SELECT * FROM state WHERE id=1").get();
+    return { ...JSON.parse(row.value), rev: row.rev };
+  }
+  function write(data) {
+    let v = schema.parse(data),
+      ids = [...v.groups, ...v.groups.flatMap((g) => g.shops)].map((i) => i.id);
+    if (new Set(ids).size !== ids.length) throw Error("Doppelte ID");
+    let body = JSON.stringify(v);
+    if (Buffer.byteLength(body) > 4000000)
+      throw Error("Speicherlimit erreicht");
+    let result = db
+      .prepare("UPDATE state SET value=?,rev=rev+1 WHERE id=1 AND rev=?")
+      .run(body, z.number().int().parse(data.rev));
+    if (!result.changes)
+      throw Object.assign(
+        Error("Daten wurden zeitgleich geändert. Bitte neu laden."),
+        { status: 409 },
+      );
+    return data.rev + 1;
+  }
+  return { read, write, close: () => db.close() };
+}

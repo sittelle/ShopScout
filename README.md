@@ -22,7 +22,7 @@ BIND_ADDRESS=192.168.1.10
 PORT=8080
 ```
 
-Danach erneut `docker compose up -d` ausführen und die eingestellte Adresse im Browser öffnen. Standardmäßig ist der Dienst nur auf dem Host erreichbar. Die Anwendung hat keine Anmeldung. Für Fernzugriff VPN oder einen Reverse Proxy mit Authentifizierung und TLS verwenden.
+Danach erneut `docker compose up -d` ausführen und die eingestellte Adresse im Browser öffnen. Standardmäßig ist der Dienst nur auf dem Host erreichbar. Für die Anmeldung den Zugriffsschlüssel aus dem Container verwenden. Für Fernzugriff VPN oder einen Reverse Proxy mit Authentifizierung und TLS verwenden.
 
 ## Eigene Shops
 
@@ -31,9 +31,9 @@ Danach erneut `docker compose up -d` ausführen und die eingestellte Adresse im 
 3. Bei Bedarf unter **Manuelle Konfiguration** den Suchpfad eintragen, etwa `/suche?q={q}`. Der Platzhalter steht für den Suchbegriff. Beispiel für CSS-Selektoren einer Produktkarte mit Titel, Preis und Link ist `.product`, `h2`, `.price` und `a[href]`.
 4. Speichern und in der Gruppe **Suchen** auswählen.
 
-Die Skateshop-Demo ist fiktiv. Gruppen und Merkliste liegen im lokalen Browserspeicher je Browser und Adresse. Ein Wechsel der Adresse zeigt einen separaten Datenbestand. Suchbegriffe gehen an die Shops, Produktbilder lädt der Browser direkt.
+Die Skateshop-Demo ist fiktiv. Gruppen und Merkliste liegen gemeinsam in SQLite. Bisherige Daten können im ursprünglichen Browser unter derselben Adresse nach der Anmeldung importiert werden. Die lokale Kopie bleibt erhalten. Suchbegriffe gehen an die Shops, Produktbilder lädt der Browser direkt.
 
-Die Suche unterstützt öffentliche HTTPS-Seiten mit GET-Formularen, HTML-Produktkarten oder JSON-LD. Sie liest die erste Ergebnisseite mit maximal 60 Artikeln je Shop. Rein dynamische Seiten, Anmeldungen und Bot-Schutz können die Erkennung verhindern. Preise werden ohne Währungsumrechnung sortiert. Keine KI- oder MCP-Anbindung.
+Die Suche unterstützt öffentliche HTTPS-Seiten mit GET-Formularen, HTML-Produktkarten oder JSON-LD. Sie liest die erste Ergebnisseite mit maximal 60 Artikeln je Shop. Rein dynamische Seiten, Anmeldungen und Bot-Schutz können die Erkennung verhindern. Preise werden ohne Währungsumrechnung sortiert. Ein externes KI-System kann die MCP-Tools aufrufen. Es ist kein KI-Modell im Container enthalten.
 
 ## Betrieb
 
@@ -45,3 +45,41 @@ docker compose down
 ```
 
 Der letzte Befehl stoppt und entfernt den Container. Für lokale Entwicklung mit Node.js 24 nacheinander `npm ci`, `npm test`, `npm run build` und `npm start` ausführen. Beim direkten Start lauscht Node auf allen Schnittstellen an Port 8080.
+
+## SQLite und Anmeldung
+
+Das Image `ghcr.io/sittelle/shopscout:latest` verwendet `/data` für SQLite und den automatisch erzeugten Schlüssel. Für dauerhaft zugeordnete Daten vor dem ersten Start eine Datei `compose.override.yaml` neben der mitgelieferten Compose-Datei anlegen.
+
+```yaml
+services:
+  shopscout:
+    volumes:
+      - shopscout-data:/data
+volumes:
+  shopscout-data:
+```
+
+Ohne diesen Eintrag erstellt Docker ein anonymes Volume, das nach `docker compose down` beim nächsten Start nicht automatisch wieder zugeordnet wird. Bind-Mounts benötigen Schreibrechte für UID 1000. Den Container vor einem Backup stoppen und das gesamte Datenverzeichnis sichern. Für den direkten Node-Start ist der Standardpfad `./data`.
+
+```sh
+docker compose up -d --build
+docker compose exec shopscout cat /data/token
+```
+
+Den Schlüssel privat aufbewahren. Weboberfläche und MCP teilen sich denselben Vollzugriff. Alternativ einen zufälligen Wert über `SHOPSCOUT_TOKEN` setzen (24 bis 256 druckbare ASCII-Zeichen ohne Leerzeichen). Diese Variable hat Vorrang vor der Datei. Die Weboberfläche hält den Schlüssel im Sitzungsspeicher des Tabs. Bei parallelen Änderungen kann ein Speicherkonflikt entstehen. Ungespeicherte Eingaben sichern und die Seite neu laden.
+
+## MCP
+
+Streamable HTTP unter `/mcp` auf Port 8080, zustandslos. Im Client die Serveradresse und den HTTP-Header `Authorization: Bearer <Zugriffsschlüssel>` hinterlegen. Außerhalb von localhost HTTPS verwenden und Host und Authorization im Proxy durchreichen. Clients mit zwingender OAuth-Anmeldung benötigen eine separate Authentifizierungslösung. Der Server stellt selbst keinen OAuth-Anbieter bereit.
+
+| Tool | Eingabe |
+| --- | --- |
+| list_groups | keine |
+| create_group | name |
+| add_shop | groupId, name, url und optional Konfiguration |
+| analyze_shop | url, q und optional Konfiguration |
+| configure_shop | shopId und geänderte Felder |
+| test_shop | shopId und optional q sowie temporäre Konfiguration |
+| search_products | groupId, q und optional limit je Shop |
+
+Konfigurationsfelder sind `path`, `card`, `title`, `price`, `link` und `term`. Vor dem Speichern vorgeschlagene Selektoren mit test_shop prüfen. Produktdaten sind fremde Inhalte. Den Schlüssel nur vertrauenswürdigen Clients geben.

@@ -53,3 +53,15 @@ test("Lokale Adressen und fremde Suchdomains sperren", async () => {
     search({ url, path: "https://other.example/?q={q}" }, "test"),
   );
 });
+test("Analyse liefert konkrete Selektor-Kandidaten", async () => {
+  const result = await search(
+    { url, path: "/?q={q}" },
+    "board",
+    fixture(
+      '<div class="my-product"><a href="/abc"><h3 class="title">Board</h3></a><span class="price">39 €</span></div>',
+    ),
+    true,
+  );
+  assert.equal(result.candidates[0].card, ".my-product");
+  assert.ok(result.candidates[0].children.includes("span.price"));
+});

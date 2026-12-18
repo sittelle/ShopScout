@@ -1,6 +1,25 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { search } from "./search.js";
+import { mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { openStore } from "./store.js";
+import { handleMcp } from "./mcp.js";
+const dir = process.env.DATA_DIR || "./data";
+mkdirSync(dir, { recursive: true });
+const file = dir + "/token";
+if (!process.env.SHOPSCOUT_TOKEN && !existsSync(file))
+  writeFileSync(file, randomBytes(32).toString("hex") + "\n", {
+    mode: 0o600,
+    flag: "wx",
+  });
+const token = process.env.SHOPSCOUT_TOKEN || readFileSync(file, "utf8").trim();
+if (!/^[!-~]{24,256}$/.test(token))
+  throw Error(
+    "SHOPSCOUT_TOKEN benötigt 24–256 ASCII-Zeichen ohne Leerzeichen.",
+  );
+const expected = Buffer.from("Bearer " + token);
+const db = openStore(dir + "/shopscout.sqlite");
 createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader(
@@ -9,21 +28,42 @@ createServer(async (req, res) => {
   );
   try {
     if (req.url === "/health") return res.end("ok");
-    if (req.method === "POST" && req.url === "/api/search") {
+    const route = req.url;
+    if (route === "/mcp" || route.startsWith("/api/")) {
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Content-Type", "application/json");
+      const key = Buffer.from(req.headers.authorization || "");
+      if (key.length !== expected.length || !timingSafeEqual(key, expected))
+        return res
+          .writeHead(401, { "WWW-Authenticate": "Bearer" })
+          .end(JSON.stringify({ error: "Zugriffsschlüssel erforderlich" }));
+      const origin = req.headers.origin;
       if (
-        !req.headers["content-type"]?.startsWith("application/json") ||
-        req.headers["sec-fetch-site"] === "cross-site"
+        origin &&
+        origin !== "https://" + req.headers.host &&
+        origin !== "http://" + req.headers.host
       )
         return res.writeHead(403).end();
-      res.setHeader("Content-Type", "application/json");
+      if (route === "/api/state" && req.method === "GET")
+        return res.end(JSON.stringify(db.read()));
+      if (req.method !== "POST")
+        return res.writeHead(405, { Allow: "POST" }).end();
+      if (!req.headers["content-type"]?.startsWith("application/json"))
+        return res.writeHead(415).end();
       let body = "";
       req.setEncoding("utf8");
       for await (const b of req) {
         body += b;
-        if (body.length > 16384) return res.writeHead(413).end();
+        if (body.length > (route === "/api/state" ? 4200000 : 65536))
+          return res.writeHead(413).end();
       }
-      let { shop, q } = JSON.parse(body);
-      return res.end(JSON.stringify(await search(shop, q)));
+      const data = JSON.parse(body);
+      if (route === "/mcp") return await handleMcp(req, res, db, data);
+      if (route === "/api/state")
+        return res.end(JSON.stringify({ rev: db.write(data) }));
+      if (route === "/api/search")
+        return res.end(JSON.stringify(await search(data.shop, data.q)));
+      return res.writeHead(404).end();
     }
     let path = req.url === "/" ? "/index.html" : req.url;
     if (!/^\/(index\.html|board\.svg|assets\/[\w.-]+\.(js|css))$/.test(path))
@@ -40,8 +80,10 @@ createServer(async (req, res) => {
     );
     res.end(content);
   } catch (e) {
+    if (res.headersSent) return res.end();
+    res.statusCode = e.status || 400;
     if (e.code === "ENOENT") return res.writeHead(404).end();
     res.setHeader("Content-Type", "application/json");
     res.end(JSON.stringify({ error: e.message.slice(0, 150) }));
   }
-}).listen(8080, "0.0.0.0");
+}).listen(Number(process.env.PORT || 8080), "0.0.0.0");

@@ -2,7 +2,7 @@ import { load } from "cheerio";
 import https from "node:https";
 import dns from "node:dns";
 import ip from "ipaddr.js";
-function check(url) {
+export function check(url) {
   let u = new URL(url);
   if (
     u.protocol != "https:" ||
@@ -82,7 +82,7 @@ async function page(url) {
   throw Error("Zu viele Weiterleitungen");
 }
 const host = (u) => u.hostname.replace(/^www\./, "");
-export async function search(s, q, read = page) {
+export async function search(s, q, read = page, analyze = false) {
   let base = check(s.url),
     path = s.path;
   if (!q?.trim()) throw Error("Suchbegriff fehlt");
@@ -187,5 +187,47 @@ export async function search(s, q, read = page) {
     if (name && url && (!map.has(url) || !map.get(url).price))
       map.set(url, { name, url, img: abs(v.img), price: clean(v.price) });
   }
-  return { items: [...map.values()].slice(0, 60), path };
+  const result = { items: [...map.values()].slice(0, 60), path };
+  if (analyze) {
+    const counts = new Map();
+    $("a[href]")
+      .slice(0, 500)
+      .each((_, a) => {
+        $(a)
+          .parents()
+          .slice(0, 5)
+          .each((_, el) => {
+            for (let c of ($(el).attr("class") || "").split(/\s+/)) {
+              if (
+                /^[a-zA-Z_-][\w-]{1,60}$/.test(c) &&
+                /product|item|tile|card|result|artikel/i.test(c)
+              )
+                counts.set(c, (counts.get(c) || 0) + 1);
+            }
+          });
+      });
+    result.candidates = [...counts]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([c]) => {
+        const node = $("." + c).first();
+        const hints = node
+          .find("a[href],h2,h3,h4,[class*=price],[class*=title],[class*=name]")
+          .slice(0, 12)
+          .map((_, el) => {
+            let cls = ($(el).attr("class") || "")
+              .split(/\s+/)
+              .filter((k) => /^[a-zA-Z_-][\w-]{0,60}$/.test(k))
+              .slice(0, 2);
+            return [el.name, ...cls].join(".");
+          })
+          .get();
+        return {
+          card: "." + c,
+          count: $("." + c).length,
+          children: [...new Set(hints)],
+        };
+      });
+  }
+  return result;
 }

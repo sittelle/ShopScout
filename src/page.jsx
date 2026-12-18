@@ -59,11 +59,34 @@ function money(p) {
     ) || 0
   );
 }
+function auth() {
+  return {
+    Authorization: "Bearer " + (sessionStorage.scoutToken || ""),
+    "Content-Type": "application/json",
+  };
+}
+async function api(url, data) {
+  const r = await fetch(url, {
+    headers: auth(),
+    method: data ? "POST" : "GET",
+    body: data ? JSON.stringify(data) : undefined,
+    signal: AbortSignal.timeout(12000),
+  });
+  if (r.status === 401) throw Error("401");
+  const d = await r.json();
+  if (!r.ok) throw Error(d.error || "Serverfehler");
+  return d;
+}
+function uid() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+}
 async function query(shop, q) {
   try {
     let r = await fetch("/api/search", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: auth(),
       body: JSON.stringify({ shop, q }),
       signal: AbortSignal.timeout(19000),
     });
@@ -179,22 +202,129 @@ export default function App() {
     seq = useRef(0),
     trial = useRef(0);
   let group = groups.find((g) => g.id === gid) || demo;
-  useEffect(() => {
-    let d = JSON.parse(localStorage.scout1 || "null");
-    if (d) {
-      G(d.groups);
-      F(d.fav);
-      if (d.gid != "demo") {
-        I(d.gid);
-        Q("");
-        R([]);
-      }
+  const [notice, notify] = state("Verbinde …"),
+    [login, L] = state(false),
+    [legacy, old] = state(null);
+  const rev = useRef(-1),
+    snapshot = useRef(""),
+    queue = useRef(Promise.resolve()),
+    pending = useRef(0),
+    failed = useRef(false);
+  const encoded = JSON.stringify({
+    groups: groups.filter((g) => g.id !== "demo"),
+    fav,
+  });
+  async function refresh(initial = false) {
+    if (pending.current || failed.current) return;
+    try {
+      const data = await api("/api/state");
+      if (pending.current || rev.current >= data.rev) return;
+      rev.current = data.rev;
+      snapshot.current = JSON.stringify({ groups: data.groups, fav: data.fav });
+      G([demo, ...data.groups]);
+      F(data.fav);
+      if (initial) {
+        let d;
+        try {
+          d = JSON.parse(localStorage.scout1 || "null");
+        } catch {}
+        if (
+          d &&
+          !localStorage.scoutMigrated &&
+          (d.groups.length > 1 || d.fav.length)
+        )
+          old(d);
+        const id = sessionStorage.activeGroup;
+        if (data.groups.some((g) => g.id === id)) select(id);
+      } else if (gid !== "demo" && !data.groups.some((g) => g.id === gid))
+        select("demo");
+      A(true);
+      notify("");
+    } catch (e) {
+      if (e.message === "401") {
+        L(true);
+        A(false);
+      } else notify("Verbindung fehlgeschlagen. Bitte neu laden.");
     }
-    A(true);
+  }
+  useEffect(() => {
+    refresh(true);
   }, []);
   useEffect(() => {
-    if (ready) localStorage.scout1 = JSON.stringify({ groups, fav, gid });
-  }, [ready, groups, fav, gid]);
+    if (!ready) return;
+    sessionStorage.activeGroup = gid;
+    const t = setInterval(() => {
+      if (!modal && !document.hidden) refresh();
+    }, 7000);
+    return () => clearInterval(t);
+  }, [ready, gid, modal]);
+  useEffect(() => {
+    if (!ready || encoded === snapshot.current || failed.current) return;
+    snapshot.current = encoded;
+    pending.current++;
+    notify("Speichere …");
+    queue.current = queue.current
+      .then(async () => {
+        if (failed.current) return;
+        const result = await api("/api/state", {
+          ...JSON.parse(encoded),
+          rev: rev.current,
+        });
+        rev.current = result.rev;
+        if (pending.current === 1) notify("");
+      })
+      .catch((e) => {
+        failed.current = true;
+        notify("Nicht gespeichert. " + e.message + " Bitte neu laden.");
+      })
+      .finally(() => pending.current--);
+  }, [ready, encoded]);
+  useEffect(() => {
+    function warn(e) {
+      if (pending.current || failed.current) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, []);
+  if (!ready)
+    return (
+      <main>
+        {login ? (
+          <form
+            className="modal"
+            style={{ margin: "10vh auto" }}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              sessionStorage.scoutToken = e.currentTarget.keyfield.value.trim();
+              try {
+                await api("/api/state");
+                location.reload();
+              } catch {
+                notify("Anmeldung fehlgeschlagen. Schlüssel prüfen.");
+              }
+            }}
+          >
+            <h2>ShopScout</h2>
+            <label>
+              Zugriffsschlüssel
+              <input
+                name="keyfield"
+                type="password"
+                required
+                autoComplete="current-password"
+              />
+            </label>
+            <button className="primary">Anmelden</button>
+            <p>{notice === "Verbinde …" ? "" : notice}</p>
+          </form>
+        ) : (
+          notice
+        )}
+      </main>
+    );
   function select(id) {
     I(id);
     Q(id == "demo" ? "Deck" : "");
@@ -275,7 +405,7 @@ export default function App() {
     if (kind == "group") {
       if (m.id) update({ ...group, name: m.name });
       else {
-        let id = crypto.randomUUID();
+        let id = uid();
         G([...groups, { id, name: m.name, shops: [] }]);
         select(id);
       }
@@ -285,7 +415,7 @@ export default function App() {
         ...group,
         shops: m.id
           ? group.shops.map((s) => (s.id == m.id ? m : s))
-          : [...group.shops, { ...m, id: crypto.randomUUID() }],
+          : [...group.shops, { ...m, id: uid() }],
       });
     }
     M(null);
@@ -299,6 +429,36 @@ export default function App() {
   return (
     <>
       <header>
+        {notice && (
+          <div role="status" style={{ padding: 10, textAlign: "center" }}>
+            {notice}
+          </div>
+        )}
+        {legacy && (
+          <div className="bar">
+            Bisherige Browserdaten übernehmen? Bestehende Einträge bleiben
+            erhalten.
+            <button
+              onClick={() => {
+                G([
+                  ...groups,
+                  ...legacy.groups.filter(
+                    (g) => !groups.some((a) => a.id === g.id),
+                  ),
+                ]);
+                F([
+                  ...fav,
+                  ...legacy.fav.filter((f) => !fav.some((a) => a.id === f.id)),
+                ]);
+                localStorage.scoutMigrated = "yes";
+                old(null);
+              }}
+            >
+              Importieren
+            </button>
+            <button onClick={() => old(null)}>Später</button>
+          </div>
+        )}
         <nav>
           <strong>
             <i>
@@ -437,7 +597,18 @@ export default function App() {
                 ))}
               </article>
             ))}
-            <p>Gruppen und Merkliste werden in diesem Browser gespeichert.</p>
+            <p>
+              Gruppen und Merkliste sind auf diesem Server für alle angemeldeten
+              Nutzer gemeinsam verfügbar.
+            </p>
+            <button
+              onClick={() => {
+                sessionStorage.removeItem("scoutToken");
+                location.reload();
+              }}
+            >
+              Abmelden
+            </button>
           </>
         ) : (
           <>
