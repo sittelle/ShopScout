@@ -1,3 +1,14 @@
+import {
+  formPath,
+  preset,
+  cards,
+  titles,
+  brands,
+  prices,
+  currencyText,
+  infer,
+} from "./detect.js";
+import { render } from "./render.js";
 import { amount } from "./offers.js";
 import { micro, product } from "./metadata.js";
 import { rank } from "./rank.js";
@@ -92,29 +103,11 @@ export async function search(s, q, read = page, analyze = false) {
     path = s.path;
   if (!q?.trim()) throw Error("Suchbegriff fehlt");
   if (!path) {
-    let [u, $] = await read(base);
-    $("form input[name]").each((_, e) => {
-      let key = $(e).attr("name");
-      if (
-        path ||
-        !(
-          $(e).attr("type") == "search" ||
-          /^(q|s|query|search|keyword|search_query)$/i.test(key)
-        )
-      )
-        return;
-      let form = $(e).closest("form"),
-        a = new URL(form.attr("action") || u.href, u);
-      if (host(a) != host(u) || form.attr("method")?.toLowerCase() == "post")
-        return;
-      form.find("input[type=hidden][name]").each((_, el) => {
-        let k = $(el).attr("name");
-        if (!/token|csrf/i.test(k)) a.searchParams.set(k, $(el).val());
-      });
-      a.searchParams.set(key, "SCOUTQUERY");
-      path = a.href.replace("SCOUTQUERY", "{q}");
-    });
-    path ||= "/search?q={q}";
+    path = preset(base);
+    if (!path) {
+      let [u, $] = await read(base);
+      path = formPath($, u) || "/search?q={q}";
+    }
   }
   if (!path.includes("{q}")) throw Error("In der Suchadresse fehlt {q}.");
   let target = check(
@@ -122,40 +115,101 @@ export async function search(s, q, read = page, analyze = false) {
   );
   if (host(target) != host(base))
     throw Error("Suchadresse muss zum Shop gehören.");
-  let [u, $] = await read(target),
-    rows = [],
+  const [u, $] = await read(target);
+  const result = parse($, s, u, q, path, analyze);
+  if (result.items.length) return result;
+  if (
+    /captcha|access denied|just a moment|zugriff verweigert/i.test(
+      $("title").text(),
+    )
+  )
+    throw Error("Shop verlangt eine Prüfung oder verweigert den Zugriff.");
+  const scripts = $("script:not([src])")
+    .filter((_, e) =>
+      /^(?:text\/javascript|application\/javascript|module)?$/i.test(
+        $(e).attr("type") || "",
+      ),
+    )
+    .slice(0, 32)
+    .map((_, el) => $(el).html())
+    .get()
+    .filter(Boolean);
+  if (scripts.length) {
+    const rendered = await render(
+      $.html(),
+      {
+        href: u.href,
+        origin: u.origin,
+        hostname: u.hostname,
+        search: u.search,
+        pathname: u.pathname,
+      },
+      scripts,
+    );
+    if (rendered) {
+      const fallback = parse(load(rendered), s, u, q, path, analyze);
+      if (fallback.items.length) return { ...fallback, rendered: true };
+    }
+  }
+  return result;
+}
+function parse($, s, u, q, path, analyze) {
+  let rows = [],
     json = [];
-  let card =
+  const native =
+    host(u) === "skatepro.de"
+      ? "a.product_card"
+      : host(u) === "skatedeluxe.com"
+        ? ".listing-product"
+        : null;
+  const card =
     s.card ||
-    '.product-card, .product-item, .product-box, .product, .product-tile, .card-wrapper, product-card, [itemtype*="schema.org/Product"], [data-product-id]';
+    (native && $(native).length
+      ? native
+      : $(cards).length
+        ? cards
+        : infer($) || cards);
   $(card)
     .slice(0, 80)
     .each((_, el) => {
       let c = $(el),
         pick = (sel) => (c.is(sel) ? c : c.find(sel).first());
-      let t = pick(
-          s.title ||
-            '.product-name,.product-title,.product-item-link,.card__heading,h2,h3,[itemprop="name"]',
-        ),
+      let t = pick(s.title || titles),
         desc = pick(
           s.description ||
             '.product-description,.product-short-description,.product-item-description,.product-desc,.short-description,.card__description,.description,[itemprop="description"]',
         ),
-        p = pick(
-          s.price ||
-            '.price,.product-price,.money,[itemprop="price"],.price-item',
+        p = pick(s.price || prices),
+        brand = pick(s.brand || brands),
+        a = pick(
+          s.link || (c.is(".listing-product") ? 'a[href*="/p/"]' : "a[href]"),
         ),
-        a = pick(s.link || "a[href]"),
         img = pick("img");
       rows.push({
-        meta: micro(c),
+        meta: {
+          ...micro(c),
+          ...((brand.attr("content") || brand.text()).trim()
+            ? {
+                brand: (brand.attr("content") || brand.text())
+                  .trim()
+                  .slice(0, 160),
+              }
+            : {}),
+        },
         description: desc.attr("content") || desc.text(),
         title: t.attr("content") || t.text(),
-        price: p.attr("content") || p.text(),
+        price:
+          p.attr("content") ||
+          (s.price ? p.text() : currencyText(p.length ? p : c) || p.text()),
         link: a.attr("href"),
         label: a.attr("title"),
         anchor: a.text(),
-        img: img.attr("data-src") || img.attr("src"),
+        img:
+          img.attr("data-src") ||
+          img.attr("data-original") ||
+          img.attr("data-lazy-src") ||
+          img.attr("data-srcset")?.split(" ")[0] ||
+          img.attr("src"),
         alt: img.attr("alt"),
       });
     });
@@ -164,8 +218,8 @@ export async function search(s, q, read = page, analyze = false) {
       json.push(JSON.parse($(el).html()));
     } catch {}
   });
-  function visit(v) {
-    if (!v || typeof v != "object") return;
+  function visit(v, depth = 0) {
+    if (depth > 32 || !v || typeof v != "object") return;
     if ([v["@type"]].flat().includes("Product")) {
       let o = [v.offers].flat()[0] || {},
         img = [v.image].flat()[0];
@@ -180,7 +234,32 @@ export async function search(s, q, read = page, analyze = false) {
         img: img?.url || img,
         price: (o.price || o.lowPrice || "") + " " + (o.priceCurrency || ""),
       });
-    } else Object.values(v).forEach(visit);
+    } else Object.values(v).forEach((x) => visit(x, depth + 1));
+  }
+  if (!s.card && !rows.some((v) => v.link)) {
+    function embedded(v, depth = 0) {
+      if (!v || typeof v !== "object" || depth > 24 || rows.length >= 100)
+        return;
+      if ((v.url || v.productUrl) && (v.name || v.title) && v.price != null) {
+        const value = v.price?.value ?? v.price?.amount ?? v.price;
+        if (typeof value === "number" || typeof value === "string")
+          rows.push({
+            title: v.name || v.title,
+            link: v.url || v.productUrl,
+            meta: product(v),
+            description: v.description,
+            img: v.image?.url || v.image,
+            price: [value, v.price?.currency || v.currency || v.priceCurrency]
+              .filter(Boolean)
+              .join(" "),
+          });
+      } else Object.values(v).forEach((x) => embedded(x, depth + 1));
+    }
+    $('script[type="application/json"]').each((_, e) => {
+      try {
+        embedded(JSON.parse($(e).html()));
+      } catch {}
+    });
   }
   const cardCount = rows.length;
   visit(json);
@@ -201,7 +280,7 @@ export async function search(s, q, read = page, analyze = false) {
     const url = abs(v.link);
     if (!url) continue;
     const prev = map.get(url);
-    if (index >= cardCount && s.card && !prev) continue;
+    if (index >= cardCount && s.card && !prev && !s.learned) continue;
     const name =
       prev?.name ||
       clean(v.title, 512) ||
@@ -229,7 +308,27 @@ export async function search(s, q, read = page, analyze = false) {
           : prev?.price || clean(v.price) || v.meta?.price,
     });
   }
-  const result = { items: rank([...map.values()], q).slice(0, 60), path };
+  const result = {
+    items: rank([...map.values()], q).slice(0, 60),
+    path,
+    detectedCard: cardCount && card !== cards ? card : undefined,
+  };
+  if (result.items.length && !s.card && !result.detectedCard && cardCount) {
+    for (const selector of cards.split(", ")) {
+      const nodes = $(selector);
+      if (
+        nodes.length &&
+        nodes.length >= result.items.length &&
+        nodes
+          .toArray()
+          .filter((el) => $(el).is("a[href]") || $(el).find("a[href]").length)
+          .length === result.items.length
+      ) {
+        result.detectedCard = selector;
+        break;
+      }
+    }
+  }
   if (analyze) {
     const counts = new Map();
     $("a[href]")

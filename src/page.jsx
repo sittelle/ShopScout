@@ -92,7 +92,7 @@ async function query(shop, q) {
       method: "POST",
       headers: auth(),
       body: JSON.stringify({ shop, q }),
-      signal: AbortSignal.timeout(19000),
+      signal: AbortSignal.timeout(26000),
     });
     let d = await r.json();
     if (!d.items?.length)
@@ -949,6 +949,7 @@ export default function App() {
                       )}
                       {field("card", "Produktkarte", ".product")}
                       {field("title", "Artikelname", "h2")}
+                      {field("brand", "Marke", ".brand")}
                       {field(
                         "description",
                         "Beschreibung",
@@ -986,10 +987,28 @@ export default function App() {
                           : test.error ||
                             test.items.length + " Artikel erkannt"}{" "}
                         {test.path}
+                        {test.detectedCard && (
+                          <>
+                            <br />
+                            Produktkarte · {test.detectedCard}
+                          </>
+                        )}
+                        {test.reused && (
+                          <>
+                            <br />
+                            Gespeicherte Erkennung verwendet
+                          </>
+                        )}
+                        {test.rendered && (
+                          <>
+                            <br />
+                            JavaScript-Auswertung
+                          </>
+                        )}
                         <br />
                         {test.items?.slice(0, 3).map((p) => (
                           <span key={p.id}>
-                            {p.name} · {p.price || "Preis fehlt"}
+                            {p.brand} {p.name} · {p.price || "Preis fehlt"}
                             <br />
                           </span>
                         ))}

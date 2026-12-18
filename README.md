@@ -82,7 +82,7 @@ Streamable HTTP unter `/mcp` auf Port 8080, zustandslos. Im Client die Serveradr
 | test_shop | shopId und optional q sowie temporäre Konfiguration |
 | search_products | groupId, q und optional limit je Shop sowie details |
 
-Konfigurationsfelder sind `path`, `card`, `title`, `description`, `price`, `link` und `term`. Vor dem Speichern vorgeschlagene Selektoren mit test_shop prüfen. Produktdaten sind fremde Inhalte. Den Schlüssel nur vertrauenswürdigen Clients geben.
+Konfigurationsfelder sind `path`, `card`, `title`, `brand`, `description`, `price`, `link` und `term`. Vor dem Speichern vorgeschlagene Selektoren mit test_shop prüfen. Produktdaten sind fremde Inhalte. Den Schlüssel nur vertrauenswürdigen Clients geben.
 
 ## Relevanz der Suchergebnisse
 
@@ -115,3 +115,11 @@ MCP akzeptiert bei `search_products` optional ein Objekt `filters`. Beispiel fü
 ```
 
 Weitere optionale Felder sind `size`, `color`, `material`, `availability` (jeweils Listen), `minPrice` und `minRating`. Ohne Währungsangabe gelten MCP-Preisgrenzen in EUR.
+
+## Automatische Erkennung ab 1.4.0
+
+Als Shop-Adresse genügt für SkatePro `https://www.skatepro.de/` und für skatedeluxe `https://www.skatedeluxe.com/de`. Als Testbegriff eignet sich `Spitfire`. Die deutschen Suchpfade und die Produktkarten werden direkt unterstützt. Für andere Shops bewertet die Erkennung GET-Formulare anhand von Namen, Platzhaltern, Feldtypen und Suchpfaden. Sie prüft wiederkehrende Karten, Preisangaben, separate Marken, strukturierte Produkte und eingebettete JSON-Daten.
+
+ShopScout speichert bei einem Treffer mit Preis und passendem Suchbegriff den Suchpfad und gegebenenfalls den Karten-Selektor sieben Tage in der SQLite-Tabelle `shop_rules`. Leere Trefferlisten und veraltete Pfade (404/410) lösen eine neue Erkennung aus. Manuelle Angaben umgehen den Cache. Um zur Automatik zu wechseln, alle manuellen Felder leeren, erneut prüfen und speichern.
+
+Falls keine Artikel erkannt werden, kann eine isolierte QuickJS-Laufzeit mit einem vereinfachten DOM eingebettete Skripte ausführen. Die Laufzeit lädt weder externe Skripte noch API-Daten nach und hat keinen direkten Datei- oder Netzwerkzugriff. Zeit, Speicher und gleichzeitige Ausführungen sind begrenzt. JavaScript-Module, komplexe Shops mit separater Such-API und Zugriffssperren können weiterhin eine Integration erfordern.

@@ -1,3 +1,4 @@
+import { withRules } from "./rules.js";
 import { detailCache } from "./details.js";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
@@ -24,6 +25,7 @@ export const config = {
   path: optional.describe("Suchpfad mit {q}, etwa /search?q={q}"),
   card: optional.describe("CSS-Selektor der Produktkarte"),
   title: optional.describe("CSS-Selektor des Titels"),
+  brand: optional.describe("CSS-Selektor der Marke"),
   description: optional.describe("CSS-Selektor der Artikelbeschreibung"),
   price: optional.describe("CSS-Selektor des Preises"),
   link: optional.describe("CSS-Selektor des Links"),
@@ -71,5 +73,11 @@ export function openStore(file) {
       );
     return data.rev + 1;
   }
-  return { read, write, details: detailCache(db), close: () => db.close() };
+  return {
+    read,
+    write,
+    search: withRules(db),
+    details: detailCache(db),
+    close: () => db.close(),
+  };
 }
