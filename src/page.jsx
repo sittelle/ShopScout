@@ -1,3 +1,5 @@
+import Watches from "./Watches.jsx";
+import Transfer from "./Transfer.jsx";
 import Filters from "./Filters.jsx";
 import { matches, label } from "../filters.js";
 import { comparisons, enrich } from "../offers.js";
@@ -6,6 +8,7 @@ import React from "react";
 import { useState as state, useEffect, useRef } from "react";
 import {
   Layers,
+  Bell,
   Search,
   Heart,
   Store,
@@ -18,6 +21,7 @@ import {
   Trash2,
   Package,
   ChevronDown,
+  ChevronRight,
   Folder,
 } from "lucide-react";
 const shops = ["Deck District", "Rail Supply", "Northside", "Flip Factory"].map(
@@ -74,10 +78,14 @@ async function api(url, data) {
     headers: auth(),
     method: data ? "POST" : "GET",
     body: data ? JSON.stringify(data) : undefined,
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(url === "/api/transfer" ? 32000 : 12000),
   });
   if (r.status === 401) throw Error("401");
-  const d = await r.json();
+  const d = await r.json().catch(() => {
+    throw Error(
+      r.status === 413 ? "Datei zu groß." : "Ungültige Serverantwort.",
+    );
+  });
   if (!r.ok) throw Error(d.error || "Serverfehler");
   return d;
 }
@@ -278,6 +286,19 @@ export default function App() {
     fav,
     demoRemoved: !groups.some((g) => g.id === "demo"),
   });
+  const [unread, setCount] = state(0);
+  useEffect(() => {
+    if (!ready || page === 3) return;
+    const count = () =>
+      api("/api/watches", { action: "count" })
+        .then((d) => setCount(d.unread))
+        .catch(() => {});
+    count();
+    const timer = setInterval(() => {
+      if (!document.hidden) count();
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [ready, page]);
   async function refresh(initial = false) {
     if (pending.current || failed.current) return;
     try {
@@ -298,15 +319,21 @@ export default function App() {
           d = JSON.parse(localStorage.scout1 || "null");
         } catch {}
         if (
-          d &&
-          !localStorage.scoutMigrated &&
-          (d.groups.length > 1 || d.fav.length)
-        )
-          old({
-            ...d,
-            groups: d.groups.filter((g) => g.id !== "demo"),
-            fav: d.fav.filter((f) => !data.demoRemoved || f.art == null),
-          });
+          Array.isArray(d?.groups) &&
+          Array.isArray(d?.fav) &&
+          !localStorage.scoutMigrated
+        ) {
+          const missing = d.groups.filter(
+            (g) => g.id !== "demo" && !data.groups.some((a) => a.id === g.id),
+          );
+          const favorites = d.fav.filter(
+            (f) =>
+              (!data.demoRemoved || f.art == null) &&
+              !data.fav.some((a) => a.id === f.id),
+          );
+          if (missing.length || favorites.length)
+            old({ groups: missing, fav: favorites });
+        }
         const id = sessionStorage.activeGroup;
         select(visible.find((g) => g.id === id)?.id || visible[0]?.id || "");
       } else if (!visible.some((g) => g.id === gid))
@@ -362,6 +389,14 @@ export default function App() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, []);
+  useEffect(() => {
+    if (!modal || saving) return;
+    const escape = (e) => {
+      if (e.key === "Escape") M(null);
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [modal, saving]);
   if (!ready)
     return (
       <main>
@@ -419,21 +454,28 @@ export default function App() {
     select(g.id);
     M(null);
   }
-  async function search(e) {
-    e.preventDefault();
+  async function search(e, saved) {
+    e?.preventDefault();
+    const target = saved ? groups.find((g) => g.id === saved.gid) : group;
+    if (!target) return;
+    if (saved) {
+      I(saved.gid);
+      Q(saved.q);
+      P(0);
+    }
     let n = ++seq.current;
     D(0);
-    setFacets((prev) => ({ allWords: prev.allWords }));
+    setFacets((prev) => saved?.facets || { allWords: prev.allWords });
     B(true);
     E([]);
     R([]);
-    H("");
-    let term = q.trim();
-    if (group.demo || gid == "demo")
+    H(saved?.filter || "");
+    let term = (saved?.q || q).trim();
+    if (target.id === "demo")
       R(rank(products, term).filter((p) => p.relevance.matched));
     else
       await Promise.all(
-        group.shops.map(async (s) => {
+        target.shops.map(async (s) => {
           let d = await query(s, term);
           if (seq.current != n) return;
           if (d.error) E((a) => [...a, { s, error: d.error }]);
@@ -548,6 +590,30 @@ export default function App() {
     }
     M(null);
   }
+  async function readyToImport() {
+    await queue.current;
+    if (failed.current) throw Error("Bitte zuerst die Seite neu laden.");
+  }
+  async function transfer(data) {
+    await readyToImport();
+    const result = await api("/api/transfer", data);
+    if (["sync", "import"].includes(data.action)) await refresh();
+    return result;
+  }
+  async function migrate() {
+    await readyToImport();
+    const latest = await api("/api/state");
+    latest.groups.push(
+      ...legacy.groups.filter((g) => !latest.groups.some((a) => a.id === g.id)),
+    );
+    latest.fav.push(
+      ...legacy.fav.filter((f) => !latest.fav.some((a) => a.id === f.id)),
+    );
+    await api("/api/state", latest);
+    localStorage.scoutMigrated = "yes";
+    old(null);
+    await refresh();
+  }
   let add = (
     <button className="primary" onClick={() => edit({ kind: "group" })}>
       <Plus />
@@ -562,31 +628,6 @@ export default function App() {
             {notice}
           </div>
         )}
-        {legacy && (
-          <div className="bar">
-            Bisherige Browserdaten übernehmen? Bestehende Einträge bleiben
-            erhalten.
-            <button
-              onClick={() => {
-                G([
-                  ...groups,
-                  ...legacy.groups.filter(
-                    (g) => !groups.some((a) => a.id === g.id),
-                  ),
-                ]);
-                F([
-                  ...fav,
-                  ...legacy.fav.filter((f) => !fav.some((a) => a.id === f.id)),
-                ]);
-                localStorage.scoutMigrated = "yes";
-                old(null);
-              }}
-            >
-              Importieren
-            </button>
-            <button onClick={() => old(null)}>Später</button>
-          </div>
-        )}
         <nav>
           <strong>
             <i>
@@ -594,7 +635,7 @@ export default function App() {
             </i>
             ShopScout
           </strong>
-          {["Suche", "Shopgruppen", "Merkliste"].map((l, i) => (
+          {["Suche", "Shopgruppen", "Merkliste", "Aufträge"].map((l, i) => (
             <button
               key={i}
               className={page == i ? "on" : ""}
@@ -603,9 +644,15 @@ export default function App() {
                 H("");
               }}
             >
-              {[<Search />, <Store />, <Heart />][i]}
-              {l}
-              {i == 2 && fav.length > 0 ? " " + fav.length : ""}
+              {[<Search />, <Store />, <Heart />, <Bell />][i]}
+              <span>
+                {l}
+                {i === 3 && unread
+                  ? " (" + unread + ")"
+                  : i === 2 && fav.length
+                    ? " " + fav.length
+                    : ""}
+              </span>
             </button>
           ))}
         </nav>
@@ -664,14 +711,30 @@ export default function App() {
             )}
           </section>
         )}
-        {page == 1 ? (
+        {(page === 3 || (page === 0 && gid && gid !== "demo")) && (
+          <Watches
+            api={api}
+            groups={groups}
+            current={{ gid, q, filter, facets }}
+            open={(w) => search(null, w)}
+            show={page === 3}
+            setCount={setCount}
+            go={() => P(3)}
+          />
+        )}
+        {page === 3 ? null : page == 1 ? (
           <>
-            <div className="bar">
+            <div className="bar groupHeading">
               <h2>Shopgruppen</h2>
               {add}
             </div>
+            <Transfer
+              groups={groups.filter((g) => g.id !== "demo")}
+              request={transfer}
+              legacy={legacy ? migrate : null}
+            />
             {groups.map((g) => (
-              <article key={g.id}>
+              <article className="groupCard" key={g.id}>
                 <div className="bar">
                   <Folder />
                   <b>{g.name}</b>
@@ -726,21 +789,29 @@ export default function App() {
                   )}
                 </div>
                 {g.shops.map((s) => (
-                  <div className="shop" key={s.id}>
+                  <button
+                    className="shopEntry"
+                    key={s.id}
+                    disabled={!!s.demo}
+                    aria-label={
+                      s.demo ? s.name : s.name + " prüfen und bearbeiten"
+                    }
+                    onClick={() => {
+                      select(g.id);
+                      edit({ ...s, kind: "shop" });
+                    }}
+                  >
                     <Store />
-                    {s.name}
-                    <span>{s.url}</span>
-                    {!s.demo && (
-                      <button
-                        onClick={() => {
-                          select(g.id);
-                          edit({ ...s, kind: "shop" });
-                        }}
-                      >
-                        Prüfen & bearbeiten
-                      </button>
-                    )}
-                  </div>
+                    <span>
+                      <b>{s.name}</b>
+                      {s.url && (
+                        <sub>
+                          {new URL(s.url).hostname.replace(/^www\./, "")}
+                        </sub>
+                      )}
+                    </span>
+                    {!s.demo && <ChevronRight />}
+                  </button>
                 ))}
               </article>
             ))}
@@ -973,6 +1044,7 @@ export default function App() {
             >
               <button
                 type="button"
+                aria-label="Schließen"
                 style={{ float: "right" }}
                 onClick={() => M(null)}
               >

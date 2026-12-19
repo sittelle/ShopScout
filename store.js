@@ -32,7 +32,7 @@ export const config = {
   term: optional.describe("Testbegriff"),
 };
 const shop = z.object({ id, name, url, ...config });
-const group = z.object({ id, name, shops: z.array(shop).max(100) });
+export const group = z.object({ id, name, shops: z.array(shop).max(100) });
 const favorite = z.object({
   id: z.string(),
   name: z.string(),
@@ -81,6 +81,7 @@ export function openStore(file) {
   return {
     read,
     write,
+    connection: db,
     search: withRules(db),
     details: detailCache(db),
     close: () => db.close(),

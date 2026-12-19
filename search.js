@@ -41,7 +41,7 @@ function lookup(host, options, cb) {
     else cb(null, a[0].address, a[0].family);
   });
 }
-function download(u) {
+function download(u, json = false) {
   return new Promise((resolve, reject) => {
     const req = https.get(
       u,
@@ -49,7 +49,10 @@ function download(u) {
         lookup,
         agent: false,
         signal: AbortSignal.timeout(7000),
-        headers: { Accept: "text/html", "User-Agent": "ShopScout/1.0" },
+        headers: {
+          Accept: json ? "application/json, text/plain" : "text/html",
+          "User-Agent": "ShopScout/1.0",
+        },
       },
       (res) => {
         res.on("error", reject);
@@ -58,13 +61,17 @@ function download(u) {
           res.statusCode < 400 &&
           res.headers.location
         ) {
-          resolve({ next: new URL(res.headers.location, u) });
+          try {
+            resolve({ next: new URL(res.headers.location, u) });
+          } catch {
+            reject(Error("Ungültige Weiterleitung"));
+          }
           res.destroy();
           return;
         }
         if (
           res.statusCode !== 200 ||
-          !res.headers["content-type"]?.includes("html")
+          (!json && !res.headers["content-type"]?.includes("html"))
         ) {
           reject(
             Error("Keine Shopseite erhalten (HTTP " + res.statusCode + ")."),
@@ -371,4 +378,23 @@ function parse($, s, u, q, path, analyze) {
       });
   }
   return result;
+}
+
+export async function fetchGroupFile(address) {
+  let target = check(address);
+  for (let i = 0; i < 4; i++) {
+    const response = await download(target, true);
+    if (response.next) {
+      target = check(response.next);
+      continue;
+    }
+    try {
+      return JSON.parse(response.html.replace(/^\uFEFF/, ""));
+    } catch {
+      throw Error(
+        "Die URL liefert keine gültige JSON-Datei. Bitte einen direkten Dateilink verwenden.",
+      );
+    }
+  }
+  throw Error("Zu viele Weiterleitungen.");
 }

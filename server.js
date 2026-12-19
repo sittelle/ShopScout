@@ -1,3 +1,5 @@
+import { watches } from "./watches.js";
+import { transfers } from "./transfer.js";
 import { resolveName } from "./shopname.js";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -20,6 +22,16 @@ if (!/^[!-~]{24,256}$/.test(token))
   );
 const expected = Buffer.from("Bearer " + token);
 const db = openStore(dir + "/shopscout.sqlite");
+const saved = watches(db);
+const poll = () =>
+  saved.tick().catch(() => console.error("Suchlauf fehlgeschlagen"));
+setInterval(poll, 60000).unref();
+poll();
+const transfer = transfers(db);
+const tick = () =>
+  transfer.tick().catch(() => console.error("Abgleich fehlgeschlagen"));
+setInterval(tick, 60000).unref();
+tick();
 createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader(
@@ -54,10 +66,19 @@ createServer(async (req, res) => {
       req.setEncoding("utf8");
       for await (const b of req) {
         body += b;
-        if (body.length > (route === "/api/state" ? 4200000 : 65536))
+        if (
+          body.length >
+          (route === "/api/state" || route === "/api/transfer"
+            ? 4200000
+            : 65536)
+        )
           return res.writeHead(413).end();
       }
       const data = JSON.parse(body);
+      if (route === "/api/watches")
+        return res.end(JSON.stringify(await saved.request(data)));
+      if (route === "/api/transfer")
+        return res.end(JSON.stringify(await transfer.request(data)));
       if (route === "/mcp") return await handleMcp(req, res, db, data);
       if (route === "/api/state")
         return res.end(JSON.stringify({ rev: db.write(data) }));

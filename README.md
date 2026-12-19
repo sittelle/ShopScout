@@ -129,3 +129,19 @@ Falls keine Artikel erkannt werden, kann eine isolierte QuickJS-Laufzeit mit ein
 Beim Speichern ohne Shopnamen prüft ShopScout die Startseite auf `og:site_name`, strukturierte Website- und Organisationsnamen sowie `application-name`. Nach spätestens 3,5 Sekunden verwendet der Server die Domain ohne `www.`, wenn er keinen geeigneten Namen findet. Ein eigener Name hat immer Vorrang. Zum erneuten Ermitteln den Namen leeren und speichern. Das gilt auch für MCP mit `configure_shop` und einem leeren `name`.
 
 Unter **Shopgruppen** entfernt **Demo löschen** nach Bestätigung die Beispielgruppe und ihre gemerkten Demoartikel für alle Nutzer dieser Instanz. Die Entscheidung bleibt in SQLite gespeichert. Eigene Gruppen und Favoriten bleiben erhalten.
+
+## Gruppen übertragen
+
+Unter **Shopgruppen → Export** eine oder mehrere Gruppen auswählen. Die JSON-Datei enthält Shopadressen und manuelle Regeln. Demo, Merkliste, Suchaufträge, Telegram-Zugangsdaten und Sync-Quellen bleiben lokal. Vor dem Teilen Shopadressen und Suchpfade auf private Parameter prüfen.
+
+Unter **Import** eine Datei oder einen direkten öffentlichen HTTPS-Link verwenden (maximal 4 MB). Die Vorschau erlaubt eine Auswahl. Der Import erstellt neue Kopien, auch bei gleichen Namen. Fehlende Daten aus einer früheren Browserversion können hier ebenfalls übernommen werden.
+
+Bei URL-Importen läuft der optionale Abgleich stündlich, täglich oder wöchentlich im Container. Nur vertrauenswürdige Quellen verwenden. IDs in der Quelldatei stabil halten. ShopScout aktualisiert die ausgewählten Gruppen einschließlich ihrer Shops. Lokal geänderte oder gelöschte Gruppen und in der Quelle fehlende Gruppen werden übersprungen. Unter **Sync** stehen Status, manuelle Aktualisierung, Pause und Trennen zur Verfügung. Beim Trennen bleiben Gruppen erhalten.
+
+## Suchaufträge und Meldungen
+
+Eine eigene Gruppe wählen, suchen, ggf. filtern und **Suche speichern** antippen. Unter **Aufträge** öffnet „Öffnen“ die aktuelle Suche mit ihren Filtern. „Prüfen“ startet einen Vergleich im Hintergrund. Zeitpläne lassen sich über das Zahnrad ändern oder auf „Nur manuell“ setzen. Der Server prüft jede Minute auf fällige Aufträge. Laufzeiten hängen von Shopantworten und Produktdetails ab. Maximal 50 Aufträge pro Instanz.
+
+Der erste erfolgreiche Lauf je Shop bildet den Vergleichsstand. Pro Shop und Auftrag bleiben die letzten 300 passenden Produkt-URLs gespeichert. Neue Treffer und Änderungen an Preis, Titel oder Verfügbarkeit erzeugen Meldungen. Verschwundene Treffer werden nicht als Löschung gewertet. Shopfehler löschen den Vergleichsstand nicht. Die App hält die neuesten 200 Meldungen vor. Alle Nutzer mit demselben Serverzugang teilen Aufträge, Gelesen-Status und Meldungen.
+
+Optional in Telegram über @BotFather einen Bot erstellen, den Chat mit dem Bot starten und beim Speichern Telegram, Bot-Token und Ziel-Chat-ID angeben. Suchbegriff, Shop, Angebotsdaten und Produktlinks werden dann bei Änderungen an Telegram übertragen. Bei Sendefehlern erscheinen die Meldungen in der App. Für eine andere Verbindung beide Felder neu ausfüllen. Die Auswahl „App“ entfernt die Bot-Verbindung des Auftrags. Bot-Token, Chat-ID und Sync-Links liegen im Klartext in SQLite. Datenvolume und Sicherungen entsprechend schützen. Nur vertrauten Personen Zugriff auf die Instanz geben.

@@ -29,8 +29,7 @@ a,
 .search,
 .choose,
 .term,
-.control,
-.shop {
+.control {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -303,19 +302,10 @@ article {
 .row button[aria-pressed="true"] {
   color: #e45828;
 }
-.shop,
 article .bar {
   margin: 0;
   padding: 16px 24px;
   flex-wrap: wrap;
-}
-.shop {
-  border-top: 1px solid #eee;
-}
-.shop span {
-  flex: 1;
-  color: #777;
-  overflow-wrap: anywhere;
 }
 center {
   padding: 44px;
@@ -614,4 +604,279 @@ details {
 .facets [role="alert"] {
   color: #a2360f;
   margin-top: 10px;
+}
+.groupHeading,
+.transfers,
+.panelHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.groupHeading h2,
+.panelHeading h2 {
+  margin: 0;
+}
+.transfers {
+  border-radius: 14px;
+  background: #ecece7;
+  margin-bottom: 20px;
+  padding: 4px;
+  max-width: 440px;
+}
+.transfers button {
+  flex: 1;
+  gap: 6px;
+  border-radius: 11px;
+}
+.transfers button:active,
+.shopEntry:active {
+  background: #fff1df;
+}
+.transfers button:disabled,
+.transferPanel button:disabled {
+  opacity: 0.5;
+}
+.groupCard .bar b {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.shopEntry {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 20px;
+  text-align: left;
+  padding: 14px 24px;
+  border-top: 1px solid #eee;
+  color: #222;
+}
+.shopEntry:disabled {
+  cursor: default;
+}
+.shopEntry svg {
+  color: #787871;
+}
+.shopEntry b,
+.shopEntry sub {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shopEntry sub,
+.pick sub {
+  display: block;
+  font: 400 14px/1.4 system-ui;
+  color: #676762;
+  margin-top: 3px;
+}
+.transferPanel {
+  border: 0;
+  color: inherit;
+  max-width: 100vw;
+}
+.transferPanel::backdrop {
+  background: #17161370;
+}
+.transferPanel fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.transferPanel select {
+  appearance: auto;
+  border: 1px solid #ccc;
+  padding: 12px;
+  border-radius: 10px;
+  margin-top: 6px;
+}
+.transferPanel .pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 0;
+  border-top: 1px solid #eee;
+}
+.pick input {
+  width: 22px;
+  height: 22px;
+  accent-color: #c54413;
+  margin: 0;
+  flex: none;
+}
+.transferPanel .primary {
+  width: 100%;
+  margin: 16px 0;
+}
+.feed {
+  padding: 18px 0;
+  border-bottom: 1px solid #ddd;
+}
+.transferPanel [role="alert"] {
+  color: #a42610;
+}
+body:has(.shade, dialog[open]) {
+  overflow: hidden;
+}
+.shade {
+  z-index: 10;
+}
+.modal {
+  overscroll-behavior: contain;
+}
+@media (max-width: 700px) {
+  body {
+    font-family: system-ui, sans-serif;
+  }
+  button,
+  select,
+  input:not([type="checkbox"]) {
+    min-height: 44px;
+  }
+  button {
+    touch-action: manipulation;
+  }
+  header {
+    height: auto;
+  }
+  nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    z-index: 5;
+    width: 100%;
+    background: white;
+    border-top: 1px solid #e6e5df;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding-bottom: env(safe-area-inset-bottom);
+    gap: 0;
+  }
+  nav strong {
+    display: none;
+  }
+  nav button {
+    flex-direction: column;
+    gap: 3px;
+    border: 0;
+    font-size: 12px;
+    padding: 9px 0;
+  }
+  nav button.on {
+    color: #bb3b0b;
+  }
+  nav button svg {
+    width: 22px;
+    height: 22px;
+  }
+  main {
+    padding: env(safe-area-inset-top) 0 calc(86px + env(safe-area-inset-bottom));
+  }
+  .groupHeading h2 {
+    font-size: 23px;
+  }
+  .groupHeading .primary {
+    font-size: 14px;
+    padding: 10px;
+    gap: 4px;
+  }
+  .transfers button {
+    font-size: 14px;
+    padding: 5px;
+  }
+  .groupCard .bar {
+    padding: 10px 14px;
+    gap: 4px 8px;
+  }
+  .groupCard .bar b {
+    font-size: 17px;
+    flex: 1;
+  }
+  .groupCard .bar > span {
+    height: 0;
+  }
+  .groupCard .bar > span ~ button {
+    background: #f6f6f3;
+    border-radius: 10px;
+    flex: auto;
+    font-size: 14px;
+    padding: 7px;
+    gap: 6px;
+  }
+  .shopEntry {
+    padding: 13px 15px;
+    font-size: 16px;
+  }
+  .shade {
+    align-items: end;
+  }
+  .modal {
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 22px 22px 0 0;
+    padding: 10px 18px calc(18px + env(safe-area-inset-bottom));
+  }
+  .modal::before {
+    content: "";
+    display: block;
+    width: 40px;
+    height: 4px;
+    background: #d7d7d3;
+    border-radius: 4px;
+    margin: 0 auto 10px;
+  }
+  .transferPanel {
+    margin: auto 0 0;
+  }
+  .modal input,
+  .modal select {
+    font-size: 16px;
+  }
+  .modal input[type="checkbox"] {
+    min-height: 22px;
+  }
+}
+.watch {
+  padding: 14px 18px;
+  overflow-wrap: anywhere;
+}
+.watch b {
+  font-size: 18px;
+}
+.watch a {
+  border: 0;
+  justify-content: start;
+  padding: 12px 0;
+  color: #b43e0d;
+}
+.watch p {
+  margin: 8px 0;
+}
+.saveSearch {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.saveSearch button:disabled,
+.watch button:disabled {
+  opacity: 0.55;
+}
+@media (max-width: 700px) {
+  nav button {
+    font-size: 11px;
+  }
+  nav button span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .watch {
+    padding: 12px;
+  }
+  .watch button {
+    gap: 4px;
+    padding: 6px;
+  }
 }
