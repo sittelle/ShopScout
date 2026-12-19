@@ -74,7 +74,19 @@ function download(u, json = false) {
           (!json && !res.headers["content-type"]?.includes("html"))
         ) {
           reject(
-            Error("Keine Shopseite erhalten (HTTP " + res.statusCode + ")."),
+            Error(
+              ({
+                403: "Shop verweigert den Zugriff",
+                404: "Seite nicht gefunden",
+                429: "Zu viele Anfragen",
+                307: "Weiterleitung ohne Ziel",
+                302: "Weiterleitung ohne Ziel",
+                301: "Weiterleitung ohne Ziel",
+              }[res.statusCode] || "Keine verwertbare Seite erhalten") +
+                " (HTTP " +
+                res.statusCode +
+                ").",
+            ),
           );
           res.destroy();
           return;
@@ -105,6 +117,14 @@ export async function page(url, restrictedHost) {
   throw Error("Zu viele Weiterleitungen");
 }
 const host = (u) => u.hostname.replace(/^www\./, "");
+function checkAccess($) {
+  if (
+    /captcha|access denied|just a moment|zugriff verweigert|security check|verify you are human|prove you're human/i.test(
+      $("title,h1").text(),
+    )
+  )
+    throw Error("Shop verlangt eine Prüfung oder verweigert den Zugriff.");
+}
 export async function search(s, q, read = page, analyze = false) {
   let base = check(s.url),
     path = s.path;
@@ -113,62 +133,94 @@ export async function search(s, q, read = page, analyze = false) {
     path = preset(base);
     if (!path) {
       let [u, $] = await read(base);
+      checkAccess($);
       path = formPath($, u) || "/search?q={q}";
     }
   }
   if (!path.includes("{q}")) throw Error("In der Suchadresse fehlt {q}.");
-  let target = check(
-    new URL(path.replaceAll("{q}", encodeURIComponent(q)), base),
-  );
-  if (host(target) != host(base))
-    throw Error("Suchadresse muss zum Shop gehören.");
-  const [u, $] = await read(target);
-  const result = parse($, s, u, q, path, analyze);
-  if (result.items.length) return result;
-  if (
-    /captcha|access denied|just a moment|zugriff verweigert/i.test(
-      $("title").text(),
-    )
-  )
-    throw Error("Shop verlangt eine Prüfung oder verweigert den Zugriff.");
-  const scripts = $("script:not([src])")
-    .filter((_, e) =>
-      /^(?:text\/javascript|application\/javascript|module)?$/i.test(
-        $(e).attr("type") || "",
-      ),
-    )
-    .slice(0, 32)
-    .map((_, el) => $(el).html())
-    .get()
-    .filter(Boolean);
-  if (scripts.length) {
-    const rendered = await render(
-      $.html(),
-      {
-        href: u.href,
-        origin: u.origin,
-        hostname: u.hostname,
-        search: u.search,
-        pathname: u.pathname,
-      },
-      scripts,
+  async function lookup(term) {
+    const target = check(
+      new URL(path.replaceAll("{q}", encodeURIComponent(term)), base),
     );
-    if (rendered) {
-      const fallback = parse(load(rendered), s, u, q, path, analyze);
-      if (fallback.items.length) return { ...fallback, rendered: true };
+    if (host(target) !== host(base))
+      throw Error("Suchadresse muss zum Shop gehören.");
+    const [u, $] = await read(target);
+    checkAccess($);
+    const notice = $(
+      "h1,h2,.woocommerce-info,.search-no-results,.no-results,.search-empty,.alert-info,[role=status],main p",
+    )
+      .filter(
+        (_, el) =>
+          !$(el).closest(
+            '[hidden],[aria-hidden=true],template,header,nav,footer,.hidden,[style*="display:none"],[style*="display: none"]',
+          ).length,
+      )
+      .slice(0, 60)
+      .toArray()
+      .some((el) =>
+        /^(?:leider )?(?:keine (?:passenden )?(?:suchergebnisse|treffer|artikel gefunden|produkte gefunden|ergebnisse gefunden)|0 (?:suchergebnisse|treffer|ergebnisse|artikel gefunden)|no (?:matching )?(?:results|products found|matches)|we (?:couldn.t|could not) find any|sorry,? no results)\b/i.test(
+          $(el).text().trim().replace(/\s+/g, " "),
+        ),
+      );
+    if (notice) return { items: [], path, empty: true };
+    const result = parse($, s, u, q, path, analyze);
+    if (result.items.length) return result;
+    const scripts = $("script:not([src])")
+      .filter((_, e) =>
+        /^(?:text\/javascript|application\/javascript|module)?$/i.test(
+          $(e).attr("type") || "",
+        ),
+      )
+      .slice(0, 32)
+      .map((_, el) => $(el).html())
+      .get()
+      .filter(Boolean);
+    if (scripts.length) {
+      const rendered = await render(
+        $.html(),
+        {
+          href: u.href,
+          origin: u.origin,
+          hostname: u.hostname,
+          search: u.search,
+          pathname: u.pathname,
+        },
+        scripts,
+      );
+      if (rendered) {
+        const fallback = parse(load(rendered), s, u, q, path, analyze);
+        if (fallback.items.length) return { ...fallback, rendered: true };
+      }
     }
+    return result;
   }
-  return result;
+  const exact = await lookup(q);
+  if (exact.items.length || (s.learned && !exact.empty) || analyze)
+    return exact;
+  const parts = q.trim().split(/\s+/);
+  const anchor = parts.find((word) => /^\p{L}{4,}$/u.test(word));
+  if (parts.length < 2 || !anchor) return exact;
+  // Only accept products matching the entire original query on the broader page.
+  const broad = await lookup(anchor);
+  const items = broad.items.filter(
+    (i) => i.relevance.total > 0 && i.relevance.matched === i.relevance.total,
+  );
+  if (items.length) return { ...broad, items, expanded: true };
+  return broad.items.length ? { ...exact, empty: true } : exact;
 }
 function parse($, s, u, q, path, analyze) {
   let rows = [],
     json = [];
   const native =
-    host(u) === "skatepro.de"
-      ? "a.product_card"
-      : host(u) === "skatedeluxe.com"
-        ? ".listing-product"
-        : null;
+    host(u) === "skate.ch"
+      ? ".ac-product-box"
+      : host(u) === "blue-tomato.com"
+        ? 'a[href*="/product/"]'
+        : host(u) === "skatepro.de"
+          ? "a.product_card"
+          : host(u) === "skatedeluxe.com"
+            ? ".listing-product"
+            : null;
   const card =
     s.card ||
     (native && $(native).length
@@ -192,6 +244,28 @@ function parse($, s, u, q, path, analyze) {
           s.link || (c.is(".listing-product") ? 'a[href*="/p/"]' : "a[href]"),
         ),
         img = pick("img");
+      if (host(u) === "skate.ch" && c.is(".ac-product-box")) {
+        if (!s.title) t = pick(".ac-product-heading__description");
+        if (!s.brand) brand = pick(".ac-product-heading__brand");
+        if (!s.price) p = pick(".ac-product-pricing__price");
+        if (!s.link) a = pick("a.ac-product-box__link");
+        if (!s.description) desc = pick(".ac-product-box__properties");
+      }
+      if (host(u) === "blue-tomato.com" && c.is('a[href*="/product/"]')) {
+        const lines = c
+          .find("p")
+          .filter(
+            (_, e) =>
+              !!$(e).text().trim() && !/^[-−]?\d+%$/.test($(e).text().trim()),
+          );
+        if (!s.title && lines.length) t = lines.last();
+        if (!s.brand && lines.length > 1) brand = lines.eq(-2);
+        const amounts = c
+          .find("span")
+          .filter((_, e) => !!amount($(e).text().trim()));
+        if (!s.price && amounts.length) p = amounts.last();
+        if (!s.price && !currencyText(c) && !p.length) return;
+      }
       rows.push({
         meta: {
           ...micro(c),

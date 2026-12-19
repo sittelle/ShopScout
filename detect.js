@@ -1,5 +1,7 @@
 const domain = (u) => u.hostname.replace(/^www\./, "");
 const presets = new Map([
+  ["skate.ch", "https://skate.ch/suche?q={q}"],
+  ["blue-tomato.com", "https://www.blue-tomato.com/de-DE/products/?q={q}"],
   ["skatepro.de", "https://www.skatepro.de/catalog/search.php?keywords={q}"],
   ["skatedeluxe.com", "https://www.skatedeluxe.com/de/search?q={q}"],
 ]);
@@ -64,9 +66,9 @@ export function formPath($, u) {
   return path;
 }
 export const cards =
-  '.product-card, .product-item, .product-box, .product, .product-tile, .card-wrapper, product-card, [itemtype*="schema.org/Product"], [data-product-id], a.product_card, .listing-product, .product_card, .product_item, .product-tile-wrapper';
+  '.woocommerce-LoopProduct-link.product, .product-miniature, .product-wrapper.productbox, .product-card, .product-item, .product-box, .product, .product-tile, .card-wrapper, product-card, [itemtype*="schema.org/Product"], [data-product-id], a.product_card, .listing-product, .product_card, .product_item, .product-tile-wrapper';
 export const titles =
-  '.product-name,.product-title,.product-item-link,.card__heading,.product_card__name,.listing-product-name,h2,h3,h4,[itemprop="name"],[class*="productTitle"],[class*="item-title"]';
+  '.woocommerce-loop-product__title,.productbox-title,.product-name,.product-title,.product-item-link,.card__heading,.product_card__name,.listing-product-name,h2,h3,h4,[itemprop="name"],[class*="productTitle"],[class*="item-title"]';
 export const prices =
   '.price,.product-price,.money,[itemprop="price"],.price-item,.listing-product-price,.product_card__selling_price,[class*="current-price"],[class*="sale-price"]';
 export const brands =

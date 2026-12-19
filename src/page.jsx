@@ -103,11 +103,10 @@ async function query(shop, q) {
       signal: AbortSignal.timeout(26000),
     });
     let d = await r.json();
+    if (d.empty && r.ok) return d;
     if (!d.items?.length)
       return {
-        error:
-          d.error ||
-          "Keine Artikel erkannt. Suchbegriff oder Konfiguration prüfen.",
+        error: d.error || "Keine Produktdaten erkannt.",
         path: d.path,
         items: [],
       };
@@ -120,10 +119,13 @@ async function query(shop, q) {
         id: shop.id + i.url,
       })),
     };
-  } catch {
+  } catch (e) {
     return {
       items: [],
-      error: "Abfrage fehlgeschlagen oder Zeitlimit erreicht.",
+      error:
+        e.name === "TimeoutError"
+          ? "Zeitlimit erreicht."
+          : "Verbindung fehlgeschlagen.",
     };
   }
 }
@@ -518,6 +520,7 @@ export default function App() {
       );
     if (seq.current == n) B(false);
   }
+  const reports = errors.filter(({ s }) => enabled(s));
   let all = page == 2 ? fav : rows.filter((p) => !disabled.has(p.sid)),
     list = all.filter(
       (p) => (!filter || p.sid == filter) && (page === 2 || matches(p, facets)),
@@ -939,17 +942,28 @@ export default function App() {
                 Produktdetails werden ergänzt · noch {loadingDetails}
               </div>
             )}
-            {!page &&
-              errors
-                .filter(({ s }) => enabled(s))
-                .map(({ s, error }) => (
+            {page === 0 && reports.length > 0 && (
+              <details className="shopReports" key={seq.current}>
+                <summary>
+                  {reports.length === 1
+                    ? "1 Shopmeldung"
+                    : reports.length + " Shopmeldungen"}
+                </summary>
+                {reports.map(({ s, error }) => (
                   <button
                     key={s.id}
                     onClick={() => edit({ ...s, kind: "shop" })}
+                    aria-label={s.name + " · " + error + " · Shop bearbeiten"}
                   >
-                    {s.name} · {error} <Pencil />
+                    <span>
+                      <b>{s.name}</b>
+                      {error}
+                    </span>
+                    <Pencil />
                   </button>
                 ))}
+              </details>
+            )}
             <article>
               {!!list.length && (
                 <div className="row head">
@@ -1071,7 +1085,8 @@ export default function App() {
                         Filter zurücksetzen
                       </button>
                     </>
-                  ) : errors.some(({ s }) => enabled(s)) ? (
+                  ) : reports.length === activeCount(group) &&
+                    reports.length > 0 ? (
                     "Keine auswertbaren Ergebnisse. Bitte die Shopmeldungen prüfen."
                   ) : !groups.length ? (
                     "Erstelle eine Gruppe für deine Shops."

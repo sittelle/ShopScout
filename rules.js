@@ -29,7 +29,8 @@ export function withRules(db, run = search) {
           read,
           analyze,
         );
-        if (result.items.length) return { ...result, reused: true };
+        if (result.items.length || result.empty)
+          return { ...result, reused: true };
       } catch (e) {
         if (!/HTTP 404|HTTP 410/.test(e.message)) throw e;
       }

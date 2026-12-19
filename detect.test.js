@@ -124,3 +124,82 @@ test("Eingebettete Daten und isoliertes JavaScript ohne Node- oder Netzwerkzugri
   assert.equal(js.rendered, true);
   assert.equal(js.items.length, 1);
 });
+test("SKATE.CH verwendet die Suchseite und berücksichtigt Größe und Härte", async () => {
+  const r = await search(
+    { url: "https://skate.ch/" },
+    "Spitfire 97a 54mm",
+    async (u) => {
+      assert.equal(u.pathname, "/suche");
+      assert.equal(u.searchParams.get("q"), "Spitfire 97a 54mm");
+      return [
+        u,
+        load(
+          '<div class="ac-product-box"><a class="ac-product-box__link" href="/produkt/test"><span class="ac-product-heading__brand">Spitfire</span><span class="ac-product-heading__description">F4 Radial</span></a><span class="ac-product-pricing__price">CHF69.90</span><div class="ac-product-box__properties">54mm - 97A</div></div>',
+        ),
+      ];
+    },
+  );
+  assert.equal(r.items[0].price, "CHF69.90");
+  assert.equal(r.items[0].relevance.percent, 100);
+});
+test("Blue Tomato liest den reduzierten Preis ohne generierte Klassennamen", async () => {
+  const r = await search(
+    { url: "https://www.blue-tomato.com/de-DE/" },
+    "Spitfire",
+    read(
+      '<a href="/de-DE/product/123/"><p>-33%</p><p>Thrasher</p><p>Spitfire Hoodie</p><span>€ 89,95</span><span>€ 59,95</span></a>',
+    ),
+  );
+  assert.equal(r.path, "https://www.blue-tomato.com/de-DE/products/?q={q}");
+  assert.equal(r.items[0].brand, "Thrasher");
+  assert.equal(r.items[0].name, "Spitfire Hoodie");
+  assert.equal(r.items[0].price, "€ 59,95");
+});
+test("Leere Suche, nicht erkannte Seite und Zugriffsschutz unterscheiden", async () => {
+  const shop = { url, path: "/search?q={q}" };
+  assert.equal(
+    (await search(shop, "Test", read("<h2>Keine Treffer für Test</h2>" + pro)))
+      .empty,
+    true,
+  );
+  assert.equal(
+    (await search(shop, "Test", read("<main></main>"))).empty,
+    undefined,
+  );
+  assert.equal(
+    (await search(shop, "Test", read("<h2 hidden>No results</h2>" + pro))).items
+      .length,
+    1,
+  );
+  let calls = 0;
+  await assert.rejects(
+    search({ url }, "Test Suche", async (u) => {
+      calls++;
+      return [u, load("<title>Security Check</title>")];
+    }),
+    /Prüfung/,
+  );
+  assert.equal(calls, 1);
+});
+test("Zweiter Versuch nach leerer Mehrwortsuche liefert nur vollständige Treffer", async () => {
+  const calls = [];
+  const r = await search(
+    { url, path: "/search?q={q}" },
+    "Spitfire 97a 54mm",
+    async (u) => {
+      calls.push(u.searchParams.get("q"));
+      return [
+        u,
+        load(
+          calls.length === 1
+            ? "<h1>No results</h1>"
+            : pro +
+                pro.replace("7769", "7777").replaceAll("Classic", "97A 54mm"),
+        ),
+      ];
+    },
+  );
+  assert.deepEqual(calls, ["Spitfire 97a 54mm", "Spitfire"]);
+  assert.equal(r.items.length, 1);
+  assert.equal(r.items[0].relevance.matched, 3);
+});
