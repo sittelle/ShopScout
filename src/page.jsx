@@ -1,3 +1,4 @@
+import ShopBrowser from "./ShopBrowser.jsx";
 import Watches from "./Watches.jsx";
 import Transfer from "./Transfer.jsx";
 import Filters from "./Filters.jsx";
@@ -78,7 +79,9 @@ async function api(url, data) {
     headers: auth(),
     method: data ? "POST" : "GET",
     body: data ? JSON.stringify(data) : undefined,
-    signal: AbortSignal.timeout(url === "/api/transfer" ? 32000 : 12000),
+    signal: AbortSignal.timeout(
+      url === "/api/browser" ? 40000 : url === "/api/transfer" ? 32000 : 12000,
+    ),
   });
   if (r.status === 401) throw Error("401");
   const d = await r.json().catch(() => {
@@ -100,7 +103,7 @@ async function query(shop, q) {
       method: "POST",
       headers: auth(),
       body: JSON.stringify({ shop, q }),
-      signal: AbortSignal.timeout(26000),
+      signal: AbortSignal.timeout(115000),
     });
     let d = await r.json();
     if (d.empty && r.ok) return d;
@@ -260,6 +263,7 @@ export default function App() {
     [gid, I] = state("demo"),
     [page, P] = state(0),
     [fav, F] = state([]),
+    [modes, setModes] = state({}),
     [disabledIds, setDisabled] = state([]),
     [q, Q] = state("Deck"),
     [rows, R] = state(rank(products, "Deck")),
@@ -288,6 +292,7 @@ export default function App() {
   const enabled = (s) => !disabled.has(s.id);
   const activeCount = (g) => g.shops.filter(enabled).length;
   const encoded = JSON.stringify({
+    browserModes: modes,
     disabledShopIds: groups.flatMap((g) =>
       g.shops.filter((s) => disabled.has(s.id)).map((s) => s.id),
     ),
@@ -320,7 +325,9 @@ export default function App() {
         g.shops.filter((s) => off.has(s.id)).map((s) => s.id),
       );
       setDisabled(ids);
+      setModes(data.browserModes || {});
       snapshot.current = JSON.stringify({
+        browserModes: data.browserModes || {},
         disabledShopIds: ids,
         groups: data.groups,
         fav: data.fav,
@@ -407,7 +414,8 @@ export default function App() {
   useEffect(() => {
     if (!modal || saving) return;
     const escape = (e) => {
-      if (e.key === "Escape") M(null);
+      if (e.key === "Escape" && !document.querySelector("dialog[open]"))
+        M(null);
     };
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
@@ -461,7 +469,7 @@ export default function App() {
   }
   function edit(m) {
     trial.current++;
-    M(m);
+    M(m.kind === "shop" ? { ...m, mode: modes[m.id] || "auto" } : m);
     T(null);
   }
   function update(g) {
@@ -563,7 +571,7 @@ export default function App() {
   }
   async function save(e) {
     e.preventDefault();
-    let { kind, ...m } = modal;
+    let { kind, mode, ...m } = modal;
     if (saving) return;
     m.name = (m.name || "").trim();
     if (kind === "group" && !m.name) return;
@@ -597,11 +605,18 @@ export default function App() {
           savingName(false);
         }
       }
+      const shopId = m.id || uid();
+      setModes((prev) => {
+        const next = { ...prev };
+        if (mode === "browser" || mode === "http") next[shopId] = mode;
+        else delete next[shopId];
+        return next;
+      });
       update({
         ...group,
         shops: m.id
           ? group.shops.map((s) => (s.id == m.id ? m : s))
-          : [...group.shops, { ...m, id: uid() }],
+          : [...group.shops, { ...m, id: shopId }],
       });
     }
     M(null);
@@ -1150,6 +1165,15 @@ export default function App() {
                         "Automatisch aus Website oder Domain",
                       )}
                       {field("term", "Testbegriff", "z. B. Schuhe")}
+                      <ShopBrowser
+                        shop={modal}
+                        api={api}
+                        change={(mode) => {
+                          trial.current++;
+                          T(null);
+                          M({ ...modal, mode });
+                        }}
+                      />
                       <details open={!!test?.error || !!modal.path}>
                         <summary>Manuelle Konfiguration</summary>
                         <p>
@@ -1212,6 +1236,12 @@ export default function App() {
                             <>
                               <br />
                               Gespeicherte Erkennung verwendet
+                            </>
+                          )}
+                          {test.browser && (
+                            <>
+                              <br />
+                              Chromium
                             </>
                           )}
                           {test.rendered && (

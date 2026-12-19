@@ -14,40 +14,16 @@ import { micro, product } from "./metadata.js";
 import { rank } from "./rank.js";
 import { load } from "cheerio";
 import https from "node:https";
-import dns from "node:dns";
-import ip from "ipaddr.js";
-export function check(url) {
-  let u = new URL(url);
-  if (
-    u.protocol != "https:" ||
-    u.port ||
-    u.username ||
-    u.password ||
-    !/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(u.hostname) ||
-    /\.(local|internal|localhost|home|test)$/.test(u.hostname)
-  )
-    throw Error("Öffentliche HTTPS-Adresse erforderlich.");
-  return u;
-}
-export function external(address) {
-  return ip.process(address).range() === "unicast";
-}
-function lookup(host, options, cb) {
-  dns.lookup(host, { all: true }, (err, addresses) => {
-    if (err) return cb(err);
-    const a = addresses.filter((x) => external(x.address));
-    if (!a.length) return cb(Error("Adresse gesperrt"));
-    if (options.all) cb(null, a);
-    else cb(null, a[0].address, a[0].family);
-  });
-}
-function download(u, json = false) {
+import { check, lookup, shopAgent } from "./network.js";
+export { check, external } from "./network.js";
+async function download(u, json = false) {
+  const agent = json ? false : await shopAgent();
   return new Promise((resolve, reject) => {
     const req = https.get(
       u,
       {
         lookup,
-        agent: false,
+        agent,
         signal: AbortSignal.timeout(7000),
         headers: {
           Accept: json ? "application/json, text/plain" : "text/html",
@@ -165,6 +141,9 @@ export async function search(s, q, read = page, analyze = false) {
     if (notice) return { items: [], path, empty: true };
     const result = parse($, s, u, q, path, analyze);
     if (result.items.length) return result;
+    if (read.browser) return result;
+    if ($("script[src],#app,#__next,[data-reactroot],noscript").length)
+      result.dynamic = true;
     const scripts = $("script:not([src])")
       .filter((_, e) =>
         /^(?:text\/javascript|application\/javascript|module)?$/i.test(

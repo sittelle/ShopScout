@@ -45,6 +45,7 @@ const favorite = z.object({
   img: url.optional(),
 });
 const schema = z.object({
+  browserModes: z.record(id, z.enum(["http", "browser"])),
   disabledShopIds: z.array(id).max(20000),
   demoRemoved: z.boolean().default(false),
   groups: z.array(group).max(200),
@@ -57,6 +58,7 @@ export function openStore(file) {
   function read() {
     let row = db.prepare("SELECT * FROM state WHERE id=1").get();
     return {
+      browserModes: {},
       disabledShopIds: [],
       demoRemoved: false,
       ...JSON.parse(row.value),
@@ -67,12 +69,16 @@ export function openStore(file) {
     const current = read();
     let v = schema.parse({
         ...data,
+        browserModes: data.browserModes ?? current.browserModes,
         disabledShopIds: data.disabledShopIds ?? current.disabledShopIds,
         demoRemoved: current.demoRemoved || data.demoRemoved,
       }),
       ids = [...v.groups, ...v.groups.flatMap((g) => g.shops)].map((i) => i.id);
     if (new Set(ids).size !== ids.length) throw Error("Doppelte ID");
     const shopIds = new Set(v.groups.flatMap((g) => g.shops.map((s) => s.id)));
+    v.browserModes = Object.fromEntries(
+      Object.entries(v.browserModes).filter(([id]) => shopIds.has(id)),
+    );
     v.disabledShopIds = [...new Set(v.disabledShopIds)].filter((id) =>
       shopIds.has(id),
     );

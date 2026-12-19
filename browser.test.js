@@ -1,0 +1,204 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { openStore } from "./store.js";
+import { browserService, firstParty, launch } from "./browser.js";
+import { resolveTarget, proxyConfig } from "./network.js";
+import { load } from "cheerio";
+import { existsSync } from "node:fs";
+
+const shop = {
+  id: "s",
+  name: "Test",
+  url: "https://shop.example/",
+  path: "/search?q={q}",
+};
+function setup(t) {
+  const store = openStore(":memory:");
+  t.after(() => store.close());
+  store.write({
+    ...store.read(),
+    groups: [{ id: "g", name: "Group", shops: [shop] }],
+  });
+  return store;
+}
+test("Only public, pinned HTTPS tunnel destinations", async () => {
+  for (const dest of [
+    "localhost:443",
+    "127.0.0.1:443",
+    "metadata.internal:443",
+    "shop.example:80",
+    "shop.example:443/a",
+    "user@shop.example:443",
+  ]) {
+    await assert.rejects(
+      resolveTarget(dest, async () => [{ address: "1.1.1.1" }]),
+    );
+  }
+  for (const address of [
+    "127.0.0.1",
+    "169.254.169.254",
+    "10.1.1.1",
+    "::1",
+    "::ffff:192.168.1.1",
+    "fd00::7",
+  ]) {
+    await assert.rejects(
+      resolveTarget("shop.example:443", async () => [{ address }]),
+    );
+  }
+  assert.equal(
+    await resolveTarget("shop.example:443", async () => [
+      { address: "127.0.0.1" },
+      { address: "1.1.1.1" },
+    ]),
+    "1.1.1.1",
+  );
+  assert.equal(proxyConfig("socks5://proxy:1080").port, 1080);
+  assert.equal(proxyConfig("https://user:a%40b@proxy:443").password, "a@b");
+  assert.throws(() => proxyConfig("file:///etc/hosts"));
+});
+test("Keep only same-shop cookies and local storage", () => {
+  const data = firstParty(
+    {
+      cookies: [{ domain: ".shop.example" }, { domain: "other.example" }],
+      origins: [
+        { origin: "https://shop.example" },
+        { origin: "https://other.example" },
+      ],
+    },
+    "shop.example",
+  );
+  assert.equal(data.cookies.length, 1);
+  assert.equal(data.origins.length, 1);
+});
+test("Explicit HTTP mode and access checks never launch Chromium", async (t) => {
+  const store = setup(t);
+  store.write({ ...store.read(), browserModes: { s: "http" } });
+  let starts = 0;
+  const svc = browserService(store, async () => {
+    starts++;
+    throw Error("unexpected");
+  });
+  const empty = await svc.query(shop, "Test", async (u) => [
+    u,
+    load('<div id="app"></div>'),
+  ]);
+  assert.equal(empty.items.length, 0);
+  await assert.rejects(
+    svc.query({ ...shop, mode: "auto" }, "Test", async (u) => [
+      u,
+      load("<title>Security Check</title>"),
+    ]),
+    /Prüfung/,
+  );
+  assert.equal(starts, 0);
+  await assert.rejects(
+    svc.request({ id: "s", action: "refresh", token: "bad" }),
+    /abgelaufen/,
+  );
+});
+test(
+  "Chromium renders JS, interactive view, persisted sessions, reset and cache",
+  {
+    skip: !process.env.CHROMIUM_PATH || !existsSync(process.env.CHROMIUM_PATH),
+  },
+  async (t) => {
+    const store = setup(t);
+    let visits = 0;
+    const start = async () => {
+      const b = await launch();
+      const create = b.newContext.bind(b);
+      b.newContext = async (opts) => {
+        const ctx = await create(opts);
+        const newPage = ctx.newPage.bind(ctx);
+        ctx.newPage = async () => {
+          const page = await newPage();
+          await page.route("https://shop.example/**", async (route) => {
+            visits++;
+            await route.fulfill({
+              contentType: "text/html",
+              body: `<button style="width:200px;height:120px" onclick="localStorage.setItem('test','saved')">Test</button>
+ <div id="app"></div><script>
+ setTimeout(()=>document.getElementById('app').innerHTML='<div class="product"><a href="/abc"><h2>Deck '+(localStorage.getItem('test')||'new')+'</h2><span class="price">45 €</span></a></div>',80)
+ </script>`,
+            });
+          });
+          return page;
+        };
+        return ctx;
+      };
+      return b;
+    };
+    let svc = browserService(store, start);
+    try {
+      const first = await svc.query(shop, "Deck", async (u) => [
+        u,
+        load('<div id="app"></div>'),
+      ]);
+      assert.equal(first.items[0].name, "Deck new");
+      assert.equal(first.browser, true);
+      const { token, image } = await svc.request({
+        action: "open",
+        id: "s",
+        q: "Deck",
+      });
+      assert.ok(image.length > 300);
+      const point = { x: 30, y: 30 };
+      await svc.request({
+        action: "pointer",
+        id: "s",
+        token,
+        from: point,
+        to: point,
+      });
+      await svc.request({ action: "close", id: "s", token });
+      await svc.dispose();
+      svc = browserService(store, start);
+      const saved = { ...shop, mode: "browser" };
+      assert.equal(
+        (await svc.query(saved, "Deck")).items[0].name,
+        "Deck saved",
+      );
+      const before = visits;
+      await svc.query(saved, "Deck");
+      assert.equal(visits, before);
+      await svc.request({ action: "reset", id: "s" });
+      assert.equal((await svc.query(saved, "Deck")).items[0].name, "Deck new");
+    } finally {
+      await svc.dispose();
+    }
+  },
+);
+test("HTTP- und SOCKS5-Proxy erhalten nur geprüfte Ziel-IPs", async (t) => {
+  const { default: http } = await import("node:http");
+  const { default: net } = await import("node:net");
+  const { once } = await import("node:events");
+  const { tunnel } = await import("./network.js");
+  const proxy = http.createServer();
+  proxy.on("connect", (req, socket) => {
+    assert.equal(req.url, "1.1.1.1:443");
+    assert.equal(req.headers["proxy-authorization"], "Basic dTpw");
+    socket.end("HTTP/1.1 200 Connection Established\r\n\r\n");
+  });
+  const socks = net.createServer((socket) => {
+    socket.once("data", () => {
+      socket.write(Buffer.from([5, 0]));
+      socket.once("data", (chunk) => {
+        assert.deepEqual([...chunk], [5, 1, 0, 1, 1, 1, 1, 1, 1, 187]);
+        socket.end(Buffer.from([5, 0, 0, 1, 1, 1, 1, 1, 1, 187]));
+      });
+    });
+  });
+  for (const [server, scheme] of [
+    [proxy, "http://u:p@"],
+    [socks, "socks5://"],
+  ]) {
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    t.after(() => server.close());
+    const config = proxyConfig(scheme + "127.0.0.1:" + server.address().port);
+    await assert.rejects(tunnel("127.0.0.1", config));
+    const socket = await tunnel("1.1.1.1", config);
+    socket.destroy();
+  }
+});

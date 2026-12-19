@@ -1,3 +1,4 @@
+import { browserService } from "./browser.js";
 import { watches } from "./watches.js";
 import { transfers } from "./transfer.js";
 import { resolveName } from "./shopname.js";
@@ -24,6 +25,8 @@ const expected = Buffer.from("Bearer " + token);
 const db = openStore(dir + "/shopscout.sqlite");
 const transfer = transfers(db);
 transfer.installDefaults();
+const browsers = browserService(db);
+db.search = browsers.query;
 const saved = watches(db);
 const poll = () =>
   saved.tick().catch(() => console.error("Suchlauf fehlgeschlagen"));
@@ -76,6 +79,8 @@ createServer(async (req, res) => {
           return res.writeHead(413).end();
       }
       const data = JSON.parse(body);
+      if (route === "/api/browser")
+        return res.end(JSON.stringify(await browsers.request(data)));
       if (route === "/api/watches")
         return res.end(JSON.stringify(await saved.request(data)));
       if (route === "/api/transfer")

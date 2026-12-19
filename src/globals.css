@@ -944,3 +944,56 @@ body:has(.shade, dialog[open]) {
   display: block;
   color: #222;
 }
+.shopBrowser select {
+  appearance: auto;
+  padding: 12px;
+  border: 1px solid #ccc;
+  border-radius: 10px;
+  margin-top: 6px;
+}
+.browserDialog {
+  border: 0;
+  border-radius: 18px;
+  padding: 12px;
+  width: min(94vw, calc((100dvh - 190px) * 0.88), 824px);
+  min-width: min(310px, 95vw);
+  max-height: 96dvh;
+  color: inherit;
+  overscroll-behavior: contain;
+}
+.browserDialog::backdrop {
+  background: #16161399;
+}
+.browserDialog img {
+  display: block;
+  width: 100%;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+.browserActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.browserActions button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px;
+  font-size: 14px;
+}
+.browserActions button:disabled {
+  opacity: 0.55;
+}
+.shopBrowser p {
+  font-size: 13px;
+  margin: 6px 0 10px;
+}
+.browserDialog .browserActions {
+  padding-top: 8px;
+  position: sticky;
+  bottom: 0;
+  background: white;
+}

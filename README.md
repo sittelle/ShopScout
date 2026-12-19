@@ -157,3 +157,40 @@ Die Einstellung gilt für alle Nutzer dieser Instanz. Sie wird getrennt von den 
 Ab Version 1.5.2 bindet ShopScout die JSON-Dateien aus [groups](groups/README.md) beim ersten Start mit dem jeweiligen Image einmalig als Quellen ein. [Skateboards Europa 🛹](groups/README.md) ist sofort verfügbar. Der Container gleicht die Listen standardmäßig wöchentlich mit GitHub ab. Neue Listendateien kommen mit dem nächsten Image-Update hinzu.
 
 Unter **Shopgruppen → Sync** kannst du das Intervall ändern, pausieren, sofort abgleichen oder die Quelle dauerhaft trennen. Die Gruppen bleiben beim Trennen erhalten. Bestehende Abos behalten ihr Intervall und ihre lokalen Schalter. Gibt es genau eine inhaltlich identische, ungebundene Gruppe, wird diese beim ersten Einrichten mit der Quelle verknüpft. Frühere Versionen haben keine Historie getrennter Quellen gespeichert.
+
+## Browsermodus ab 1.6.0
+
+Unter **Shopgruppen → Shop bearbeiten → Suchmodus** ist die Auswahl pro Shop lokal gespeichert. Sie bleibt auch bei kuratierten Gruppen erhalten und wird nicht exportiert. Websuche, Suchaufträge und MCP nutzen den gespeicherten Modus.
+
+- **Automatisch** beginnt mit HTTP. Bei Hinweisen auf dynamische Inhalte ohne auswertbare Treffer versucht ShopScout Chromium. Bei erkannten Zugriffssperren, Sicherheitsprüfungen und expliziten Nulltreffern erfolgt kein automatischer Browserwechsel.
+- **HTTP** nutzt die bisherige Abfrage ohne Chromium.
+- **Browser** öffnet die Suchseite mit Chromium. Die ergänzende Abfrage einzelner Produktdetails bleibt bei HTTP.
+
+Unter **Browser öffnen** zeigt ShopScout ein interaktives Bildschirmfoto der gespeicherten Shopseite. Ein eingetragener Testbegriff öffnet bei bekanntem Suchpfad die Suche. Tippen, Ziehen und die Scrolltasten bedienen den Browser auf dem Server. Nach einer manuellen Prüfung das Bild aktualisieren und **Übernehmen** wählen. Dann den Suchmodus **Browser** speichern. Nach drei Minuten ohne Eingabe wird die Diagnose verworfen. Es gibt keine automatische Lösung von Sicherheitsprüfungen. Nicht alle Shops akzeptieren einen Serverbrowser.
+
+**Keine persönlichen Konten oder Zahlungsdaten verwenden.** Alle Nutzer mit Zugriff auf diese Instanz teilen die Browserdiagnose. ShopScout speichert Erstanbieter-Cookies und Local Storage pro Shop und Domain unverschlüsselt in SQLite. **Sitzung löschen** entfernt diese Daten. Das Bild wird auf Anfrage übertragen und nicht archiviert. Cookies, die ein Shop selbst ungültig macht, müssen erneut bestätigt werden.
+
+Bis zu zwei automatische Browserabfragen und eine manuelle Sitzung laufen gleichzeitig. Identische laufende Suchabfragen werden zusammengefasst. Erfolgreiche Ergebnisse bleiben 90 Sekunden im Arbeitsspeicher. Neue Suchläufe pro Domain starten im Abstand von mindestens 1,2 Sekunden. Die individuelle Shopprüfung umgeht den Ergebniscache.
+
+### Container und optionaler Proxy
+
+Chromium wird mit dem Docker-Image ausgeliefert. Für lokale Node-Starts kann `CHROMIUM_PATH` auf eine Chromium-Installation zeigen. Das Image verwendet den Benutzer node und aktiviert die Chromium-Sandbox. Je nach Docker-Host ist ein für Chromium geeignetes seccomp-Profil erforderlich. Die [Playwright-Dokumentation](https://playwright.dev/docs/docker#crawling-and-scraping) beschreibt die Voraussetzungen und das [Profil](https://github.com/microsoft/playwright/blob/main/utils/docker/seccomp_profile.json). Wenn der Host die Sandbox blockiert, im eigenen Compose-Dienst das geprüfte, lokal gespeicherte Profil einbinden.
+
+```yaml
+security_opt:
+  - seccomp=./seccomp_profile.json
+```
+
+Der optionale feste Proxy gilt für Shopabrufe über HTTP und Chromium. Ohne Variable bleibt der direkte Zugang aktiv. Unterstützt sind HTTP CONNECT, HTTPS CONNECT und SOCKS5, optional mit Zugangsdaten. Die DNS-Auflösung erfolgt im Container. Der Proxy muss Verbindungen zu IP-Adressen auf Port 443 erlauben. Die Verbindung zum Shop bleibt TLS-verschlüsselt. Gruppenimporte, Telegram und direkt vom Endgerät geladene Produktbilder verwenden diesen Proxy nicht.
+
+```yaml
+environment:
+  SHOPSCOUT_TOKEN: "${SHOPSCOUT_TOKEN}"
+  SHOPSCOUT_PROXY: "${SHOPSCOUT_PROXY:-}"
+```
+
+Beispiel für die eigene .env-Datei
+
+```dotenv
+SHOPSCOUT_PROXY=socks5://proxy:1080
+```
