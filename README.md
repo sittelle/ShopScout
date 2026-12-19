@@ -154,4 +154,4 @@ Die Einstellung gilt für alle Nutzer dieser Instanz. Sie wird getrennt von den 
 
 ## Kuratierte Shopgruppen
 
-[Skateboards Deutschland 🛹](groups/README.md) umfasst 14 Onlineshops mit deutscher Geschäftsadresse. Unter **Shopgruppen → Import** den [direkten JSON-Link](https://raw.githubusercontent.com/sittelle/ShopScout/main/groups/skateboards-de.json) einfügen und bei Bedarf den automatischen Abgleich aktivieren.
+[Skateboards Europa 🛹](groups/README.md) umfasst 28 Onlineshops aus neun Ländern mit deutsch- oder englischsprachigen Shopseiten. Bestehende Abos der Deutschland-Gruppe erhalten die Erweiterung beim nächsten Abgleich. Unter **Shopgruppen → Import** den [direkten JSON-Link](https://raw.githubusercontent.com/sittelle/ShopScout/main/groups/skateboards-de.json) einfügen und bei Bedarf den automatischen Abgleich aktivieren.

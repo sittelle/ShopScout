@@ -4,7 +4,7 @@
   "groups": [
     {
       "id": "de-skateboards",
-      "name": "Skateboards Deutschland 🛹",
+      "name": "Skateboards Europa 🛹",
       "shops": [
         {
           "id": "de-beatnuts",
@@ -88,6 +88,90 @@
           "id": "de-warehouse-one",
           "name": "Warehouse One",
           "url": "https://www.warehouse-one.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "dk-skatepro",
+          "name": "SkatePro",
+          "url": "https://www.skatepro.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "fi-beyond",
+          "name": "Beyond",
+          "url": "https://en.beyondstore.fi/home",
+          "term": "Skateboard"
+        },
+        {
+          "id": "fr-fulkit",
+          "name": "Fulkit",
+          "url": "https://fulkit-skateboards.com/de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "fr-nomadeshop",
+          "name": "Nomadeshop",
+          "url": "https://www.nomadeshop.com/de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "ie-high-rollers",
+          "name": "High Rollers",
+          "url": "https://highrollersdublin.com/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "nl-sickboards",
+          "name": "Sickboards",
+          "url": "https://www.sickboards.nl/de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "nl-skatestore",
+          "name": "Skatestore",
+          "url": "https://www.skatestore.com/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "at-blue-tomato",
+          "name": "Blue Tomato",
+          "url": "https://www.blue-tomato.com/de-DE/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "ch-doodah",
+          "name": "doodah",
+          "url": "https://doodah.ch/de/catalog/skate.html",
+          "term": "Skateboard"
+        },
+        {
+          "id": "ch-skate",
+          "name": "SKATE.CH",
+          "url": "https://skate.ch/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "gb-black-sheep",
+          "name": "Black Sheep",
+          "url": "https://blacksheepstore.co.uk/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "gb-native",
+          "name": "Native Skate Store",
+          "url": "https://www.nativeskatestore.co.uk/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "gb-route-one",
+          "name": "Route One",
+          "url": "https://www.routeone.co.uk/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "gb-skatewarehouse",
+          "name": "Skatewarehouse",
+          "url": "https://www.skatewarehouse.co.uk/",
           "term": "Skateboard"
         }
       ]
