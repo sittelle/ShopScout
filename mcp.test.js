@@ -74,6 +74,17 @@ test(
       return JSON.parse(r.content[0].text);
     }
     const before = await state();
+    const feeds = async () =>
+      (
+        await (
+          await fetch(base + "/api/transfer", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ action: "list" }),
+          })
+        ).json()
+      ).feeds;
+    assert.ok((await feeds()).some((f) => f.curated && f.hours === 168));
     const g = await call("create_group", { name: "Test" });
     const s = await call("add_shop", {
       groupId: g.id,
@@ -86,7 +97,7 @@ test(
       title: "h3",
     });
     const after = await state();
-    assert.equal(after.groups[0].shops[0].title, "h3");
+    assert.equal(after.groups.find((x) => x.id === g.id).shops[0].title, "h3");
     const save = (d) =>
       fetch(base + "/api/state", {
         method: "POST",
@@ -94,11 +105,17 @@ test(
         body: JSON.stringify(d),
       });
     assert.equal((await save(before)).status, 409);
-    after.groups[0].name = "Neu";
+    after.groups.find((x) => x.id === g.id).name = "Neu";
     after.disabledShopIds = [s.id];
     assert.equal((await save(after)).status, 200);
-    assert.equal((await call("list_groups"))[0].name, "Neu");
-    assert.equal((await call("list_groups"))[0].shops[0].disabled, true);
+    assert.equal(
+      (await call("list_groups")).find((x) => x.id === g.id).name,
+      "Neu",
+    );
+    assert.equal(
+      (await call("list_groups")).find((x) => x.id === g.id).shops[0].disabled,
+      true,
+    );
     assert.deepEqual(
       await call("search_products", { groupId: g.id, q: "test" }),
       [],
@@ -112,6 +129,6 @@ test(
     await client.close();
     await stop();
     await start();
-    assert.equal((await state()).groups[0].name, "Neu");
+    assert.equal((await state()).groups.find((x) => x.id === g.id).name, "Neu");
   },
 );

@@ -1,4 +1,5 @@
 import { randomUUID, createHash } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
 import { z } from "zod";
 import { group, url } from "./store.js";
 import { fetchGroupFile } from "./search.js";
@@ -30,7 +31,8 @@ export function decode(file) {
 export function transfers(store, fetchFile = fetchGroupFile) {
   const db = store.connection;
   db.exec(
-    "CREATE TABLE IF NOT EXISTS feeds(id TEXT PRIMARY KEY, payload TEXT NOT NULL)",
+    `CREATE TABLE IF NOT EXISTS feeds(id TEXT PRIMARY KEY, payload TEXT NOT NULL);
+     CREATE TABLE IF NOT EXISTS curated_sources(address TEXT PRIMARY KEY)`,
   );
   const all = () =>
     db
@@ -135,6 +137,100 @@ export function transfers(store, fetchFile = fetchGroupFile) {
       active.delete(id);
     }
   }
+  function addGroups(selected, address, hours, curated = false) {
+    const state = store.read(),
+      links = [];
+    const initialSize = state.groups.length;
+    const bound = new Set(
+      curated ? all().flatMap((f) => f.links.map((l) => l.local)) : [],
+    );
+    const content = (g) =>
+      digest([g.name, g.shops.map(({ id, ...shop }) => shop)]);
+    for (const g of selected) {
+      const link = { remote: g.id, local: randomUUID(), ids: [] };
+      if (curated) {
+        const hash = content(g);
+        const matches = state.groups.filter(
+          (existing) => !bound.has(existing.id) && content(existing) === hash,
+        );
+        if (matches.length === 1) {
+          const existing = matches[0];
+          link.local = existing.id;
+          link.ids = g.shops.map((shop, i) => [shop.id, existing.shops[i].id]);
+          local(g, link);
+          bound.add(existing.id);
+          links.push(link);
+          continue;
+        }
+      }
+      const copy = local(g, link);
+      bound.add(link.local);
+      state.groups.push(copy);
+      links.push(link);
+    }
+    if (state.groups.length > 200) throw Error("Maximal 200 Gruppen möglich.");
+    if (state.groups.length !== initialSize) store.write(state);
+    if (hours)
+      put({
+        id: randomUUID(),
+        links,
+        address,
+        curated,
+        hours,
+        last: Date.now(),
+        next: Date.now() + hours * 3600000,
+        message: curated ? "Mitgelieferte Liste eingebunden" : "Importiert",
+      });
+
+    return { count: links.length };
+  }
+  function installDefaults() {
+    const directory = new URL("./groups/", import.meta.url);
+    for (const file of readdirSync(directory)
+      .filter((name) => name.endsWith(".json"))
+      .sort()) {
+      const address =
+        "https://raw.githubusercontent.com/sittelle/ShopScout/main/groups/" +
+        encodeURIComponent(file);
+      try {
+        atomic(() => {
+          // This marker survives disconnects, unlike the feed itself.
+          if (
+            !db
+              .prepare("INSERT OR IGNORE INTO curated_sources VALUES (?)")
+              .run(address).changes
+          )
+            return;
+          const existing = all().filter((f) => {
+            const u = new URL(f.address);
+            return (
+              u.origin + u.pathname.replace("/refs/heads/main/", "/main/") ===
+              address
+            );
+          });
+          if (existing.length) {
+            for (const f of existing) put({ ...f, curated: true });
+            return;
+          }
+          const groups = decode(
+            JSON.parse(
+              readFileSync(
+                new URL(encodeURIComponent(file), directory),
+                "utf8",
+              ),
+            ),
+          );
+          addGroups(groups, address, 168, true);
+        });
+      } catch (e) {
+        console.error(
+          "Kuratierte Quelle konnte nicht eingebunden werden",
+          file,
+          e.message,
+        );
+      }
+    }
+  }
   async function request(data) {
     const { action, id } = data;
     if (action === "list") return { feeds: list() };
@@ -152,30 +248,7 @@ export function transfers(store, fetchFile = fetchGroupFile) {
       const hours = data.address ? data.hours : 0;
       if (!selected.length || !intervals.includes(hours))
         throw Error("Auswahl oder Intervall ungültig.");
-      return atomic(() => {
-        const state = store.read(),
-          links = [];
-        if (state.groups.length + selected.length > 200)
-          throw Error("Maximal 200 Gruppen möglich.");
-        for (const g of selected) {
-          const link = { remote: g.id, local: randomUUID(), ids: [] };
-          const copy = local(g, link);
-          state.groups.push(copy);
-          links.push(link);
-        }
-        store.write(state);
-        if (hours)
-          put({
-            id: randomUUID(),
-            links,
-            address: data.address,
-            hours,
-            last: Date.now(),
-            next: Date.now() + hours * 3600000,
-            message: "Importiert",
-          });
-        return { count: links.length };
-      });
+      return atomic(() => addGroups(selected, data.address, hours));
     }
     const f = get(id);
     if (!f || active.has(id))
@@ -195,5 +268,5 @@ export function transfers(store, fetchFile = fetchGroupFile) {
       if (f?.hours && f.next <= Date.now() && !active.has(id)) await run(id);
     }
   }
-  return { request, tick };
+  return { request, tick, installDefaults };
 }

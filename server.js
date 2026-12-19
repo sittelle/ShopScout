@@ -22,12 +22,13 @@ if (!/^[!-~]{24,256}$/.test(token))
   );
 const expected = Buffer.from("Bearer " + token);
 const db = openStore(dir + "/shopscout.sqlite");
+const transfer = transfers(db);
+transfer.installDefaults();
 const saved = watches(db);
 const poll = () =>
   saved.tick().catch(() => console.error("Suchlauf fehlgeschlagen"));
 setInterval(poll, 60000).unref();
 poll();
-const transfer = transfers(db);
 const tick = () =>
   transfer.tick().catch(() => console.error("Abgleich fehlgeschlagen"));
 setInterval(tick, 60000).unref();

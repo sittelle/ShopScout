@@ -162,7 +162,7 @@ function Panel({ mode, groups, request, close, legacy }) {
             )}
             {feeds.map((f) => (
               <div key={f.id} className="feed">
-                <b>{f.source}</b>
+                <b>{f.curated ? "ShopScout · Kuratierte Quelle" : f.source}</b>
                 <p>{f.groups.join(", ")}</p>
                 <p>
                   Letzter Erfolg am {new Date(f.last).toLocaleString("de-DE")}
@@ -188,7 +188,9 @@ function Panel({ mode, groups, request, close, legacy }) {
                   <button
                     onClick={() =>
                       confirm(
-                        "Quelle trennen? Die Gruppen bleiben erhalten.",
+                        f.curated
+                          ? "Quelle dauerhaft trennen? Die Gruppen bleiben erhalten. Auch nach einem Neustart bleibt der Abgleich aus."
+                          : "Quelle trennen? Die Gruppen bleiben erhalten.",
                       ) && update("remove", f.id)
                     }
                   >

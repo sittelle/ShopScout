@@ -154,4 +154,6 @@ Die Einstellung gilt für alle Nutzer dieser Instanz. Sie wird getrennt von den 
 
 ## Kuratierte Shopgruppen
 
-[Skateboards Europa 🛹](groups/README.md) umfasst 28 Onlineshops aus neun Ländern mit deutsch- oder englischsprachigen Shopseiten. Bestehende Abos der Deutschland-Gruppe erhalten die Erweiterung beim nächsten Abgleich. Unter **Shopgruppen → Import** den [direkten JSON-Link](https://raw.githubusercontent.com/sittelle/ShopScout/main/groups/skateboards-de.json) einfügen und bei Bedarf den automatischen Abgleich aktivieren.
+Ab Version 1.5.2 bindet ShopScout die JSON-Dateien aus [groups](groups/README.md) beim ersten Start mit dem jeweiligen Image einmalig als Quellen ein. [Skateboards Europa 🛹](groups/README.md) ist sofort verfügbar. Der Container gleicht die Listen standardmäßig wöchentlich mit GitHub ab. Neue Listendateien kommen mit dem nächsten Image-Update hinzu.
+
+Unter **Shopgruppen → Sync** kannst du das Intervall ändern, pausieren, sofort abgleichen oder die Quelle dauerhaft trennen. Die Gruppen bleiben beim Trennen erhalten. Bestehende Abos behalten ihr Intervall und ihre lokalen Schalter. Gibt es genau eine inhaltlich identische, ungebundene Gruppe, wird diese beim ersten Einrichten mit der Quelle verknüpft. Frühere Versionen haben keine Historie getrennter Quellen gespeichert.

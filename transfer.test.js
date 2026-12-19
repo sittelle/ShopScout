@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { openStore } from "./store.js";
 import { decode, transfers } from "./transfer.js";
 const address = "https://example.org/groups.json?private=yes";
@@ -98,4 +98,95 @@ test("Scheduled sync survives restart, retains IDs and skips local edits and del
   await request({ action: "remove", id });
   assert.deepEqual(await list(), []);
   assert.equal(db.read().groups.length, 2);
+});
+
+const curatedURL =
+  "https://raw.githubusercontent.com/sittelle/ShopScout/main/groups/skateboards-de.json";
+test("Kuratierte Quelle startet offline, bleibt nach Neustart eindeutig und respektiert Trennen", async (t) => {
+  const db = openStore(":memory:");
+  t.after(() => db.close());
+  let attempts = 0;
+  const service = transfers(db, async () => {
+    attempts++;
+    throw Error("offline");
+  });
+  service.installDefaults();
+  const list = async () => (await service.request({ action: "list" })).feeds;
+  const first = await list();
+  const feed = first.find((f) => f.groups.includes("Skateboards Europa 🛹"));
+  assert.ok(feed.curated);
+  assert.equal(feed.hours, 168);
+  await service.tick();
+  assert.equal(attempts, 0);
+  const snapshot = db.read();
+  transfers(db).installDefaults();
+  assert.deepEqual(await list(), first);
+  assert.deepEqual(db.read(), snapshot);
+  await service.request({ action: "remove", id: feed.id });
+  transfers(db).installDefaults();
+  assert.equal((await list()).length, first.length - 1);
+  assert.deepEqual(db.read(), snapshot);
+});
+test("Bereits pausierte kuratierte Abos und lokale Schalter bleiben erhalten", async (t) => {
+  const db = openStore(":memory:");
+  t.after(() => db.close());
+  const service = transfers(db, async () => fixture());
+  const { signature } = await service.request({
+    action: "preview",
+    address: curatedURL,
+  });
+  await service.request({
+    action: "import",
+    address: curatedURL,
+    signature,
+    selected: ["a"],
+    hours: 24,
+  });
+  const {
+    feeds: [{ id }],
+  } = await service.request({ action: "list" });
+  await service.request({ action: "interval", hours: 0, id });
+  const state = db.read();
+  state.disabledShopIds = [state.groups[0].shops[0].id];
+  db.write(state);
+  service.installDefaults();
+  const { feeds } = await service.request({ action: "list" });
+  assert.equal(feeds.find((f) => f.id === id).hours, 0);
+  assert.ok(feeds.find((f) => f.id === id).curated);
+  assert.deepEqual(db.read().disabledShopIds, state.disabledShopIds);
+  assert.ok(!db.read().groups.some((g) => g.name === "Skateboards Europa 🛹"));
+});
+test("Einmalimport mit identischem Inhalt wird ohne neue IDs angebunden", async (t) => {
+  const db = openStore(":memory:");
+  t.after(() => db.close());
+  const service = transfers(db);
+  const file = JSON.parse(
+    readFileSync(
+      new URL("./groups/skateboards-de.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const { signature } = await service.request({ action: "preview", file });
+  const group = file.groups[0];
+  await service.request({
+    action: "import",
+    file,
+    signature,
+    selected: [group.id],
+  });
+  const before = db.read().groups[0];
+  service.installDefaults();
+  assert.deepEqual(
+    db.read().groups.filter((g) => g.name === group.name),
+    [before],
+  );
+  group.shops[0].title = "h1";
+  const live = transfers(db, async () => file);
+  const { feeds } = await live.request({ action: "list" });
+  await live.request({
+    action: "sync",
+    id: feeds.find((f) => f.groups.includes(group.name)).id,
+  });
+  assert.equal(db.read().groups[0].shops[0].id, before.shops[0].id);
+  assert.equal(db.read().groups[0].shops[0].title, "h1");
 });

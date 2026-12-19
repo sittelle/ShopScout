@@ -2,7 +2,11 @@
 
 28 Onlineshops aus neun europäischen Ländern mit Skateboards im Sortiment. Die verlinkten Shopseiten sind auf Deutsch oder Englisch verfügbar. Die Auswahl umfasst spezialisierte Skateshops und Händler mit eigener Skateboard-Abteilung. Stand 19. Dezember 2026.
 
-## Gruppe abonnieren
+## Standardquelle
+
+ShopScout bindet diese Gruppe ab Version 1.5.2 automatisch ein. Unter **Shopgruppen → Sync** lässt sich der wöchentliche Abgleich ändern oder dauerhaft trennen. Ein zusätzlicher Import ist nicht nötig.
+
+## Manueller Import für ältere Versionen oder zusätzliche Kopien
 
 Unter **Shopgruppen → Import** diese Adresse einfügen, **URL prüfen** antippen und ein Intervall wählen. Für die kuratierte Liste empfiehlt sich ein wöchentlicher Abgleich.
 
