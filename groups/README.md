@@ -1,6 +1,6 @@
 # Skateboards Europa 🛹
 
-28 Onlineshops aus neun europäischen Ländern mit Skateboards im Sortiment. Die verlinkten Shopseiten sind auf Deutsch oder Englisch verfügbar. Die Auswahl umfasst spezialisierte Skateshops und Händler mit eigener Skateboard-Abteilung. Stand 19. Dezember 2026.
+44 Onlineshops aus zehn europäischen Ländern. Bei Skateshop Bremen ist das Skateboard-Sortiment noch unbestätigt. Die verlinkten Shopseiten sind auf Deutsch oder Englisch verfügbar. Die Auswahl umfasst spezialisierte Skateshops und Händler mit eigener Skateboard-Abteilung. Stand 19. Dezember 2026.
 
 ## Standardquelle
 
@@ -22,13 +22,26 @@ Der Import legt eine neue Gruppe an. Wer schon eine eigene Gruppe hat, kann dies
 
 | Shop | Ort laut Anbieter | Sortiment |
 | --- | --- | --- |
+| [Apollo Funsport](https://apollo-funsport.com/) | [Bergisch Gladbach](https://apollo-funsport.com/policies/legal-notice) | [Skateboards](https://apollo-funsport.com/collections/skateboards) |
 | [Beatnuts](https://www.beatnuts.de/) | [Regensburg](https://www.beatnuts.de/Impressum) | [Komplettboards](https://www.beatnuts.de/Komplettboards) |
+| [Blowout Skateshop](https://blowoutshop.de/) | [Würzburg](https://blowoutshop.de/policies/legal-notice) | [Decks](https://blowoutshop.de/collections/skateboard-decks) |
 | [Boardjunkies](https://www.boardjunkies.de/) | [Braunschweig](https://www.boardjunkies.de/index.php/de/impressum) | [Komplettboards](https://www.boardjunkies.de/index.php/de/katalog/skateboarding/skateboard/skateboard-komplett) |
+| [BONKERS](https://bonkers-shop.com/) | [Frankfurt am Main](https://bonkers-shop.com/policies/legal-notice) | [Decks](https://bonkers-shop.com/products/edglrd-dmn-deck-8-5) |
+| [Brettlhupfer Skateshop](https://www.brettlhupfer-skateshop.de/) | [Lohr am Main](https://www.brettlhupfer-skateshop.de/policies/legal-notice) | [Decks](https://www.brettlhupfer-skateshop.de/collections/skateboard-decks) |
 | [Concretewave](https://www.concretewave.de/) | [Köln](https://www.concretewave.de/Impressum) | [Komplettboards](https://www.concretewave.de/komplett-skateboards) |
+| [First Skateshop](https://firstskateshop.com/) | [Berlin](https://firstskateshop.com/pages/impressum) | [Decks](https://firstskateshop.com/de-eu/collections/decks/products/fast-classics-deck) |
+| [LANGBRETT](https://langbrett.com/) | [Berlin](https://langbrett.com/policies/legal-notice) | [Longboard](https://langbrett.com/collections/skate) |
 | [LOBBY](https://www.lobby-skateshop.de/) | [Hamburg](https://www.lobby-skateshop.de/impressum-2/) | [Skateboards](https://www.lobby-skateshop.de/produkt-kategorie/skate/boards/) |
+| [Mantis Skateshop](https://mantisshop.de/) | [Hamburg](https://mantisshop.de/pages/impressum) | [Decks](https://mantisshop.de/collections/decks) |
 | [NO COMPLY](https://no-comply.eu/) | [Arnsberg](https://no-comply.eu/policies/legal-notice) | [Komplettboards](https://no-comply.eu/collections/komplettboards) |
+| [OG Skateshop](https://www.ogskateshop.de/) | [Aachen](https://www.ogskateshop.de/Informationen/OGS-Impressum/) | [Komplettboards](https://www.ogskateshop.de/Komplettboards/) |
+| [Pivot Skateshop](https://www.pivot-skateshop.de/) | [Köln](https://www.pivot-skateshop.de/pages/impressum-imprint) | [Decks](https://www.pivot-skateshop.de/collections/skateboard-decks) |
 | [Premium Longboards](https://premiumlongboards.de/) | [Berlin](https://premiumlongboards.de/policies/legal-notice) | [Skateboards](https://premiumlongboards.de/collections/skateboards) |
+| [Shredderei](https://www.shredderei.com/) | [Leipzig](https://www.shredderei.com/policies/legal-notice) | [Komplettboard](https://www.shredderei.com/products/robo-complete-deck) |
 | [skatedeluxe](https://www.skatedeluxe.com/de) | [Schimberg](https://www.skatedeluxe.com/de/i/impressum) | [Komplettboards](https://www.skatedeluxe.com/de/c/skateboards/skateboard-komplettboards) |
+| [Skateshop 24/7](https://www.skateshop247.com/) | [Flensburg](https://www.skateshop247.com/Impressum%3A_%3A4.html) | [Decks](https://www.skateshop247.com/SKATESHOP/Decks%3A%3A%3A6_36.html) |
+| [Skateshop Bremen](https://skateshop-bremen.de/) | [Bremen](https://skateshop-bremen.de/) | [Inliner und Schlittschuhe](https://skateshop-bremen.de/) |
+| [Skateshop.de](https://skateshop.de/) | [Seeheim-Jugenheim](https://skateshop.de/impressum/) | [Decks](https://skateshop.de/kryptonics-woodseries-deck-only-motiv-blue/) |
 | [Skateshop24](https://www.skateshop24.de/) | [Berlin](https://www.skateshop24.de/impressum) | [Skateboards](https://www.skateshop24.de/skateboards/) |
 | [Sportbörse](https://www.sportboerse-shop.de/) | [Aalen](https://www.sportboerse-shop.de/informationen/impressum/) | [Komplettboards](https://www.sportboerse-shop.de/Sportarten/Rollsport/Skateboards/Komplettdecks/) |
 | [Studio Longboard](https://www.studiolongboard.com/) | [Hamburg](https://www.studiolongboard.com/kontakt/impressum/) | [Komplettboards](https://www.studiolongboard.com/produkt-kategorie/skateboards/komplett-skateboards/) |
@@ -36,6 +49,7 @@ Der Import legt eine neue Gruppe an. Wer schon eine eigene Gruppe hat, kann dies
 | [TITUS](https://www.titus.de/) | [Münster](https://www.titus.de/policies/legal-notice) | [Komplettboards](https://www.titus.de/collections/skate-skateboards-skateboard-komplett) |
 | [TX Sports](https://www.tx-sports.com/) | [Kammerstein](https://www.tx-sports.com/Impressum/) | [Komplettboard](https://www.tx-sports.com/komplettboard-Speed-Demons-Brainiac-750/) |
 | [Warehouse One](https://www.warehouse-one.de/) | [Düsseldorf](https://www.warehouse-one.de/impressum/) | [Skateboards](https://www.warehouse-one.de/skate/skateboard/) |
+| [X-World Skateshop](https://x-world-skateshop.com/) | [Herzogenaurach](https://x-world-skateshop.com/policies/legal-notice) | [Decks](https://x-world-skateshop.com/products/jart-jart-skateboard-deck-classic-8-25) |
 
 ## Weitere europäische Shops
 
@@ -45,12 +59,14 @@ Der Import legt eine neue Gruppe an. Wer schon eine eigene Gruppe hat, kann dies
 | Finnland | [Beyond](https://en.beyondstore.fi/home) | Englisch | [Jyväskylä](https://en.beyondstore.fi/page/22/stores) | [Skateboards](https://en.beyondstore.fi/category/69/completes) |
 | Frankreich | [Fulkit](https://fulkit-skateboards.com/de/) | Deutsch | [Fontanil-Cornillon](https://fulkit-skateboards.com/en/fulkit-skateshop-our-store-grenoble-france) | [Skateboards](https://fulkit-skateboards.com/de/279-vollstandige-skateboards) |
 | Frankreich | [Nomadeshop](https://www.nomadeshop.com/de/) | Deutsch | [Paris](https://www.nomadeshop.com/en/contenus/2-legal-notice) | [Skateboards](https://www.nomadeshop.com/de/105-skateboards) |
+| Frankreich | [OUTSIDE Skateshop](https://www.outside-shop.com/de/) | Deutsch | [Le Tholonet](https://www.outside-shop.com/de/kontakt) | [Decks](https://www.outside-shop.com/de/41-skateboard-decks) |
 | Irland | [High Rollers](https://highrollersdublin.com/) | Englisch | [Dublin](https://highrollersdublin.com/pages/contact-us) | [Skateboards](https://highrollersdublin.com/collections/completes) |
 | Niederlande | [Sickboards](https://www.sickboards.nl/de/) | Deutsch | [Den Haag](https://www.sickboards.nl/en/contact-us) | [Skateboards](https://www.sickboards.nl/de/skateboard/28214-almost-blend-first-push-black-80-skateboard-complete.html) |
 | Niederlande | [Skatestore](https://www.skatestore.com/) | Englisch | [Zoetermeer](https://www.skatestore.com/privacy-policy) | [Skateboards](https://www.skatestore.com/Springwood-Checkers-Complete-Skateboard-8.0/1101638) |
 | Österreich | [Blue Tomato](https://www.blue-tomato.com/de-DE/) | Deutsch | [Schladming](https://www.blue-tomato.com/de-DE/info/Impressum-0000010R/) | [Skateboards](https://www.blue-tomato.com/de-DE/products/categories/Skate%2BShop-00000015--Skateboard-00000016/) |
 | Schweiz | [doodah](https://doodah.ch/de/catalog/skate.html) | Deutsch | [Baar](https://doodah.ch/de/impressum) | [Skateboards](https://doodah.ch/de/dgk-sugar-rush-hc-1071.html) |
 | Schweiz | [SKATE.CH](https://skate.ch/) | Deutsch | [Aadorf](https://skate.ch/impressum) | [Skateboards](https://skate.ch/produkt/anti-hero-classic-eagle-complete-black-73-45189) |
+| Spanien | [Back in Black Snowboards](https://www.backinblack.es/bbsm/de/) | Deutsch | [Madrid](https://www.backinblack.es/bbsm/de/) | [Decks](https://www.backinblack.es/bbsm/de/skateboard-decks/15114-273604-globe-goodstock-skateboard-deck-2026.html) |
 | Vereinigtes Königreich | [Black Sheep](https://blacksheepstore.co.uk/) | Englisch | [Manchester](https://blacksheepstore.co.uk/pages/opening-times-locations) | [Skateboards](https://blacksheepstore.co.uk/collections/complete-skateboards) |
 | Vereinigtes Königreich | [Native Skate Store](https://www.nativeskatestore.co.uk/) | Englisch | [Newcastle upon Tyne](https://www.nativeskatestore.co.uk/contact-us-i3) | [Skateboards](https://www.nativeskatestore.co.uk/skateboards-c7/complete-skateboards-c17) |
 | Vereinigtes Königreich | [Route One](https://www.routeone.co.uk/) | Englisch | [Badminton](https://www.routeone.co.uk/policies/contact-information) | [Skateboards](https://www.routeone.co.uk/collections/complete-skateboards) |

@@ -7,9 +7,21 @@
       "name": "Skateboards Europa 🛹",
       "shops": [
         {
+          "id": "de-apollo-funsport",
+          "name": "Apollo Funsport",
+          "url": "https://apollo-funsport.com/",
+          "term": "Skateboard"
+        },
+        {
           "id": "de-beatnuts",
           "name": "Beatnuts",
           "url": "https://www.beatnuts.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-blowoutshop",
+          "name": "Blowout Skateshop",
+          "url": "https://blowoutshop.de/",
           "term": "Skateboard"
         },
         {
@@ -19,15 +31,45 @@
           "term": "Skateboard"
         },
         {
+          "id": "de-bonkers-shop",
+          "name": "BONKERS",
+          "url": "https://bonkers-shop.com/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-brettlhupfer-skateshop",
+          "name": "Brettlhupfer Skateshop",
+          "url": "https://www.brettlhupfer-skateshop.de/",
+          "term": "Skateboard"
+        },
+        {
           "id": "de-concretewave",
           "name": "Concretewave",
           "url": "https://www.concretewave.de/",
           "term": "Skateboard"
         },
         {
+          "id": "de-firstskateshop",
+          "name": "First Skateshop",
+          "url": "https://firstskateshop.com/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-langbrett",
+          "name": "LANGBRETT",
+          "url": "https://langbrett.com/",
+          "term": "Longboard"
+        },
+        {
           "id": "de-lobby",
           "name": "LOBBY",
           "url": "https://www.lobby-skateshop.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-mantisshop",
+          "name": "Mantis Skateshop",
+          "url": "https://mantisshop.de/",
           "term": "Skateboard"
         },
         {
@@ -37,15 +79,51 @@
           "term": "Skateboard"
         },
         {
+          "id": "de-ogskateshop",
+          "name": "OG Skateshop",
+          "url": "https://www.ogskateshop.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-pivot-skateshop",
+          "name": "Pivot Skateshop",
+          "url": "https://www.pivot-skateshop.de/",
+          "term": "Skateboard"
+        },
+        {
           "id": "de-premium-longboards",
           "name": "Premium Longboards",
           "url": "https://premiumlongboards.de/",
           "term": "Skateboard"
         },
         {
+          "id": "de-shredderei",
+          "name": "Shredderei",
+          "url": "https://www.shredderei.com/",
+          "term": "Skateboard"
+        },
+        {
           "id": "de-skatedeluxe",
           "name": "skatedeluxe",
           "url": "https://www.skatedeluxe.com/de",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-skateshop247",
+          "name": "Skateshop 24/7",
+          "url": "https://www.skateshop247.com/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-skateshop-bremen",
+          "name": "Skateshop Bremen",
+          "url": "https://skateshop-bremen.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-skateshop",
+          "name": "Skateshop.de",
+          "url": "https://skateshop.de/",
           "term": "Skateboard"
         },
         {
@@ -88,6 +166,12 @@
           "id": "de-warehouse-one",
           "name": "Warehouse One",
           "url": "https://www.warehouse-one.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-x-world-skateshop",
+          "name": "X-World Skateshop",
+          "url": "https://x-world-skateshop.com/",
           "term": "Skateboard"
         },
         {
@@ -173,6 +257,18 @@
           "id": "gb-skatewarehouse",
           "name": "Skatewarehouse",
           "url": "https://www.skatewarehouse.co.uk/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "es-backinblack",
+          "name": "Back in Black Snowboards",
+          "url": "https://www.backinblack.es/bbsm/de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "fr-outside-shop",
+          "name": "OUTSIDE Skateshop",
+          "url": "https://www.outside-shop.com/de/",
           "term": "Skateboard"
         }
       ]
