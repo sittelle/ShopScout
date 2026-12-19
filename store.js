@@ -45,6 +45,7 @@ const favorite = z.object({
   img: url.optional(),
 });
 const schema = z.object({
+  demoRemoved: z.boolean().default(false),
   groups: z.array(group).max(200),
   fav: z.array(favorite).max(5000),
 });
@@ -54,12 +55,16 @@ export function openStore(file) {
  INSERT OR IGNORE INTO state VALUES(1,0,'{"groups":[],"fav":[]}')`);
   function read() {
     let row = db.prepare("SELECT * FROM state WHERE id=1").get();
-    return { ...JSON.parse(row.value), rev: row.rev };
+    return { demoRemoved: false, ...JSON.parse(row.value), rev: row.rev };
   }
   function write(data) {
-    let v = schema.parse(data),
+    let v = schema.parse({
+        ...data,
+        demoRemoved: read().demoRemoved || data.demoRemoved,
+      }),
       ids = [...v.groups, ...v.groups.flatMap((g) => g.shops)].map((i) => i.id);
     if (new Set(ids).size !== ids.length) throw Error("Doppelte ID");
+    if (v.demoRemoved) v.fav = v.fav.filter((f) => f.art == null);
     let body = JSON.stringify(v);
     if (Buffer.byteLength(body) > 4000000)
       throw Error("Speicherlimit erreicht");

@@ -1,3 +1,4 @@
+import { resolveName } from "./shopname.js";
 import { matches } from "./filters.js";
 import { comparisons, enrich } from "./offers.js";
 import { compare, rank } from "./rank.js";
@@ -8,7 +9,7 @@ import { search } from "./search.js";
 import { id, name, url, config } from "./store.js";
 const q = z.string().trim().min(1).max(300);
 export function makeServer(db, run = db.search || search) {
-  const server = new McpServer({ name: "shopscout", version: "1.4.0" });
+  const server = new McpServer({ name: "shopscout", version: "1.4.1" });
   function tool(key, description, inputSchema, fn, write = false) {
     server.registerTool(
       key,
@@ -46,10 +47,19 @@ export function makeServer(db, run = db.search || search) {
   );
   tool(
     "add_shop",
-    "Shop einer Gruppe hinzufügen.",
-    { groupId: id, name, url, ...config },
-    ({ groupId, ...args }, { group }) => {
-      let s = { ...args, id: crypto.randomUUID() };
+    "Shop einer Gruppe hinzufügen. Ohne Namen werden Website-Metadaten oder die Domain verwendet.",
+    {
+      groupId: id,
+      name: z.string().trim().max(150).optional(),
+      url,
+      ...config,
+    },
+    async ({ groupId, ...args }, { group }) => {
+      let s = {
+        ...args,
+        name: await resolveName(args),
+        id: crypto.randomUUID(),
+      };
       group.shops.push(s);
       return s;
     },
@@ -58,8 +68,17 @@ export function makeServer(db, run = db.search || search) {
   tool(
     "configure_shop",
     "Shop aktualisieren. Nur angegebene Felder ändern. Leere Selektoren setzen die Erkennung auf automatisch.",
-    { shopId: id, name: name.optional(), url: url.optional(), ...config },
-    ({ shopId, ...patch }, { shop }) => Object.assign(shop, patch),
+    {
+      shopId: id,
+      name: z.string().trim().max(150).optional(),
+      url: url.optional(),
+      ...config,
+    },
+    async ({ shopId, ...patch }, { shop }) => {
+      if (patch.name === "")
+        patch.name = await resolveName({ ...shop, ...patch });
+      return Object.assign(shop, patch);
+    },
     true,
   );
   tool(

@@ -255,6 +255,7 @@ export default function App() {
     [errors, E] = state([]),
     [loadingDetails, D] = state(0),
     [busy, B] = state(false),
+    [saving, savingName] = state(false),
     [modal, M] = state(null),
     [test, T] = state(null),
     [filter, H] = state(""),
@@ -263,7 +264,7 @@ export default function App() {
     [ready, A] = state(false),
     seq = useRef(0),
     trial = useRef(0);
-  let group = groups.find((g) => g.id === gid) || demo;
+  let group = groups.find((g) => g.id === gid) || { shops: [] };
   const [notice, notify] = state("Verbinde …"),
     [login, L] = state(false),
     [legacy, old] = state(null);
@@ -275,6 +276,7 @@ export default function App() {
   const encoded = JSON.stringify({
     groups: groups.filter((g) => g.id !== "demo"),
     fav,
+    demoRemoved: !groups.some((g) => g.id === "demo"),
   });
   async function refresh(initial = false) {
     if (pending.current || failed.current) return;
@@ -282,8 +284,13 @@ export default function App() {
       const data = await api("/api/state");
       if (pending.current || rev.current >= data.rev) return;
       rev.current = data.rev;
-      snapshot.current = JSON.stringify({ groups: data.groups, fav: data.fav });
-      G([demo, ...data.groups]);
+      const visible = data.demoRemoved ? data.groups : [demo, ...data.groups];
+      snapshot.current = JSON.stringify({
+        groups: data.groups,
+        fav: data.fav,
+        demoRemoved: !!data.demoRemoved,
+      });
+      G(visible);
       F(data.fav);
       if (initial) {
         let d;
@@ -295,11 +302,15 @@ export default function App() {
           !localStorage.scoutMigrated &&
           (d.groups.length > 1 || d.fav.length)
         )
-          old(d);
+          old({
+            ...d,
+            groups: d.groups.filter((g) => g.id !== "demo"),
+            fav: d.fav.filter((f) => !data.demoRemoved || f.art == null),
+          });
         const id = sessionStorage.activeGroup;
-        if (data.groups.some((g) => g.id === id)) select(id);
-      } else if (gid !== "demo" && !data.groups.some((g) => g.id === gid))
-        select("demo");
+        select(visible.find((g) => g.id === id)?.id || visible[0]?.id || "");
+      } else if (!visible.some((g) => g.id === gid))
+        select(visible[0]?.id || "");
       A(true);
       notify("");
     } catch (e) {
@@ -485,11 +496,19 @@ export default function App() {
       </label>
     );
   }
-  function save(e) {
+  function deleteGroup(id) {
+    const next = groups.filter((g) => g.id !== id);
+    G(next);
+    if (id === "demo") F((f) => f.filter((p) => p.art == null));
+    if (id === gid) select(next[0]?.id || "");
+    M(null);
+  }
+  async function save(e) {
     e.preventDefault();
     let { kind, ...m } = modal;
-    m.name = m.name.trim();
-    if (!m.name) return;
+    if (saving) return;
+    m.name = (m.name || "").trim();
+    if (kind === "group" && !m.name) return;
     if (kind == "group") {
       if (m.id) update({ ...group, name: m.name });
       else {
@@ -498,7 +517,28 @@ export default function App() {
         select(id);
       }
     } else {
-      if (!m.url.startsWith("https://")) m.url = "https://" + m.url;
+      m.url = m.url.trim().replace(/^http:\/\//i, "https://");
+      if (!/^https:\/\//i.test(m.url)) m.url = "https://" + m.url;
+      let u;
+      try {
+        u = new URL(m.url);
+        if (!u.hostname.includes(".") || u.username || u.password || u.port)
+          throw Error();
+        m.url = u.href;
+      } catch {
+        T({ error: "Bitte eine gültige Shop-Adresse eingeben." });
+        return;
+      }
+      if (!m.name) {
+        savingName(true);
+        try {
+          m.name = (await api("/api/shop-name", { url: m.url })).name;
+        } catch {
+          m.name = u.hostname.replace(/^www\./, "");
+        } finally {
+          savingName(false);
+        }
+      }
       update({
         ...group,
         shops: m.id
@@ -576,48 +616,52 @@ export default function App() {
             <img src="/board.svg" className="board" alt="" />
             <h1>Shops durchsuchen</h1>
             <p>Eine Suche für alle Shops deiner Gruppe.</p>
-            <form className="search" onSubmit={search}>
-              <div className="choose">
-                <Layers />
-                <select
-                  aria-label="Shopgruppe"
-                  value={gid}
-                  onChange={(e) =>
-                    e.target.value == "+" ? P(1) : select(e.target.value)
-                  }
-                >
-                  {groups.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.name} ({g.shops.length})
-                    </option>
-                  ))}
-                  <option value="+">+ Gruppen verwalten</option>
-                </select>
-                <ChevronDown />
-              </div>
-              <div className="term">
-                <Search />
-                <input
-                  required
-                  pattern=".*\S.*"
-                  placeholder="Was suchst du?"
-                  value={q}
-                  onChange={(e) => Q(e.target.value)}
-                />
-                {q && (
-                  <button
-                    type="button"
-                    aria-label="Leeren"
-                    onClick={() => Q("")}
+            {!groups.length ? (
+              add
+            ) : (
+              <form className="search" onSubmit={search}>
+                <div className="choose">
+                  <Layers />
+                  <select
+                    aria-label="Shopgruppe"
+                    value={gid}
+                    onChange={(e) =>
+                      e.target.value == "+" ? P(1) : select(e.target.value)
+                    }
                   >
-                    <X />
-                  </button>
-                )}
-              </div>
-              <button className="primary" disabled={busy}>
-                Suchen
-              </button>
-            </form>
+                    {groups.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name} ({g.shops.length})
+                      </option>
+                    ))}
+                    <option value="+">+ Gruppen verwalten</option>
+                  </select>
+                  <ChevronDown />
+                </div>
+                <div className="term">
+                  <Search />
+                  <input
+                    required
+                    pattern=".*\S.*"
+                    placeholder="Was suchst du?"
+                    value={q}
+                    onChange={(e) => Q(e.target.value)}
+                  />
+                  {q && (
+                    <button
+                      type="button"
+                      aria-label="Leeren"
+                      onClick={() => Q("")}
+                    >
+                      <X />
+                    </button>
+                  )}
+                </div>
+                <button className="primary" disabled={busy}>
+                  Suchen
+                </button>
+              </form>
+            )}
           </section>
         )}
         {page == 1 ? (
@@ -632,7 +676,22 @@ export default function App() {
                   <Folder />
                   <b>{g.name}</b>
                   {g.id == "demo" ? (
-                    <small>Demo</small>
+                    <>
+                      <small>Demo</small>
+                      <button
+                        onClick={() => {
+                          if (
+                            confirm(
+                              "Demo-Gruppe und gemerkte Demoartikel für alle Nutzer löschen?",
+                            )
+                          )
+                            deleteGroup("demo");
+                        }}
+                      >
+                        <Trash2 />
+                        Demo löschen
+                      </button>
+                    </>
                   ) : (
                     <button
                       aria-label="Umbenennen"
@@ -885,6 +944,8 @@ export default function App() {
                     </>
                   ) : errors.length ? (
                     "Keine auswertbaren Ergebnisse. Bitte die Shopmeldungen prüfen."
+                  ) : !groups.length ? (
+                    "Erstelle eine Gruppe für deine Shops."
                   ) : !group.shops.length ? (
                     <button onClick={() => P(1)}>Jetzt Shops hinzufügen</button>
                   ) : !q ? (
@@ -902,149 +963,159 @@ export default function App() {
         <div
           className="shade"
           onMouseDown={(e) => {
-            if (e.target == e.currentTarget) M(null);
+            if (!saving && e.target == e.currentTarget) M(null);
           }}
         >
           <form className="modal" onSubmit={save}>
-            <button
-              type="button"
-              style={{ float: "right" }}
-              onClick={() => M(null)}
+            <fieldset
+              style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
+              disabled={saving}
             >
-              <X />
-            </button>
-            {modal.p ? (
-              <>
-                <h2>{modal.p.brand}</h2>
-                <Thumb p={modal.p} />
-                {modal.p.name} · {modal.p.price}
-                <p>
-                  Beispielartikel ohne Shoplink. Lege unter „Shopgruppen“ eine
-                  eigene Gruppe für echte Suchergebnisse an.
-                </p>
-                {add}
-              </>
-            ) : (
-              <>
-                <h2>
-                  {modal.kind == "shop" ? "Shop" : "Gruppe"}{" "}
-                  {modal.id ? "bearbeiten" : "anlegen"}
-                </h2>
-                {field("name", "Name", "", true)}
-                {modal.kind == "shop" && (
-                  <>
-                    {field("url", "Shop-Adresse", "https://shop.de", true)}
-                    {field("term", "Testbegriff", "z. B. Schuhe")}
-                    <details open={!!test?.error || !!modal.path}>
-                      <summary>Manuelle Konfiguration</summary>
-                      <p>
-                        Leere Felder werden automatisch erkannt. CSS-Selektoren
-                        für Name, Preis und Link gelten innerhalb einer
-                        Produktkarte.
-                      </p>
+              <button
+                type="button"
+                style={{ float: "right" }}
+                onClick={() => M(null)}
+              >
+                <X />
+              </button>
+              {modal.p ? (
+                <>
+                  <h2>{modal.p.brand}</h2>
+                  <Thumb p={modal.p} />
+                  {modal.p.name} · {modal.p.price}
+                  <p>
+                    Beispielartikel ohne Shoplink. Lege unter „Shopgruppen“ eine
+                    eigene Gruppe für echte Suchergebnisse an.
+                  </p>
+                  {add}
+                </>
+              ) : (
+                <>
+                  <h2>
+                    {modal.kind == "shop" ? "Shop" : "Gruppe"}{" "}
+                    {modal.id ? "bearbeiten" : "anlegen"}
+                  </h2>
+                  {modal.kind === "group" && field("name", "Name", "", true)}
+                  {modal.kind == "shop" && (
+                    <>
+                      {field("url", "Shop-Adresse", "https://shop.de", true)}
                       {field(
-                        "path",
-                        "Suchadresse mit {q}",
-                        "/suche?search={q}",
+                        "name",
+                        "Shopname (optional)",
+                        "Automatisch aus Website oder Domain",
                       )}
-                      {field("card", "Produktkarte", ".product")}
-                      {field("title", "Artikelname", "h2")}
-                      {field("brand", "Marke", ".brand")}
-                      {field(
-                        "description",
-                        "Beschreibung",
-                        ".product-description",
+                      {field("term", "Testbegriff", "z. B. Schuhe")}
+                      <details open={!!test?.error || !!modal.path}>
+                        <summary>Manuelle Konfiguration</summary>
+                        <p>
+                          Leere Felder werden automatisch erkannt.
+                          CSS-Selektoren für Name, Preis und Link gelten
+                          innerhalb einer Produktkarte.
+                        </p>
+                        {field(
+                          "path",
+                          "Suchadresse mit {q}",
+                          "/suche?search={q}",
+                        )}
+                        {field("card", "Produktkarte", ".product")}
+                        {field("title", "Artikelname", "h2")}
+                        {field("brand", "Marke", ".brand")}
+                        {field(
+                          "description",
+                          "Beschreibung",
+                          ".product-description",
+                        )}
+                        {field("price", "Preis", ".price")}
+                        {field("link", "Link", "a[href]")}
+                      </details>
+                      <button
+                        type="button"
+                        className="control"
+                        disabled={!modal.url || !modal.term || test?.busy}
+                        onClick={async () => {
+                          let n = ++trial.current,
+                            m = modal;
+                          T({ busy: true });
+                          let d = await query(
+                            {
+                              ...m,
+                              url: m.url.startsWith("https://")
+                                ? m.url
+                                : "https://" + m.url,
+                            },
+                            m.term,
+                          );
+                          if (n == trial.current) T(d);
+                        }}
+                      >
+                        Shop prüfen
+                      </button>
+                      {test && (
+                        <p>
+                          {test.busy
+                            ? "Prüfung läuft …"
+                            : test.error ||
+                              test.items.length + " Artikel erkannt"}{" "}
+                          {test.path}
+                          {test.detectedCard && (
+                            <>
+                              <br />
+                              Produktkarte · {test.detectedCard}
+                            </>
+                          )}
+                          {test.reused && (
+                            <>
+                              <br />
+                              Gespeicherte Erkennung verwendet
+                            </>
+                          )}
+                          {test.rendered && (
+                            <>
+                              <br />
+                              JavaScript-Auswertung
+                            </>
+                          )}
+                          <br />
+                          {test.items?.slice(0, 3).map((p) => (
+                            <span key={p.id}>
+                              {p.brand} {p.name} · {p.price || "Preis fehlt"}
+                              <br />
+                            </span>
+                          ))}
+                        </p>
                       )}
-                      {field("price", "Preis", ".price")}
-                      {field("link", "Link", "a[href]")}
-                    </details>
-                    <button
-                      type="button"
-                      className="control"
-                      disabled={!modal.url || !modal.term || test?.busy}
-                      onClick={async () => {
-                        let n = ++trial.current,
-                          m = modal;
-                        T({ busy: true });
-                        let d = await query(
-                          {
-                            ...m,
-                            url: m.url.startsWith("https://")
-                              ? m.url
-                              : "https://" + m.url,
-                          },
-                          m.term,
-                        );
-                        if (n == trial.current) T(d);
-                      }}
-                    >
-                      Shop prüfen
-                    </button>
-                    {test && (
-                      <p>
-                        {test.busy
-                          ? "Prüfung läuft …"
-                          : test.error ||
-                            test.items.length + " Artikel erkannt"}{" "}
-                        {test.path}
-                        {test.detectedCard && (
-                          <>
-                            <br />
-                            Produktkarte · {test.detectedCard}
-                          </>
-                        )}
-                        {test.reused && (
-                          <>
-                            <br />
-                            Gespeicherte Erkennung verwendet
-                          </>
-                        )}
-                        {test.rendered && (
-                          <>
-                            <br />
-                            JavaScript-Auswertung
-                          </>
-                        )}
-                        <br />
-                        {test.items?.slice(0, 3).map((p) => (
-                          <span key={p.id}>
-                            {p.brand} {p.name} · {p.price || "Preis fehlt"}
-                            <br />
-                          </span>
-                        ))}
-                      </p>
-                    )}
-                  </>
-                )}
-                <div className="bar">
-                  {modal.id && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (confirm(modal.name + " löschen?")) {
-                          if (modal.kind == "shop")
-                            update({
-                              ...group,
-                              shops: group.shops.filter(
-                                (s) => s.id != modal.id,
-                              ),
-                            });
-                          else {
-                            G(groups.filter((g) => g.id != gid));
-                            select("demo");
-                            M(null);
-                          }
-                        }
-                      }}
-                    >
-                      <Trash2 />
-                      Löschen
-                    </button>
+                    </>
                   )}
-                  <button className="primary">Speichern</button>
-                </div>
-              </>
-            )}
+                  <div className="bar">
+                    {modal.id && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (confirm(modal.name + " löschen?")) {
+                            if (modal.kind == "shop")
+                              update({
+                                ...group,
+                                shops: group.shops.filter(
+                                  (s) => s.id != modal.id,
+                                ),
+                              });
+                            else {
+                              deleteGroup(gid);
+                            }
+                          }
+                        }}
+                      >
+                        <Trash2 />
+                        Löschen
+                      </button>
+                    )}
+                    <button className="primary">
+                      {saving ? "Name wird ermittelt …" : "Speichern"}
+                    </button>
+                  </div>
+                </>
+              )}
+            </fieldset>
           </form>
         </div>
       )}

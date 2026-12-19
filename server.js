@@ -1,3 +1,4 @@
+import { resolveName } from "./shopname.js";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -70,6 +71,10 @@ createServer(async (req, res) => {
           return res.writeHead(403).end("{}");
         return res.end(JSON.stringify(await db.details(data.url)));
       }
+      if (route === "/api/shop-name")
+        return res.end(
+          JSON.stringify({ name: await resolveName({ url: data.url }) }),
+        );
       if (route === "/api/search")
         return res.end(JSON.stringify(await db.search(data.shop, data.q)));
       return res.writeHead(404).end();

@@ -27,7 +27,7 @@ Danach erneut `docker compose up -d` ausführen und die eingestellte Adresse im 
 ## Eigene Shops
 
 1. Unter **Shopgruppen** eine Gruppe erstellen und **Shop hinzufügen** auswählen.
-2. Name, HTTPS-Adresse und einen im Shop vorkommenden Testbegriff eintragen. **Shop prüfen** zeigt eine Vorschau.
+2. HTTPS-Adresse, optionalen Namen und einen im Shop vorkommenden Testbegriff eintragen. **Shop prüfen** zeigt eine Vorschau.
 3. Bei Bedarf unter **Manuelle Konfiguration** den Suchpfad eintragen, etwa `/suche?q={q}`. Der Platzhalter steht für den Suchbegriff. Beispiel für CSS-Selektoren einer Produktkarte mit Titel, Preis und Link ist `.product`, `h2`, `.price` und `a[href]`.
 4. Speichern und in der Gruppe **Suchen** auswählen.
 
@@ -76,7 +76,7 @@ Streamable HTTP unter `/mcp` auf Port 8080, zustandslos. Im Client die Serveradr
 | --- | --- |
 | list_groups | keine |
 | create_group | name |
-| add_shop | groupId, name, url und optional Konfiguration |
+| add_shop | groupId, url und optional name und Konfiguration |
 | analyze_shop | url, q und optional Konfiguration |
 | configure_shop | shopId und geänderte Felder |
 | test_shop | shopId und optional q sowie temporäre Konfiguration |
@@ -123,3 +123,9 @@ Als Shop-Adresse genügt für SkatePro `https://www.skatepro.de/` und für skate
 ShopScout speichert bei einem Treffer mit Preis und passendem Suchbegriff den Suchpfad und gegebenenfalls den Karten-Selektor sieben Tage in der SQLite-Tabelle `shop_rules`. Leere Trefferlisten und veraltete Pfade (404/410) lösen eine neue Erkennung aus. Manuelle Angaben umgehen den Cache. Um zur Automatik zu wechseln, alle manuellen Felder leeren, erneut prüfen und speichern.
 
 Falls keine Artikel erkannt werden, kann eine isolierte QuickJS-Laufzeit mit einem vereinfachten DOM eingebettete Skripte ausführen. Die Laufzeit lädt weder externe Skripte noch API-Daten nach und hat keinen direkten Datei- oder Netzwerkzugriff. Zeit, Speicher und gleichzeitige Ausführungen sind begrenzt. JavaScript-Module, komplexe Shops mit separater Such-API und Zugriffssperren können weiterhin eine Integration erfordern.
+
+## Shopname und Demo
+
+Beim Speichern ohne Shopnamen prüft ShopScout die Startseite auf `og:site_name`, strukturierte Website- und Organisationsnamen sowie `application-name`. Nach spätestens 3,5 Sekunden verwendet der Server die Domain ohne `www.`, wenn er keinen geeigneten Namen findet. Ein eigener Name hat immer Vorrang. Zum erneuten Ermitteln den Namen leeren und speichern. Das gilt auch für MCP mit `configure_shop` und einem leeren `name`.
+
+Unter **Shopgruppen** entfernt **Demo löschen** nach Bestätigung die Beispielgruppe und ihre gemerkten Demoartikel für alle Nutzer dieser Instanz. Die Entscheidung bleibt in SQLite gespeichert. Eigene Gruppen und Favoriten bleiben erhalten.
