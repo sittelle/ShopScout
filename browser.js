@@ -6,7 +6,7 @@ import { load } from "cheerio";
 import { randomUUID } from "node:crypto";
 import { check, gateway } from "./network.js";
 import { preset, formPath } from "./detect.js";
-import { search } from "./search.js";
+import { search, checkAccess, needsVerification } from "./search.js";
 import { withRules } from "./rules.js";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -158,7 +158,9 @@ export function browserService(store, start = launch) {
             return await route.abort();
           if (
             ["media", "font"].includes(req.resourceType()) ||
-            (!interactive && req.resourceType() === "image")
+            (!interactive &&
+              !shop.interactive &&
+              req.resourceType() === "image")
           )
             return await route.abort();
           return await route.continue();
@@ -177,8 +179,10 @@ export function browserService(store, start = launch) {
             throw Error("Browser konnte die Shopseite nicht laden.");
           });
         verify();
-        if (!interactive && response?.status() >= 400)
+        if (!interactive && response?.status() >= 400) {
+          checkAccess(load(await tab.content()));
           throw Error("Shop antwortet mit HTTP " + response.status() + ".");
+        }
         await tab
           .waitForLoadState("networkidle", { timeout: 2100 })
           .catch(() => {});
@@ -211,11 +215,31 @@ export function browserService(store, start = launch) {
       () => job.tab.close().catch(() => {}),
       40000,
     ).unref();
+    let retained = false;
     try {
       return { ...(await search(shop, q, job.read, analyze)), browser: true };
+    } catch (e) {
+      if (e.verification && shop.interactive && !manual && shop.id) {
+        const token = randomUUID();
+        manual = {
+          key: job.key,
+          token,
+          busy: false,
+          job,
+          q,
+          path: shop.path,
+          timer: setTimeout(
+            () => finish(false).catch(() => {}),
+            180000,
+          ).unref(),
+        };
+        retained = true;
+        e.session = token;
+      }
+      throw e;
     } finally {
       clearTimeout(watchdog);
-      await job.close();
+      if (!retained) await job.close();
     }
   }
   const lookup = withRules(db, async (s, q, read, analyze) => {
@@ -243,7 +267,13 @@ export function browserService(store, start = launch) {
   }
   async function query(shop, q, read, analyze) {
     const mode = shop.mode || store.read().browserModes?.[shop.id] || "auto";
-    const s = { ...shop, mode };
+    const s = {
+      ...shop,
+      mode:
+        mode === "auto" && shop.id && states.get(keyFor(shop))
+          ? "browser"
+          : mode,
+    };
     const key = JSON.stringify([s, q, !!analyze]);
     const testing = s.kind === "shop" || analyze || read;
     const hit = cache.get(key);
@@ -302,7 +332,12 @@ export function browserService(store, start = launch) {
         throw Error(
           "Eine Diagnose ist bereits geöffnet. Nach drei Minuten Inaktivität endet sie automatisch.",
         );
-      manual = { key, token: randomUUID(), busy: false };
+      manual = {
+        key,
+        token: randomUUID(),
+        busy: false,
+        q: typeof data.q === "string" ? data.q.trim().slice(0, 300) : "",
+      };
     } else if (!manual || manual.key !== key || manual.token !== data.token)
       throw Error("Sitzung abgelaufen. Bitte erneut öffnen.");
     const current = manual;
@@ -318,13 +353,12 @@ export function browserService(store, start = launch) {
         if (data.q && !path) {
           const html = await job.tab.content();
           const $ = load(html);
-          if (
-            !/captcha|security check|access denied|just a moment|verify you|prove you/i.test(
-              $("title,h1").text(),
-            )
-          )
-            path = formPath($, check(job.tab.url()));
+          if (!needsVerification($)) {
+            checkAccess($);
+            path = formPath($, check(job.tab.url())) || "/search?q={q}";
+          }
         }
+        current.path = path;
         if (path && typeof data.q === "string" && data.q.trim())
           await job.visit(
             new URL(
@@ -337,6 +371,36 @@ export function browserService(store, start = launch) {
           );
       }
       const { tab, verify } = current.job;
+      if (data.action === "cancel") {
+        await finish(false);
+        return { ok: true };
+      }
+      let waiting = false;
+      if (data.action === "resume") {
+        if (!current.q || store.read().disabledShopIds.includes(shop.id))
+          throw Error("Keine aktive Suche für diesen Shop.");
+        verify();
+        try {
+          checkAccess(load(await tab.content()));
+          const read = async (u) => {
+            verify();
+            if (u.href === tab.url())
+              return [check(tab.url()), load(await tab.content())];
+            return current.job.read(u);
+          };
+          read.browser = true;
+          const result = await search(
+            { ...shop, path: current.path || shop.path },
+            current.q,
+            read,
+          );
+          await finish(true);
+          return { result: { ...result, browser: true } };
+        } catch (e) {
+          if (!e.verification) throw e;
+          waiting = true;
+        }
+      }
       if (data.action === "close") {
         await finish(true);
         return { ok: true };
@@ -355,7 +419,7 @@ export function browserService(store, start = launch) {
         }
       } else if (data.action === "scroll")
         await tab.mouse.wheel(0, data.up ? -500 : 500);
-      else if (!["open", "refresh"].includes(data.action))
+      else if (!["open", "refresh", "resume"].includes(data.action))
         throw Error("Unbekannte Aktion.");
       await delay(500);
       verify();
@@ -366,6 +430,7 @@ export function browserService(store, start = launch) {
       });
       verify();
       return {
+        waiting,
         token: current.token,
         image: image.toString("base64"),
         domain: check(tab.url()).hostname,

@@ -105,6 +105,7 @@ test(
   async (t) => {
     const store = setup(t);
     let visits = 0;
+    let verify = false;
     const start = async () => {
       const b = await launch();
       const create = b.newContext.bind(b);
@@ -115,6 +116,12 @@ test(
           const page = await newPage();
           await page.route("https://shop.example/**", async (route) => {
             visits++;
+            if (verify)
+              return route.fulfill({
+                status: 403,
+                contentType: "text/html",
+                body: "<title>Security Check</title><h1>Test</h1><button style=\"width:160px;height:80px\" onclick=\"document.title='Deck';document.body.innerHTML='<div class=product><a href=/result><h2>Deck OK</h2><span class=price>33 €</span></a></div>'\">Test</button>",
+              });
             await route.fulfill({
               contentType: "text/html",
               body: `<button style="width:200px;height:120px" onclick="localStorage.setItem('test','saved')">Test</button>
@@ -164,6 +171,32 @@ test(
       assert.equal(visits, before);
       await svc.request({ action: "reset", id: "s" });
       assert.equal((await svc.query(saved, "Deck")).items[0].name, "Deck new");
+      verify = true;
+      const err = await svc
+        .query({ ...shop, interactive: true, mode: "browser" }, "Deck")
+        .catch((e) => e);
+      assert.ok(err.verification && err.session);
+      const live = { id: "s", token: err.session };
+      const count = visits;
+      const screen = await svc.request({ ...live, action: "refresh" });
+      assert.ok(screen.image.length > 300);
+      assert.equal(
+        (await svc.request({ ...live, action: "resume" })).waiting,
+        true,
+      );
+      await svc.request({
+        ...live,
+        action: "pointer",
+        from: { x: 50, y: 105 },
+        to: { x: 50, y: 105 },
+      });
+      const result = await svc.request({ ...live, action: "resume" });
+      assert.equal(result.result.items[0].name, "Deck OK");
+      assert.equal(visits, count);
+      await assert.rejects(
+        svc.request({ ...live, action: "refresh" }),
+        /abgelaufen/,
+      );
     } finally {
       await svc.dispose();
     }

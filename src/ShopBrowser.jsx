@@ -1,9 +1,17 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Monitor, RefreshCw, ArrowUp, ArrowDown, X } from "lucide-react";
-export default function ShopBrowser({ shop, change, api }) {
+export default function ShopBrowser({
+  shop,
+  change,
+  api,
+  verification,
+  onResult,
+  remaining,
+}) {
   const dialog = useRef(null),
     start = useRef(null),
-    session = useRef(null);
+    session = useRef(verification?.session),
+    mounted = useRef(false);
   const [screen, setScreen] = useState(null),
     [busy, wait] = useState(false),
     [message, notify] = useState("");
@@ -14,12 +22,17 @@ export default function ShopBrowser({ shop, change, api }) {
       action,
       ...extras,
     });
-  useEffect(
-    () => () => {
-      if (session.current) void send("close").catch(() => {});
-    },
-    [shop.id],
-  );
+  useEffect(() => {
+    mounted.current = true;
+    if (verification)
+      void run(session.current ? "refresh" : "open", { q: verification.term });
+    return () => {
+      mounted.current = false;
+      if (session.current)
+        void send(verification ? "cancel" : "close").catch(() => {});
+    };
+  }, [shop.id]);
+  const close = () => run(verification ? "cancel" : "close");
   async function run(action, extras) {
     if (busy) return;
     wait(true);
@@ -27,6 +40,15 @@ export default function ShopBrowser({ shop, change, api }) {
     try {
       const result = await send(action, extras);
       session.current = result.token;
+      if (!mounted.current) {
+        if (result.token) void send("cancel").catch(() => {});
+        return;
+      }
+      if (verification && !result.image) {
+        dialog.current?.close();
+        onResult(result.result || { error: "Prüfung übersprungen." });
+        return;
+      }
       if (result.image) {
         setScreen(result);
         if (!dialog.current?.open) dialog.current?.showModal();
@@ -71,57 +93,87 @@ export default function ShopBrowser({ shop, change, api }) {
   };
   return (
     <div className="shopBrowser">
-      <label>
-        Suchmodus
-        <select
-          value={shop.mode || "auto"}
-          onChange={(e) => change(e.target.value)}
-        >
-          <option value="auto">Automatisch</option>
-          <option value="http">HTTP</option>
-          <option value="browser">Browser · Chromium</option>
-        </select>
-      </label>
-      {shop.id ? (
-        <>
-          <div className="browserActions">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => run("open", { q: shop.term })}
-            >
-              <Monitor />
-              Browser öffnen
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                confirm(
-                  "Gespeicherte Browserdaten dieses Shops für alle löschen?",
-                ) && run("reset")
-              }
-            >
-              Sitzung löschen
-            </button>
-          </div>
+      {verification ? (
+        <div className="verification">
+          <b>{shop.name} · Prüfung erforderlich</b>
           <p>
-            Die Diagnose verwendet die gespeicherte Shopadresse. Bei manuellen
-            Prüfungen anschließend den Modus „Browser“ speichern.
+            {remaining > 1
+              ? remaining + " Shops warten auf deine Bestätigung. "
+              : ""}
+            Andere Shops suchen weiter.
           </p>
-        </>
+          {!busy && !screen && (
+            <div className="browserActions">
+              <button
+                type="button"
+                onClick={() => run("open", { q: verification.term })}
+              >
+                Prüfung öffnen
+              </button>
+              <button
+                type="button"
+                onClick={() => onResult({ error: "Prüfung übersprungen." })}
+              >
+                Überspringen
+              </button>
+            </div>
+          )}
+        </div>
       ) : (
-        <p>Speichere den Shop, um die Browserdiagnose zu öffnen.</p>
+        <>
+          <label>
+            Suchmodus
+            <select
+              value={shop.mode || "auto"}
+              onChange={(e) => change(e.target.value)}
+            >
+              <option value="auto">Automatisch</option>
+              <option value="http">HTTP</option>
+              <option value="browser">Browser · Chromium</option>
+            </select>
+          </label>
+          {shop.id ? (
+            <>
+              <div className="browserActions">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => run("open", { q: shop.term })}
+                >
+                  <Monitor />
+                  Browser öffnen
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    confirm(
+                      "Gespeicherte Browserdaten dieses Shops für alle löschen?",
+                    ) && run("reset")
+                  }
+                >
+                  Sitzung löschen
+                </button>
+              </div>
+              <p>
+                Die Diagnose verwendet die gespeicherte Shopadresse. Bei
+                manuellen Prüfungen anschließend den Modus „Browser“ speichern.
+              </p>
+            </>
+          ) : (
+            <p>Speichere den Shop, um die Browserdiagnose zu öffnen.</p>
+          )}
+        </>
       )}
       {busy && !screen && <p role="status">Browser wird vorbereitet …</p>}
       {message && <p role="status">{message}</p>}
       <dialog
         ref={dialog}
         className="browserDialog"
-        aria-label="Browserdiagnose"
+        aria-label={verification ? "Shopprüfung" : "Browserdiagnose"}
         onCancel={(e) => {
           e.preventDefault();
-          run("close");
+          close();
         }}
       >
         {screen && (
@@ -130,13 +182,28 @@ export default function ShopBrowser({ shop, change, api }) {
               <b>{screen.domain}</b>
               <button
                 type="button"
-                aria-label="Sitzung speichern und schließen"
+                aria-label={
+                  verification
+                    ? "Prüfung überspringen"
+                    : "Sitzung speichern und schließen"
+                }
                 disabled={busy}
-                onClick={() => run("close")}
+                onClick={close}
               >
                 <X />
               </button>
             </div>
+            {verification && (
+              <p>
+                <b>
+                  {shop.name} · {verification.term}
+                </b>
+                <br />
+                {screen.waiting
+                  ? "Prüfung noch nicht abgeschlossen. Aktualisiere das Bild nach der Bestätigung."
+                  : "Bitte bestätige die Prüfung im Bild oder überspringe diesen Shop mit ×."}
+              </p>
+            )}
             <p>
               Geteilte Sitzung. Keine Zugangsdaten eingeben. Tippen oder ziehen,
               um die Seite zu bedienen. Nach 3 Minuten ohne Eingabe verfällt die
@@ -188,9 +255,13 @@ export default function ShopBrowser({ shop, change, api }) {
                 type="button"
                 disabled={busy}
                 className="primary"
-                onClick={() => run("close")}
+                onClick={() => run(verification ? "resume" : "close")}
               >
-                {busy ? "Bitte warten …" : "Übernehmen"}
+                {busy
+                  ? "Bitte warten …"
+                  : verification
+                    ? "Suche fortsetzen"
+                    : "Übernehmen"}
               </button>
             </div>
           </>

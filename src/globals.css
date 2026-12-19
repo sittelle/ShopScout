@@ -997,3 +997,16 @@ body:has(.shade, dialog[open]) {
   bottom: 0;
   background: white;
 }
+.verification {
+  padding: 12px 14px;
+  background: #fff0bd;
+  border-radius: 12px;
+  margin: 12px 0;
+}
+.browserDialog .browserActions {
+  gap: 2px;
+}
+.browserDialog .browserActions button {
+  font-size: 13px;
+  padding: 7px;
+}

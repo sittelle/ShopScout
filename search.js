@@ -46,6 +46,42 @@ async function download(u, json = false) {
           return;
         }
         if (
+          !json &&
+          [403, 429, 503].includes(res.statusCode) &&
+          res.headers["content-type"]?.includes("html")
+        ) {
+          const chunks = [];
+          let size = 0;
+          const blocked = () =>
+            reject(
+              Error(
+                (res.statusCode === 429
+                  ? "Zu viele Anfragen"
+                  : "Zugriff nicht möglich") +
+                  " (HTTP " +
+                  res.statusCode +
+                  ").",
+              ),
+            );
+          res.on("data", (b) => {
+            size += b.length;
+            if (size <= 512000) chunks.push(b);
+            else {
+              blocked();
+              res.destroy();
+            }
+          });
+          res.on("end", () => {
+            try {
+              checkAccess(load(Buffer.concat(chunks).toString()));
+              blocked();
+            } catch (e) {
+              reject(e);
+            }
+          });
+          return;
+        }
+        if (
           res.statusCode !== 200 ||
           (!json && !res.headers["content-type"]?.includes("html"))
         ) {
@@ -93,13 +129,36 @@ export async function page(url, restrictedHost) {
   throw Error("Zu viele Weiterleitungen");
 }
 const host = (u) => u.hostname.replace(/^www\./, "");
-function checkAccess($) {
+export function needsVerification($) {
+  const heading = $("title,h1").text().trim();
   if (
-    /captcha|access denied|just a moment|zugriff verweigert|security check|verify you are human|prove you're human/i.test(
-      $("title,h1").text(),
+    /^(?:captcha|just a moment|security check|sicherheitsüberprüfung|sicherheitsprüfung|checking your browser)/i.test(
+      heading,
     )
   )
-    throw Error("Shop verlangt eine Prüfung oder verweigert den Zugriff.");
+    return true;
+  const prompt = $("h1,h2,main p,body>p,body>div>p")
+    .slice(0, 15)
+    .text()
+    .slice(0, 1400);
+  if (
+    /verify (?:that )?you(?: are|'re) (?:a )?human|prove you(?: are|'re) human|bestätigen Sie, dass Sie ein Mensch|checking your browser|please complete the (?:security check|captcha)/i.test(
+      heading + " " + prompt,
+    )
+  )
+    return true;
+  return !!$(
+    '#challenge-running,#challenge-form,main iframe[src*="challenges.cloudflare.com"]',
+  ).filter((_, e) => !$(e).closest("footer,[hidden],[aria-hidden=true]").length)
+    .length;
+}
+export function checkAccess($) {
+  if (needsVerification($))
+    throw Object.assign(Error("Manuelle Prüfung erforderlich."), {
+      verification: true,
+    });
+  if (/access denied|zugriff verweigert/i.test($("title,h1").text()))
+    throw Error("Shop verweigert den Zugriff.");
 }
 export async function search(s, q, read = page, analyze = false) {
   let base = check(s.url),

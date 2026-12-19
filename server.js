@@ -111,7 +111,17 @@ createServer(async (req, res) => {
           return res.end(
             JSON.stringify({ items: [], error: "Shop deaktiviert." }),
           );
-        return res.end(JSON.stringify(await db.search(data.shop, data.q)));
+        return res.end(
+          JSON.stringify(
+            await db.search(
+              {
+                ...data.shop,
+                interactive: !!data.shop.id && data.shop.kind !== "shop",
+              },
+              data.q,
+            ),
+          ),
+        );
       }
       return res.writeHead(404).end();
     }
@@ -134,6 +144,12 @@ createServer(async (req, res) => {
     res.statusCode = e.status || 400;
     if (e.code === "ENOENT") return res.writeHead(404).end();
     res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify({ error: e.message.slice(0, 150) }));
+    res.end(
+      JSON.stringify({
+        error: e.message.slice(0, 150),
+        verification: e.verification || undefined,
+        session: e.session,
+      }),
+    );
   }
 }).listen(Number(process.env.PORT || 8080), "0.0.0.0");

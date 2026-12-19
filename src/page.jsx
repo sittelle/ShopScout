@@ -97,6 +97,26 @@ function uid() {
     b.toString(16).padStart(2, "0"),
   ).join("");
 }
+function shopResult(shop, d) {
+  if (d.empty) return d;
+  if (!d.items?.length)
+    return {
+      verification: d.verification,
+      session: d.session,
+      error: d.error || "Keine Produktdaten erkannt.",
+      path: d.path,
+      items: [],
+    };
+  return {
+    ...d,
+    items: d.items.map((i) => ({
+      ...i,
+      shop: shop.name,
+      sid: shop.id,
+      id: shop.id + i.url,
+    })),
+  };
+}
 async function query(shop, q) {
   try {
     let r = await fetch("/api/search", {
@@ -106,22 +126,7 @@ async function query(shop, q) {
       signal: AbortSignal.timeout(115000),
     });
     let d = await r.json();
-    if (d.empty && r.ok) return d;
-    if (!d.items?.length)
-      return {
-        error: d.error || "Keine Produktdaten erkannt.",
-        path: d.path,
-        items: [],
-      };
-    return {
-      ...d,
-      items: d.items.map((i) => ({
-        ...i,
-        shop: shop.name,
-        sid: shop.id,
-        id: shop.id + i.url,
-      })),
-    };
+    return shopResult(shop, d);
   } catch (e) {
     return {
       items: [],
@@ -500,35 +505,60 @@ export default function App() {
       await Promise.all(
         target.shops.filter(enabled).map(async (s) => {
           let d = await query(s, term);
-          if (seq.current != n) return;
-          if (d.error) E((a) => [...a, { s, error: d.error }]);
-          else {
-            R((a) => [...a, ...d.items]);
-            const host = (v) => new URL(v).hostname.replace(/^www\./, "");
-            const jobs = d.items.filter((p) => host(p.url) === host(s.url));
-            D((count) => count + jobs.length);
-            async function enrichRows() {
-              for (const p of jobs) {
-                if (seq.current !== n) return;
-                let meta;
-                try {
-                  meta = await api("/api/details", { url: p.url, sid: s.id });
-                } catch {
-                  meta = { detailStatus: "unavailable" };
-                }
-                if (seq.current !== n) return;
-                const updated = rank([enrich(p, meta)], term)[0];
-                R((a) => a.map((x) => (x.id === p.id ? updated : x)));
-                D((count) => Math.max(0, count - 1));
-              }
-            }
-            void enrichRows();
-          }
+          receive(s, term, n, d);
         }),
       );
     if (seq.current == n) B(false);
   }
-  const reports = errors.filter(({ s }) => enabled(s));
+  function receive(s, term, n, d) {
+    if (seq.current != n) {
+      if (d.session)
+        void api("/api/browser", { id: s.id, action: "cancel", token: d.session }).catch(() => {});
+      return;
+    }
+    E((a) => [
+      ...a.filter((item) => item.s.id !== s.id),
+      ...(d.error
+        ? [
+            {
+              s,
+              term,
+              n,
+              error: d.error,
+              verification: d.verification,
+              session: d.session,
+            },
+          ]
+        : []),
+    ]);
+    if (d.error) return;
+    {
+      R((a) => [...a, ...d.items]);
+      const host = (v) => new URL(v).hostname.replace(/^www\./, "");
+      const jobs = d.items.filter((p) => host(p.url) === host(s.url));
+      D((count) => count + jobs.length);
+      async function enrichRows() {
+        for (const p of jobs) {
+          if (seq.current !== n) return;
+          let meta;
+          try {
+            meta = await api("/api/details", { url: p.url, sid: s.id });
+          } catch {
+            meta = { detailStatus: "unavailable" };
+          }
+          if (seq.current !== n) return;
+          const updated = rank([enrich(p, meta)], term)[0];
+          R((a) => a.map((x) => (x.id === p.id ? updated : x)));
+          D((count) => Math.max(0, count - 1));
+        }
+      }
+      void enrichRows();
+    }
+  }
+  const visibleReports = errors.filter(({ s }) => enabled(s));
+  const checks = visibleReports.filter((r) => r.verification);
+  const reports = visibleReports.filter((r) => !r.verification);
+  const pendingCheck = checks[0];
   let all = page == 2 ? fav : rows.filter((p) => !disabled.has(p.sid)),
     list = all.filter(
       (p) => (!filter || p.sid == filter) && (page === 2 || matches(p, facets)),
@@ -960,6 +990,23 @@ export default function App() {
                 Produktdetails werden ergänzt · noch {loadingDetails}
               </div>
             )}
+            {page === 0 && pendingCheck && (
+              <ShopBrowser
+                key={pendingCheck.n + "-" + pendingCheck.s.id}
+                shop={pendingCheck.s}
+                verification={pendingCheck}
+                api={api}
+                remaining={checks.length}
+                onResult={(d) =>
+                  receive(
+                    pendingCheck.s,
+                    pendingCheck.term,
+                    pendingCheck.n,
+                    shopResult(pendingCheck.s, d),
+                  )
+                }
+              />
+            )}
             {page === 0 && reports.length > 0 && (
               <details className="shopReports" key={seq.current}>
                 <summary>
@@ -1087,6 +1134,8 @@ export default function App() {
                 <center>
                   {page == 2 ? (
                     "Noch keine Artikel gemerkt."
+                  ) : checks.length ? (
+                    "Manuelle Shopprüfung ausstehend."
                   ) : busy ? (
                     "Shops werden durchsucht …"
                   ) : (group.shops.length > 0 && !activeCount(group)) ||

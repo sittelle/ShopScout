@@ -162,11 +162,13 @@ Unter **Shopgruppen → Sync** kannst du das Intervall ändern, pausieren, sofor
 
 Unter **Shopgruppen → Shop bearbeiten → Suchmodus** ist die Auswahl pro Shop lokal gespeichert. Sie bleibt auch bei kuratierten Gruppen erhalten und wird nicht exportiert. Websuche, Suchaufträge und MCP nutzen den gespeicherten Modus.
 
-- **Automatisch** beginnt mit HTTP. Bei Hinweisen auf dynamische Inhalte ohne auswertbare Treffer versucht ShopScout Chromium. Bei erkannten Zugriffssperren, Sicherheitsprüfungen und expliziten Nulltreffern erfolgt kein automatischer Browserwechsel.
+- **Automatisch** beginnt ohne gespeicherte Browsersitzung mit HTTP. Bei Hinweisen auf dynamische Inhalte ohne auswertbare Treffer versucht ShopScout Chromium. Bei reinen Zugriffssperren und expliziten Nulltreffern erfolgt kein automatischer Browserwechsel.
 - **HTTP** nutzt die bisherige Abfrage ohne Chromium.
 - **Browser** öffnet die Suchseite mit Chromium. Die ergänzende Abfrage einzelner Produktdetails bleibt bei HTTP.
 
-Unter **Browser öffnen** zeigt ShopScout ein interaktives Bildschirmfoto der gespeicherten Shopseite. Ein eingetragener Testbegriff öffnet bei bekanntem Suchpfad die Suche. Tippen, Ziehen und die Scrolltasten bedienen den Browser auf dem Server. Nach einer manuellen Prüfung das Bild aktualisieren und **Übernehmen** wählen. Dann den Suchmodus **Browser** speichern. Nach drei Minuten ohne Eingabe wird die Diagnose verworfen. Es gibt keine automatische Lösung von Sicherheitsprüfungen. Nicht alle Shops akzeptieren einen Serverbrowser.
+Bei einer erkannten Sicherheitsprüfung öffnet ShopScout während der interaktiven Suche direkt einen Dialog. Die Prüfung selbst durchführen, bei Bedarf das Bild aktualisieren und **Suche fortsetzen** wählen. Nur dieser Shop wird fortgesetzt. Mit **×** überspringst du ihn. Weitere Prüfungen erscheinen nacheinander. Zeitpläne und MCP öffnen keine Dialoge. Ein HTTP 403 allein löst keine Prüfung aus.
+
+Alternativ unter **Shop bearbeiten → Browser öffnen** zeigt ShopScout ein interaktives Bildschirmfoto der gespeicherten Shopseite. Ein eingetragener Testbegriff öffnet bei bekanntem Suchpfad die Suche. Tippen, Ziehen und die Scrolltasten bedienen den Browser auf dem Server. Nach einer manuellen Prüfung das Bild aktualisieren und **Übernehmen** wählen. Dann den Suchmodus **Browser** speichern. Nach drei Minuten ohne Eingabe wird die Diagnose verworfen. Es gibt keine automatische Lösung von Sicherheitsprüfungen. Nicht alle Shops akzeptieren einen Serverbrowser.
 
 **Keine persönlichen Konten oder Zahlungsdaten verwenden.** Alle Nutzer mit Zugriff auf diese Instanz teilen die Browserdiagnose. ShopScout speichert Erstanbieter-Cookies und Local Storage pro Shop und Domain unverschlüsselt in SQLite. **Sitzung löschen** entfernt diese Daten. Das Bild wird auf Anfrage übertragen und nicht archiviert. Cookies, die ein Shop selbst ungültig macht, müssen erneut bestätigt werden.
 
