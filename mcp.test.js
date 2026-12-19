@@ -95,8 +95,20 @@ test(
       });
     assert.equal((await save(before)).status, 409);
     after.groups[0].name = "Neu";
+    after.disabledShopIds = [s.id];
     assert.equal((await save(after)).status, 200);
     assert.equal((await call("list_groups"))[0].name, "Neu");
+    assert.equal((await call("list_groups"))[0].shops[0].disabled, true);
+    assert.deepEqual(
+      await call("search_products", { groupId: g.id, q: "test" }),
+      [],
+    );
+    const res = await fetch(base + "/api/search", {
+      headers,
+      method: "POST",
+      body: JSON.stringify({ shop: s, q: "test" }),
+    });
+    assert.equal((await res.json()).error, "Shop deaktiviert.");
     await client.close();
     await stop();
     await start();

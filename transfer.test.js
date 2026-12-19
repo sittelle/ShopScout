@@ -66,6 +66,7 @@ test("Scheduled sync survives restart, retains IDs and skips local edits and del
     selected: ["a", "b", "c"],
   });
   const state = db.read();
+  state.disabledShopIds = [state.groups[0].shops[0].id];
   state.groups[1].name = "local";
   state.groups.pop();
   db.write(state);
@@ -76,13 +77,17 @@ test("Scheduled sync survives restart, retains IDs and skips local edits and del
   const [{ id, source, next }] = await list();
   assert.equal(source, "example.org");
   file.groups.forEach((g) => (g.name += "2"));
+  file.groups[0].shops[0].title = "h4";
+  file.groups[0].shops.unshift({ ...file.groups[0].shops[0], id: "new" });
   t.mock.method(Date, "now", () => next + 1);
   await tick();
   assert.deepEqual(
     db.read().groups.map((g) => g.name),
     ["a2", "local"],
   );
-  assert.equal(db.read().groups[0].shops[0].id, state.groups[0].shops[0].id);
+  assert.equal(db.read().groups[0].shops[1].id, state.groups[0].shops[0].id);
+  assert.equal(db.read().groups[0].shops[1].title, "h4");
+  assert.deepEqual(db.read().disabledShopIds, state.disabledShopIds);
   assert.match((await list())[0].message, /lokal geändert.*lokal gelöscht/);
   await request({ action: "interval", id, hours: 0 });
   file.groups = [];

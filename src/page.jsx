@@ -258,6 +258,7 @@ export default function App() {
     [gid, I] = state("demo"),
     [page, P] = state(0),
     [fav, F] = state([]),
+    [disabledIds, setDisabled] = state([]),
     [q, Q] = state("Deck"),
     [rows, R] = state(rank(products, "Deck")),
     [errors, E] = state([]),
@@ -281,7 +282,13 @@ export default function App() {
     queue = useRef(Promise.resolve()),
     pending = useRef(0),
     failed = useRef(false);
+  const disabled = new Set(disabledIds);
+  const enabled = (s) => !disabled.has(s.id);
+  const activeCount = (g) => g.shops.filter(enabled).length;
   const encoded = JSON.stringify({
+    disabledShopIds: groups.flatMap((g) =>
+      g.shops.filter((s) => disabled.has(s.id)).map((s) => s.id),
+    ),
     groups: groups.filter((g) => g.id !== "demo"),
     fav,
     demoRemoved: !groups.some((g) => g.id === "demo"),
@@ -306,7 +313,13 @@ export default function App() {
       if (pending.current || rev.current >= data.rev) return;
       rev.current = data.rev;
       const visible = data.demoRemoved ? data.groups : [demo, ...data.groups];
+      const off = new Set(data.disabledShopIds || []);
+      const ids = data.groups.flatMap((g) =>
+        g.shops.filter((s) => off.has(s.id)).map((s) => s.id),
+      );
+      setDisabled(ids);
       snapshot.current = JSON.stringify({
+        disabledShopIds: ids,
         groups: data.groups,
         fav: data.fav,
         demoRemoved: !!data.demoRemoved,
@@ -475,7 +488,7 @@ export default function App() {
       R(rank(products, term).filter((p) => p.relevance.matched));
     else
       await Promise.all(
-        target.shops.map(async (s) => {
+        target.shops.filter(enabled).map(async (s) => {
           let d = await query(s, term);
           if (seq.current != n) return;
           if (d.error) E((a) => [...a, { s, error: d.error }]);
@@ -505,7 +518,7 @@ export default function App() {
       );
     if (seq.current == n) B(false);
   }
-  let all = page == 2 ? fav : rows,
+  let all = page == 2 ? fav : rows.filter((p) => !disabled.has(p.sid)),
     list = all.filter(
       (p) => (!filter || p.sid == filter) && (page === 2 || matches(p, facets)),
     );
@@ -678,7 +691,11 @@ export default function App() {
                   >
                     {groups.map((g) => (
                       <option key={g.id} value={g.id}>
-                        {g.name} ({g.shops.length})
+                        {g.name} ({activeCount(g)}
+                        {activeCount(g) !== g.shops.length
+                          ? " / " + g.shops.length
+                          : ""}
+                        )
                       </option>
                     ))}
                     <option value="+">+ Gruppen verwalten</option>
@@ -789,35 +806,66 @@ export default function App() {
                   )}
                 </div>
                 {g.shops.map((s) => (
-                  <button
-                    className="shopEntry"
+                  <div
                     key={s.id}
-                    disabled={!!s.demo}
-                    aria-label={
-                      s.demo ? s.name : s.name + " prüfen und bearbeiten"
-                    }
-                    onClick={() => {
-                      select(g.id);
-                      edit({ ...s, kind: "shop" });
-                    }}
+                    className={"shopLine" + (enabled(s) ? "" : " inactive")}
                   >
-                    <Store />
-                    <span>
-                      <b>{s.name}</b>
-                      {s.url && (
-                        <sub>
-                          {new URL(s.url).hostname.replace(/^www\./, "")}
-                        </sub>
-                      )}
-                    </span>
-                    {!s.demo && <ChevronRight />}
-                  </button>
+                    <button
+                      className="shopEntry"
+                      disabled={!!s.demo}
+                      aria-label={
+                        s.demo ? s.name : s.name + " prüfen und bearbeiten"
+                      }
+                      onClick={() => {
+                        select(g.id);
+                        edit({ ...s, kind: "shop" });
+                      }}
+                    >
+                      <Store />
+                      <span>
+                        <b>{s.name}</b>
+                        {s.url && (
+                          <sub>
+                            {new URL(s.url).hostname.replace(/^www\./, "")}
+                          </sub>
+                        )}
+                      </span>
+                      {!s.demo && <ChevronRight />}
+                    </button>
+                    {!s.demo && (
+                      <button
+                        type="button"
+                        className="shopToggle"
+                        role="switch"
+                        aria-label={s.name + " in " + g.name + " aktiv"}
+                        aria-checked={enabled(s)}
+                        onClick={() => {
+                          setDisabled((ids) =>
+                            ids.includes(s.id)
+                              ? ids.filter((id) => id !== s.id)
+                              : [...ids, s.id],
+                          );
+                          if (g.id === gid) {
+                            seq.current++;
+                            B(false);
+                            D(0);
+                            R([]);
+                            E([]);
+                            H("");
+                          }
+                        }}
+                      >
+                        <span />
+                      </button>
+                    )}
+                  </div>
                 ))}
               </article>
             ))}
             <p>
-              Gruppen und Merkliste sind auf diesem Server für alle angemeldeten
-              Nutzer gemeinsam verfügbar.
+              Deaktivierte Shops bleiben beim Sync erhalten und werden bei der
+              Suche übersprungen. Die Schalter gelten wie Gruppen und Merkliste
+              auf diesem Server für alle angemeldeten Nutzer.
             </p>
             <button
               onClick={() => {
@@ -835,8 +883,8 @@ export default function App() {
                 {page == 2 ? "Merkliste" : "Ergebnisse"}{" "}
                 <em>
                   {list.length}
-                  {page === 0 && list.length !== rows.length
-                    ? " von " + rows.length
+                  {page === 0 && list.length !== all.length
+                    ? " von " + all.length
                     : ""}
                 </em>
               </h2>
@@ -879,7 +927,7 @@ export default function App() {
             </div>
             {page === 0 && (
               <Filters
-                rows={rows}
+                rows={all}
                 f={facets}
                 set={setFacets}
                 reset={reset}
@@ -892,11 +940,16 @@ export default function App() {
               </div>
             )}
             {!page &&
-              errors.map(({ s, error }) => (
-                <button key={s.id} onClick={() => edit({ ...s, kind: "shop" })}>
-                  {s.name} · {error} <Pencil />
-                </button>
-              ))}
+              errors
+                .filter(({ s }) => enabled(s))
+                .map(({ s, error }) => (
+                  <button
+                    key={s.id}
+                    onClick={() => edit({ ...s, kind: "shop" })}
+                  >
+                    {s.name} · {error} <Pencil />
+                  </button>
+                ))}
             <article>
               {!!list.length && (
                 <div className="row head">
@@ -1004,7 +1057,12 @@ export default function App() {
                     "Noch keine Artikel gemerkt."
                   ) : busy ? (
                     "Shops werden durchsucht …"
-                  ) : rows.length ? (
+                  ) : (group.shops.length > 0 && !activeCount(group)) ||
+                    disabled.has(filter) ? (
+                    <button onClick={() => P(1)}>
+                      Kein aktiver Shop für diese Suche. Shops verwalten
+                    </button>
+                  ) : all.length ? (
                     <>
                       {loadingDetails
                         ? "Bisher passt kein Artikel zu den Filtern."
@@ -1013,7 +1071,7 @@ export default function App() {
                         Filter zurücksetzen
                       </button>
                     </>
-                  ) : errors.length ? (
+                  ) : errors.some(({ s }) => enabled(s)) ? (
                     "Keine auswertbaren Ergebnisse. Bitte die Shopmeldungen prüfen."
                   ) : !groups.length ? (
                     "Erstelle eine Gruppe für deine Shops."

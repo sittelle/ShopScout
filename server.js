@@ -96,8 +96,17 @@ createServer(async (req, res) => {
         return res.end(
           JSON.stringify({ name: await resolveName({ url: data.url }) }),
         );
-      if (route === "/api/search")
+      if (route === "/api/search") {
+        if (
+          data.shop?.id &&
+          data.shop.kind !== "shop" &&
+          db.read().disabledShopIds.includes(data.shop.id)
+        )
+          return res.end(
+            JSON.stringify({ items: [], error: "Shop deaktiviert." }),
+          );
         return res.end(JSON.stringify(await db.search(data.shop, data.q)));
+      }
       return res.writeHead(404).end();
     }
     let path = req.url === "/" ? "/index.html" : req.url;

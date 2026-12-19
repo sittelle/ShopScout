@@ -96,3 +96,27 @@ test("Telegram receives changes only, errors fall back to app without exposing t
   assert.equal(data.unread, 1);
   assert.ok(!JSON.stringify(data).includes(token));
 });
+test("Deaktivierung überspringt nur diesen Eintrag und erhält den Vergleichsstand", async (t) => {
+  const { store, items } = fixture(t);
+  const data = store.read();
+  data.groups[0].shops.push({ ...data.groups[0].shops[0], id: "other" });
+  store.write(data);
+  const queried = [];
+  store.search = async (s) => {
+    queried.push(s.id);
+    return { items: s.id === "s" ? items : [] };
+  };
+  const service = watches(store);
+  const {
+    watches: [{ id }],
+  } = await service.request(config);
+  await service.run(id);
+  store.write({ ...store.read(), disabledShopIds: ["s"] });
+  items[0].price = "22 €";
+  await service.run(id);
+  assert.deepEqual(queried, ["s", "other", "other"]);
+  assert.equal((await service.request({ action: "count" })).unread, 0);
+  store.write({ ...store.read(), disabledShopIds: [] });
+  await service.run(id);
+  assert.equal((await service.request({ action: "count" })).unread, 1);
+});

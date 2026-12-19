@@ -145,3 +145,9 @@ Eine eigene Gruppe wählen, suchen, ggf. filtern und **Suche speichern** antippe
 Der erste erfolgreiche Lauf je Shop bildet den Vergleichsstand. Pro Shop und Auftrag bleiben die letzten 300 passenden Produkt-URLs gespeichert. Neue Treffer und Änderungen an Preis, Titel oder Verfügbarkeit erzeugen Meldungen. Verschwundene Treffer werden nicht als Löschung gewertet. Shopfehler löschen den Vergleichsstand nicht. Die App hält die neuesten 200 Meldungen vor. Alle Nutzer mit demselben Serverzugang teilen Aufträge, Gelesen-Status und Meldungen.
 
 Optional in Telegram über @BotFather einen Bot erstellen, den Chat mit dem Bot starten und beim Speichern Telegram, Bot-Token und Ziel-Chat-ID angeben. Suchbegriff, Shop, Angebotsdaten und Produktlinks werden dann bei Änderungen an Telegram übertragen. Bei Sendefehlern erscheinen die Meldungen in der App. Für eine andere Verbindung beide Felder neu ausfüllen. Die Auswahl „App“ entfernt die Bot-Verbindung des Auftrags. Bot-Token, Chat-ID und Sync-Links liegen im Klartext in SQLite. Datenvolume und Sicherungen entsprechend schützen. Nur vertrauten Personen Zugriff auf die Instanz geben.
+
+## Shops lokal deaktivieren
+
+Unter **Shopgruppen** schaltet der Regler rechts neben einem Shop diesen Eintrag für die Suche, Suchaufträge und MCP-Gruppensuchen ein oder aus. Andere Gruppen und die Merkliste bleiben unverändert. Bearbeiten und gezieltes Prüfen sind weiterhin möglich.
+
+Die Einstellung gilt für alle Nutzer dieser Instanz. Sie wird getrennt von den Gruppen gespeichert und nicht exportiert. Bei synchronisierten Gruppen werden Änderungen aus der Quelle weiter übernommen. Solange die Shop-ID erhalten bleibt, bleibt auch die lokale Einstellung erhalten. Neue Einträge sind standardmäßig aktiv.

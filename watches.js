@@ -105,12 +105,19 @@ export function watches(store, deliver = send) {
     if (!w || active.has(id)) return;
     active.add(id);
     try {
-      const shops = store
-        .read()
-        .groups.find((g) => g.id === w.gid)
+      const state = store.read();
+      const configured = state.groups
+        .find((g) => g.id === w.gid)
         ?.shops.filter((s) => !w.filter || s.id === w.filter);
-      if (!shops?.length) {
+      if (!configured?.length) {
         w.message = "Gruppe oder Shop fehlt.";
+        return;
+      }
+      const shops = configured.filter(
+        (s) => !state.disabledShopIds.includes(s.id),
+      );
+      if (!shops.length) {
+        w.message = "Keine aktiven Shops.";
         return;
       }
       const row = db
@@ -214,7 +221,9 @@ export function watches(store, deliver = send) {
         inbox(w, events);
         db.prepare("UPDATE watches SET snapshot=? WHERE id=?").run(
           JSON.stringify(
-            [...previous].filter(([sid]) => shops.some((s) => s.id === sid)),
+            [...previous].filter(([sid]) =>
+              configured.some((s) => s.id === sid),
+            ),
           ),
           id,
         );
