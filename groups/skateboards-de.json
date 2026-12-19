@@ -142,6 +142,7 @@
           "id": "ch-doodah",
           "name": "doodah",
           "url": "https://doodah.ch/de/catalog/skate.html",
+          "path": "/de/catalogsearch/result/?q={q}",
           "term": "Skateboard"
         },
         {

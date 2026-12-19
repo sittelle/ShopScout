@@ -58,7 +58,7 @@ Der Import legt eine neue Gruppe an. Wer schon eine eigene Gruppe hat, kann dies
 
 Die Sprache bezeichnet die verlinkte Shopversion. Versand nach Deutschland, Versandkosten und mögliche Einfuhrabgaben bitte beim Händler prüfen. Die Gruppe umfasst auch die Schweiz und das Vereinigte Königreich.
 
-Die Links belegen Standort und Angebot. Die Liste enthält keine Zusage zur Lieferbarkeit einzelner Produkte. ShopScout erkennt die Suchregeln automatisch. Die Abfrage aus dem eigenen Container kann je nach Shop und Netzwerk abweichen. Zum Testen einen Shop öffnen und **Shop prüfen** mit dem Begriff „Skateboard“ verwenden.
+Die Links belegen Standort und Angebot. Die Liste enthält keine Zusage zur Lieferbarkeit einzelner Produkte. Für doodah ist die direkte Suche eingetragen, damit der Aufruf der Kategorieseite entfällt. Für die übrigen Shops verwendet ShopScout integrierte Regeln oder die automatische Erkennung. Die Abfrage aus dem eigenen Container kann je nach Shop und Netzwerk abweichen. Zum Testen einen Shop öffnen und **Shop prüfen** mit dem Begriff „Skateboard“ verwenden.
 
 ## Pflege
 
