@@ -1,3 +1,6 @@
+import { accessSync, constants, mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
 import { load } from "cheerio";
 import { randomUUID } from "node:crypto";
@@ -34,11 +37,23 @@ export function firstParty(state, domain) {
 export async function launch() {
   const server = await gateway();
   try {
+    accessSync(tmpdir(), constants.W_OK);
+  } catch {
+    const temp = resolve(process.env.DATA_DIR || "./data", ".browser-tmp");
+    mkdirSync(temp, { recursive: true, mode: 0o700 });
+    process.env.TMPDIR = temp;
+  }
+  try {
     return await chromium.launch({
       executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
       chromiumSandbox: true,
       headless: true,
-      env: { PATH: process.env.PATH, LANG: "C.UTF-8", HOME: "/tmp" },
+      env: {
+        PATH: process.env.PATH,
+        LANG: "C.UTF-8",
+        HOME: tmpdir(),
+        TMPDIR: tmpdir(),
+      },
       proxy: { server, bypass: "<-loopback>" },
       args: [
         "--disable-quic",

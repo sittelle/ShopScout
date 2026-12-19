@@ -590,7 +590,10 @@ export default function App() {
         u = new URL(m.url);
         if (!u.hostname.includes(".") || u.username || u.password || u.port)
           throw Error();
-        m.url = u.href;
+        const original = group.shops.find((s) => s.id === m.id)?.url;
+        // Preserve the exact source representation when only local settings changed.
+        m.url =
+          original && new URL(original).href === u.href ? original : u.href;
       } catch {
         T({ error: "Bitte eine gültige Shop-Adresse eingeben." });
         return;
