@@ -1,0 +1,96 @@
+{
+  "format": "shopscout",
+  "version": 1,
+  "groups": [
+    {
+      "id": "de-skateboards",
+      "name": "Skateboards Deutschland 🛹",
+      "shops": [
+        {
+          "id": "de-beatnuts",
+          "name": "Beatnuts",
+          "url": "https://www.beatnuts.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-boardjunkies",
+          "name": "Boardjunkies",
+          "url": "https://www.boardjunkies.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-concretewave",
+          "name": "Concretewave",
+          "url": "https://www.concretewave.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-lobby",
+          "name": "LOBBY",
+          "url": "https://www.lobby-skateshop.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-no-comply",
+          "name": "NO COMPLY",
+          "url": "https://no-comply.eu/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-premium-longboards",
+          "name": "Premium Longboards",
+          "url": "https://premiumlongboards.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-skatedeluxe",
+          "name": "skatedeluxe",
+          "url": "https://www.skatedeluxe.com/de",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-skateshop24",
+          "name": "Skateshop24",
+          "url": "https://www.skateshop24.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-sportboerse",
+          "name": "Sportbörse",
+          "url": "https://www.sportboerse-shop.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-studio-longboard",
+          "name": "Studio Longboard",
+          "url": "https://www.studiolongboard.com/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-subvert",
+          "name": "SUBVERT",
+          "url": "https://www.subvert.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-titus",
+          "name": "TITUS",
+          "url": "https://www.titus.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-tx-sports",
+          "name": "TX Sports",
+          "url": "https://www.tx-sports.com/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-warehouse-one",
+          "name": "Warehouse One",
+          "url": "https://www.warehouse-one.de/",
+          "term": "Skateboard"
+        }
+      ]
+    }
+  ]
+}

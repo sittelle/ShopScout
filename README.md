@@ -151,3 +151,7 @@ Optional in Telegram über @BotFather einen Bot erstellen, den Chat mit dem Bot 
 Unter **Shopgruppen** schaltet der Regler rechts neben einem Shop diesen Eintrag für die Suche, Suchaufträge und MCP-Gruppensuchen ein oder aus. Andere Gruppen und die Merkliste bleiben unverändert. Bearbeiten und gezieltes Prüfen sind weiterhin möglich.
 
 Die Einstellung gilt für alle Nutzer dieser Instanz. Sie wird getrennt von den Gruppen gespeichert und nicht exportiert. Bei synchronisierten Gruppen werden Änderungen aus der Quelle weiter übernommen. Solange die Shop-ID erhalten bleibt, bleibt auch die lokale Einstellung erhalten. Neue Einträge sind standardmäßig aktiv.
+
+## Kuratierte Shopgruppen
+
+[Skateboards Deutschland 🛹](groups/README.md) umfasst 14 Onlineshops mit deutscher Geschäftsadresse. Unter **Shopgruppen → Import** den [direkten JSON-Link](https://raw.githubusercontent.com/sittelle/ShopScout/main/groups/skateboards-de.json) einfügen und bei Bedarf den automatischen Abgleich aktivieren.
