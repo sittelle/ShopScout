@@ -317,6 +317,40 @@ export async function search(s, q, read = page, analyze = false) {
   if (items.length) return { ...broad, items, expanded: true };
   return broad.items.length ? { ...exact, empty: true } : exact;
 }
+// Black Sheep's search widget can label GBP amounts as EUR.
+// Use the market-specific Shopify data only for cards actually returned.
+function blackSheepPrices($) {
+  const values = new Map();
+  for (const el of $("script:not([src])").toArray()) {
+    const script = $(el).text();
+    if (!/ShopifyAnalytics\.meta\.currency\s*=\s*['"]EUR['"]/.test(script))
+      continue;
+    const raw = script.match(/\bvar meta\s*=\s*(\{[^\n]+\})\s*;/)?.[1];
+    if (!raw) continue;
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      continue;
+    }
+    if (
+      data?.page?.pageType !== "searchresults" ||
+      !Array.isArray(data.products)
+    )
+      continue;
+    for (const product of data.products) {
+      if (!product?.handle || !Array.isArray(product.variants)) continue;
+      const prices = new Set(product.variants.map((v) => v?.price));
+      const [cents] = prices;
+      if (prices.size === 1 && Number.isSafeInteger(cents) && cents > 0)
+        values.set(
+          product.handle,
+          (cents / 100).toFixed(2).replace(".", ",") + " €",
+        );
+    }
+  }
+  return values;
+}
 function parse($, s, u, q, path, analyze) {
   let rows = [],
     json = [];
@@ -500,6 +534,20 @@ function parse($, s, u, q, path, analyze) {
           ? v.meta.price
           : prev?.price || clean(v.price) || v.meta?.price,
     });
+  }
+  if (
+    host(u) === "blacksheepstore.co.uk" &&
+    new URL(path, u).searchParams.get("country") === "DE"
+  ) {
+    const prices = blackSheepPrices($);
+    for (const item of map.values()) {
+      const link = new URL(item.url);
+      const handle = link.pathname.match(/\/products\/([^/]+)\/?$/)?.[1];
+      if (host(link) !== host(u) || !handle) continue;
+      link.searchParams.set("country", "DE");
+      item.url = link.href;
+      item.price = prices.get(handle);
+    }
   }
   const result = {
     items: rank([...map.values()], q).slice(0, 60),

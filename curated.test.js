@@ -126,3 +126,42 @@ test("skatedeluxe: Keine Treffer trotz sichtbarer Empfehlungen", async () => {
   assert.equal(r.empty, true);
   assert.deepEqual(r.items, []);
 });
+test("Black Sheep: deutscher Shopify-Preis statt britischem Betrag mit Eurozeichen", async () => {
+  const { enrich } = await import("./offers.js");
+  const s = shop("blacksheepstore.co.uk");
+  const html =
+    '<div class="product"><a href="/products/wheels?variant=123"><h2>Wheels</h2></a><span class="price">€59,95</span></div>';
+  for (const variants of [
+    [{ price: 7395 }],
+    [{ price: 7395 }, { price: 6995 }],
+    [],
+  ]) {
+    const data = {
+      page: { pageType: "searchresults" },
+      products: [{ handle: "wheels", variants }],
+    };
+    const r = await search(
+      s,
+      "Wheels",
+      fixture(
+        "<script>window.ShopifyAnalytics.meta.currency = 'EUR'; var meta = " +
+          JSON.stringify(data) +
+          ";</script>" +
+          html,
+      ),
+    );
+    assert.equal(new URL(r.searchUrl).searchParams.get("country"), "DE");
+    const [p] = r.items;
+    assert.equal(
+      p.url,
+      "https://blacksheepstore.co.uk/products/wheels?variant=123&country=DE",
+    );
+    assert.equal(p.price, variants.length === 1 ? "73,95 €" : undefined);
+    assert.equal(enrich(p, { price: "73.95 EUR" }).price, "73.95 EUR");
+    assert.equal(enrich(p, { price: "59.95 GBP" }).price, p.price);
+    assert.equal(
+      enrich(p, { price: "65 EUR", ambiguous: true }).price,
+      p.price,
+    );
+  }
+});

@@ -99,6 +99,19 @@ export function enrich(item, meta) {
     )
   )
     return { ...item, ambiguous: true };
+  if (
+    /^https:\/\/(www\.)?blacksheepstore\.co\.uk\//i.test(item.url || "") &&
+    new URL(item.url).searchParams.get("country") === "DE"
+  ) {
+    const verified = amount(meta.price);
+    result.price =
+      !meta.ambiguous &&
+      verified?.currency === "EUR" &&
+      (!item.sku || !meta.sku || item.sku === meta.sku)
+        ? meta.price
+        : item.price;
+    return result;
+  }
   if (amount(item.price) || (item.price && !amount(meta.price)))
     result.price = item.price;
   return result;

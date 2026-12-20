@@ -486,7 +486,7 @@
           "name": "Black Sheep",
           "url": "https://blacksheepstore.co.uk/",
           "term": "Skateboard",
-          "path": "/search?options%5Bprefix%5D=last&q={q}"
+          "path": "/search?options%5Bprefix%5D=last&q={q}&country=DE"
         },
         {
           "id": "gb-native",
