@@ -1,9 +1,11 @@
+import FirefoxPanel from "./FirefoxPanel.jsx";
 import {
   useSearchTabs,
   SearchTabs,
   Suggestions,
   normalized,
 } from "./SearchTabs.jsx";
+import { firefoxShops, firefoxSearch, localMode } from "./firefox.js";
 import ShopBrowser from "./ShopBrowser.jsx";
 import Watches from "./Watches.jsx";
 import Transfer from "./Transfer.jsx";
@@ -465,6 +467,7 @@ export default function App() {
     [page, P] = state(0),
     [fav, F] = state([]),
     [modes, setModes] = state({}),
+    [paired, setPaired] = state([]),
     [disabledIds, setDisabled] = state([]),
     [showRecent, setRecent] = state(false),
     termField = useRef(null),
@@ -476,6 +479,13 @@ export default function App() {
     [aiEnabled, setAI] = state(false),
     [ready, A] = state(false),
     trial = useRef(0);
+  useEffect(() => {
+    if (!ready) return;
+    const refresh = async () => setPaired(await firefoxShops());
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [ready, page]);
   const model = useSearchTabs(
     ready,
     groups,
@@ -705,6 +715,8 @@ export default function App() {
         rank(products, term).filter((p) => p.relevance.matched),
       );
     else {
+      const allowed = await firefoxShops();
+      setPaired(allowed);
       const queue = [...selectedShops];
       async function worker() {
         while (valid(n) && queue.length) {
@@ -717,6 +729,29 @@ export default function App() {
                   shop.id === s.id ? { ...shop, status: "searching" } : shop,
                 ),
               );
+              const mode = localMode(allowed, s);
+              const local = async () => {
+                const progress = (message) => {
+                  if (valid(n))
+                    patch(n, "shopProgress", (shops) =>
+                      shops.map((shop) =>
+                        shop.id === s.id ? { ...shop, message } : shop,
+                      ),
+                    );
+                };
+                progress("Firefox · wartet auf Tab");
+                return shopResult(
+                  s,
+                  await firefoxSearch(s, term, () => valid(n), progress),
+                );
+              };
+              if (mode === "outdated")
+                return {
+                  items: [],
+                  error:
+                    "Suchpfad geändert. Bitte in Firefox erneut freigeben.",
+                };
+              if (mode === "client") return local();
               return query(s, term, ({ pages, count }) => {
                 if (valid(n))
                   patch(n, "shopProgress", (shops) =>
@@ -734,6 +769,21 @@ export default function App() {
                         : shop,
                     ),
                   );
+              }).then(async (result) => {
+                if (
+                  mode !== "auto" ||
+                  !valid(n) ||
+                  (!result.verification &&
+                    result.error !== "Keine Produktdaten erkannt.")
+                )
+                  return result;
+                if (result.session)
+                  await api("/api/browser", {
+                    id: s.id,
+                    action: "cancel",
+                    token: result.session,
+                  }).catch(() => {});
+                return valid(n) ? local() : null;
               });
             },
           );
@@ -767,24 +817,36 @@ export default function App() {
                 : d.error
                   ? "error"
                   : "done",
-              message: d.verification
-                ? undefined
-                : d.error ||
-                  (d.empty
-                    ? "Keine Treffer"
-                    : d.pages > 1 || d.partial || d.limited
-                      ? d.pages +
-                        " Seite" +
-                        (d.pages === 1 ? "" : "n") +
-                        " · " +
-                        d.items.length +
+              message:
+                d.local && !d.error
+                  ? "Firefox · " +
+                    (d.empty
+                      ? "Keine Treffer"
+                      : d.items.length +
                         " Artikel" +
                         (d.partial
                           ? " · " + d.partial
                           : d.limited
                             ? " · Limit erreicht"
-                            : "")
-                      : undefined),
+                            : ""))
+                  : d.verification
+                    ? undefined
+                    : d.error ||
+                      (d.empty
+                        ? "Keine Treffer"
+                        : d.pages > 1 || d.partial || d.limited
+                          ? d.pages +
+                            " Seite" +
+                            (d.pages === 1 ? "" : "n") +
+                            " · " +
+                            d.items.length +
+                            " Artikel" +
+                            (d.partial
+                              ? " · " + d.partial
+                              : d.limited
+                                ? " · Limit erreicht"
+                                : "")
+                          : undefined),
               searchUrl: safeSearchUrl(s, d.searchUrl) || shop.searchUrl,
             }
           : shop,
@@ -809,6 +871,7 @@ export default function App() {
     {
       patch(n, "rows", (a) => [...a, ...d.items]);
       const host = (v) => new URL(v).hostname.replace(/^www\./, "");
+      if (d.local) return;
       const jobs = d.items.filter((p) => host(p.url) === host(s.url));
       patch(n, "loadingDetails", (count) => count + jobs.length);
       async function enrichRows() {
@@ -1129,12 +1192,55 @@ export default function App() {
             go={() => P(3)}
           />
         )}
+        {ready && (
+          <span hidden id="shopscout-firefox">
+            {JSON.stringify(
+              groups
+                .filter((g) => g.id !== "demo")
+                .flatMap((g) =>
+                  g.shops.map(
+                    ({
+                      id,
+                      name,
+                      url,
+                      path,
+                      card,
+                      title,
+                      price,
+                      link,
+                      emptySelector,
+                      brand,
+                      description,
+                      maxPages,
+                      nextSelector,
+                    }) => ({
+                      id,
+                      name,
+                      url,
+                      path,
+                      card,
+                      title,
+                      price,
+                      link,
+                      emptySelector,
+                      brand,
+                      description,
+                      maxPages,
+                      nextSelector,
+                      group: g.name,
+                    }),
+                  ),
+                ),
+            )}
+          </span>
+        )}
         {page === 3 ? null : page == 1 ? (
           <>
             <div className="bar groupHeading">
               <h2>Shopgruppen</h2>
               {add}
             </div>
+            <FirefoxPanel api={api} paired={paired} />
             <Transfer
               groups={groups.filter((g) => g.id !== "demo")}
               request={transfer}
@@ -1585,6 +1691,20 @@ export default function App() {
                         "Automatisch aus Website oder Domain",
                       )}
                       {field("term", "Testbegriff", "z. B. Schuhe")}
+                      {modal.id && localMode(paired, modal) !== "server" && (
+                        <p>
+                          Firefox-Erweiterung ·{" "}
+                          {
+                            {
+                              client: "Lokale Suche",
+                              auto: "Automatischer Wechsel",
+                              outdated: "Freigabe erneuern",
+                            }[localMode(paired, modal)]
+                          }
+                          . Änderungen im Firefox-Erweiterungsmenü. Die
+                          folgenden Einstellungen gelten für den Server.
+                        </p>
+                      )}
                       <ShopBrowser
                         shop={modal}
                         api={api}

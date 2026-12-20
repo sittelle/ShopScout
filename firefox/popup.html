@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShopScout verbinden</title><link rel="stylesheet" href="popup.css"></head>
+<body><h1>ShopScout</h1>
+<p id="info" role="status">Suche die geöffnete ShopScout-Seite …</p>
+<form hidden>
+<p>Firefox öffnet freigegebene Shops in Hintergrund-Tabs. Nur für eine manuelle Prüfung wird der Tab aktiviert. Suchbegriffe gehen an diese Shops, sichtbare Produktdaten an die geöffnete App. Keine Cookies oder Anmeldedaten werden an ShopScout übertragen.</p>
+<p><b>Auto</b> nutzt Firefox, wenn der Server eine Prüfung meldet oder keine Produktdaten erkennt. <b>Firefox</b> sucht direkt lokal.</p>
+<input type="search" placeholder="Shop filtern" aria-label="Shop filtern">
+<div id="list"></div>
+<footer><button>Auswahl speichern</button></footer>
+</form>
+<button id="reset" hidden>Verbindung trennen</button>
+<script src="common.js"></script><script src="popup.js"></script></body></html>

@@ -13,7 +13,7 @@ RUN mkdir /data && chown node:node /data
 VOLUME ["/data"]
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
-COPY package.json pagination.js advice.js server.js network.js pacing.js browser.js watches.js transfer.js shopname.js rules.js detect.js render.js filters.js details.js metadata.js offers.js rank.js search.js store.js mcp.js ./
+COPY package.json firefox-package.js pagination.js advice.js server.js network.js pacing.js browser.js watches.js transfer.js shopname.js rules.js detect.js render.js filters.js details.js metadata.js offers.js rank.js search.js store.js mcp.js ./
 COPY groups/ ./groups/
 USER node
 EXPOSE 8080

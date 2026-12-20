@@ -1209,3 +1209,14 @@ body:has(.shade, dialog[open]) {
 .searchProgressDetails {
   padding-top: 10px;
 }
+
+.firefoxPanel {
+  margin: 0.75rem 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid #deded9;
+  background: white;
+  border-radius: 16px;
+  line-height: 1.5;
+}
+.firefoxPanel summary { cursor:pointer; font-weight:600; }
+.firefoxPanel a { color:#a33c10; overflow-wrap:anywhere; }

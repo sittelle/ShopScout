@@ -1,4 +1,5 @@
 import { advice, aiEnabled } from "./advice.js";
+import { extensionStore } from "./firefox-package.js";
 import { browserService } from "./browser.js";
 import { watches } from "./watches.js";
 import { transfers } from "./transfer.js";
@@ -13,6 +14,7 @@ console.log("ShopScout startet (Node " + process.version + ").");
 const dir = process.env.DATA_DIR || "./data";
 console.log("Datenverzeichnis: " + dir);
 mkdirSync(dir, { recursive: true });
+const firefoxPackage = extensionStore(dir);
 const file = dir + "/token";
 if (!process.env.SHOPSCOUT_TOKEN && !existsSync(file))
   writeFileSync(file, randomBytes(32).toString("hex") + "\n", {
@@ -88,6 +90,19 @@ createServer(async (req, res) => {
           return res.writeHead(413).end();
       }
       const data = JSON.parse(body);
+      if (route === "/api/firefox") {
+        try {
+          return res.end(
+            JSON.stringify({ available: !!(await firefoxPackage()) }),
+          );
+        } catch {
+          return res
+            .writeHead(503)
+            .end(
+              JSON.stringify({ error: "Installationspaket nicht erreichbar." }),
+            );
+        }
+      }
       if (route === "/api/advice")
         return res.end(JSON.stringify({ text: await advice(data) }));
       if (route === "/api/browser")
@@ -150,6 +165,35 @@ createServer(async (req, res) => {
         }
       }
       return res.writeHead(404).end();
+    }
+    if (
+      req.method === "GET" &&
+      ["/shopscout-firefox.xpi", "/shopscout-firefox.xpi?download=1"].includes(
+        req.url,
+      )
+    ) {
+      const file = await firefoxPackage().catch(() => null);
+      if (!file)
+        return res.writeHead(404).end("Signiertes Paket nicht verfügbar.");
+      const android = req.url.endsWith("?download=1");
+      res.setHeader(
+        "Content-Type",
+        android ? "application/octet-stream" : "application/x-xpinstall",
+      );
+      res.setHeader(
+        "Content-Disposition",
+        (android ? "attachment" : "inline") +
+          '; filename="shopscout-firefox.xpi"',
+      );
+      return res.end(file);
+    }
+    if (req.url === "/shopscout-firefox.zip" && req.method === "GET") {
+      res.setHeader("Content-Type", "application/zip");
+      res.setHeader(
+        "Content-Disposition",
+        'attachment; filename="shopscout-firefox.zip"',
+      );
+      return res.end(await readFile("dist/shopscout-firefox.zip"));
     }
     let path = req.url === "/" ? "/index.html" : req.url;
     if (!/^\/(index\.html|board\.svg|assets\/[\w.-]+\.(js|css))$/.test(path))

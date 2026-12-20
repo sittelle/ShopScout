@@ -227,3 +227,33 @@ Beispiel für die eigene .env-Datei
 ```dotenv
 SHOPSCOUT_PROXY=socks5://proxy:1080
 ```
+
+## Firefox-Erweiterung
+
+Ab ShopScout 1.9 sind lokale Suchen optional. Unterstützt werden Firefox ab Version 140 am Desktop und ab 142 auf Android. Die App muss über HTTPS laufen. Die App liefert die Erweiterung über die bestehende Adresse aus. Compose bleibt unverändert.
+
+### Installation
+
+1. **Shopgruppen → Firefox-Erweiterung** öffnen. Sobald die Mozilla-signierte XPI vorliegt, auf dem Desktop **In Firefox installieren** wählen und den Firefox-Dialog bestätigen.
+2. Unter Android die XPI herunterladen. Unter **Einstellungen → Über Firefox** fünfmal auf das Firefox-Logo tippen. Dann in den Einstellungen **Erweiterung aus Datei installieren** wählen und die XPI öffnen. Siehe [Mozilla-Anleitung](https://extensionworkshop.com/documentation/publish/install-self-distributed/).
+3. In der angemeldeten ShopScout-Seite das Firefox-Erweiterungsmenü öffnen und **ShopScout für Firefox** auswählen. Die angezeigte App-Adresse überprüfen. Für die einzelnen Shops einen Modus wählen, speichern und die Berechtigungen bestätigen. Bei geänderten Suchpfaden oder Regeln die Auswahl erneut speichern.
+4. Eine Suche in ShopScout starten. Bei erkannter Prüfung erscheint der Shop im Vordergrund, sofern der App-Tab noch aktiv ist. Manuell bestätigen. Wenn die Ergebnisse erscheinen, übernimmt ShopScout die Artikel. Der von der Erweiterung erstellte Tab schließt sich. Durch Schließen des Prüftabs lässt sich der Vorgang abbrechen.
+
+**Server** ist der Standard. **Firefox** ruft die Suchseite auf diesem Gerät auf. **Auto** versucht zunächst die Serversuche und wechselt bei angeforderter manueller Prüfung oder fehlenden Produktdaten zu Firefox. Eine bestätigte leere Suche, HTTP 429 oder eine reine Zugriffssperre lösen keinen erneuten Versuch aus. Die Auswahl gilt für das verbundene Firefox-Profil. Ohne aktive Verbindung verwendet ShopScout die Serversuche. Zeitpläne und MCP laufen weiterhin auf dem Server.
+
+Die Erweiterung verarbeitet jeweils einen eigenen Tab, wartet bei einer manuellen Prüfung bis zu drei Minuten und folgt erkannten Weiter-Links. Dynamische Schaltflächen und Infinite Scroll bleiben Funktionen des Serverbrowsers. Die lokale Suche verwendet sichtbare Produktkarten ohne zusätzliche Serverabrufe von Detailseiten. Nicht eindeutig zuordenbare Europreise bei Black Sheep bleiben leer. Firefox kann Hintergrund-Tabs unter Android pausieren. Die App kann keine erfolgreiche Prüfung garantieren.
+
+### Daten und Berechtigungen
+
+Die Erweiterung speichert die gewählte HTTPS-Instanz, die Shopkonfigurationen samt Modus und die Freigaben lokal im Browserprofil. Nur die freigegebene App kann Suchen für die ausgewählten Shops anfordern. Firefox fordert Hostberechtigungen für die Instanz und die ausgewählten Shopdomains mit und ohne www an. Nur mit einer vertrauenswürdigen Instanz verbinden. Firefox öffnet die Shops im normalen Browserprofil, also gegebenenfalls mit bereits angemeldeter Sitzung. Private Fenster sind ausgeschlossen.
+
+Die Suchbegriffe gehen an die beteiligten Shops. Die Erweiterung übergibt Produktnamen, Preise, Marken, Kurzbeschreibungen, Artikel- und Bildlinks sowie Statusinformationen an die geöffnete ShopScout-Web-App. Sie überträgt keine Cookies, Passwörter oder vollständigen Webseiten an ShopScout. Die Ergebnisse werden in der App im Sitzungsspeicher gehalten. Gemerkte Angebote und gespeicherte Suchen werden wie bisher mit der eigenen Instanz synchronisiert. Die Erweiterung sendet keine Nutzungsstatistiken. Mit **Verbindung trennen** im Erweiterungsmenü lassen sich die gespeicherte Verbindung und die zugehörigen Hostfreigaben entfernen.
+
+### Signatur für die eigene Installation
+
+Die dauerhaft installierbare XPI benötigt eine Signatur von Mozilla. Der normale Docker-Build erzeugt nur das Quellpaket unter `/shopscout-firefox.zip`. Für lokale Tests auf Firefox Desktop das ZIP entpacken und über `about:debugging#/runtime/this-firefox` die Datei `manifest.json` temporär laden.
+
+- Einmalig [API-Zugang bei Mozilla anlegen](https://addons.mozilla.org/developers/addon/api/key/) und den JWT-Issuer und das JWT-Secret als [GitHub-Actions-Secrets](https://github.com/sittelle/ShopScout/settings/secrets/actions) mit den Namen `AMO_JWT_ISSUER` und `AMO_JWT_SECRET` hinterlegen. Die Schlüssel gehören weder ins Image noch ins Repository.
+- [Sign Firefox extension](https://github.com/sittelle/ShopScout/actions/workflows/firefox.yml) auf `main` manuell starten. Der Workflow sendet den Ordner `firefox/` zur nicht gelisteten Signierung an Mozilla und veröffentlicht die signierte Datei als GitHub-Release `firefox-v1.0.0`. Bei längerer Mozilla-Prüfung lässt sich das genehmigte Paket später manuell bereitstellen.
+- Beim Öffnen des Installationsbereichs prüft ShopScout zuerst `/data/shopscout-firefox.xpi` im vorhandenen Datenvolume und danach das passende GitHub-Release. Eine lokal abgelegte, von Mozilla signierte XPI gleicher Version und ID genügt ebenfalls. Bei fehlendem Release nach einer Minute erneut prüfen. Firefox prüft die Signatur bei der Installation.
+- Für spätere Releases Versionsnummer in `firefox/manifest.json` und `firefox-package.js` gemeinsam erhöhen. Bereits vergebene Erweiterungs-IDs kann nur der jeweilige Mozilla-Account aktualisieren.
