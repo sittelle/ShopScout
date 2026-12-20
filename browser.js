@@ -63,7 +63,8 @@ export async function launch() {
         "--disable-background-networking",
       ],
     });
-  } catch {
+  } catch (error) {
+    console.error("Chromium konnte nicht starten:", error);
     throw Error(
       "Chromium konnte nicht starten. Installation und Docker-Sandbox prüfen.",
     );
