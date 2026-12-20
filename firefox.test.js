@@ -113,6 +113,10 @@ test("Firefox never closes a tab after unrelated navigation", async () => {
   assert.ok((await ask()).error);
   assert.ok(tabs.has(7));
 });
+test("Mozilla submission: extension name excludes reserved trademarks", () => {
+  const manifest = JSON.parse(readFileSync("firefox/manifest.json"));
+  assert.doesNotMatch(manifest.name, /mozilla|firefox/i);
+});
 test("Firefox installation requires a packaged XPI and restricts redirects", async (t) => {
   const dir = mkdtempSync("./xpi-test-");
   t.after(() => rmSync(dir, { force: true, recursive: true }));

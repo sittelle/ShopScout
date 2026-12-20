@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "ShopScout für Firefox",
+  "name": "ShopScout – Lokale Shopsuche",
   "version": "1.0.0",
   "description": "Liest Produktkarten ausgewählter Shops für eine Suche in deiner ShopScout-Instanz.",
   "browser_specific_settings": {

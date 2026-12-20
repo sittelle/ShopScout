@@ -1,11 +1,14 @@
 name: Sign Firefox extension
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['firefox/manifest.json']
 permissions:
   contents: read
 jobs:
   sign:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[sign-addon]'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -47,4 +50,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(jq -er .version firefox/manifest.json)
-          gh release create "firefox-v$version" shopscout-firefox.xpi --target "$GITHUB_SHA" --latest=false --title "ShopScout für Firefox $version" --notes "Firefox-Erweiterung für ShopScout"
+          gh release create "firefox-v$version" shopscout-firefox.xpi --target "$GITHUB_SHA" --latest=false --title "ShopScout – Lokale Shopsuche $version" --notes "Firefox-Erweiterung für ShopScout"

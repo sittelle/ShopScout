@@ -67,8 +67,8 @@ export default function FirefoxPanel({ api, paired }) {
         </>
       )}
       <p>
-        Öffne das Firefox-Erweiterungsmenü auf dieser Seite. Wähle „ShopScout
-        für Firefox“ und gib die gewünschten Shops frei.
+        Öffne das Firefox-Erweiterungsmenü auf dieser Seite. Wähle „ShopScout –
+        Lokale Shopsuche“ und gib die gewünschten Shops frei.
       </p>
       <p>
         Firefox sucht auf diesem Gerät. Auto wechselt bei einer Prüfung oder
