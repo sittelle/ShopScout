@@ -59,6 +59,21 @@ test(
       if (path === "/api/search") {
         const { q, shop } = req.postDataJSON();
         terms.push(q);
+        if (q === "A & B" && shop.id === "one") {
+          return route.fulfill({
+            contentType: "application/x-ndjson",
+            body:
+              JSON.stringify({ progress: { pages: 1, count: 1 } }) +
+              "\n" +
+              JSON.stringify({
+                pages: 2,
+                items: rank(
+                  [{ name: q, url: "https://item.example/1", price: "39 €" }],
+                  q,
+                ),
+              }),
+          });
+        }
         if (q === "A & B" && shop.id === "two")
           return route.fulfill({
             status: 403,
@@ -221,6 +236,7 @@ test(
     );
     await input.fill("A & B");
     await button.tap();
+    await progress.getByText("2 Seiten · 1 Artikel").waitFor();
     await progress.getByText("Zugriff verweigert (HTTP 403).").waitFor();
     assert.equal(
       await progress

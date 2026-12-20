@@ -33,7 +33,26 @@ Danach erneut `docker compose up -d` ausführen und die eingestellte Adresse im 
 
 Die Skateshop-Demo ist fiktiv. Gruppen und Merkliste liegen gemeinsam in SQLite. Bisherige Daten können im ursprünglichen Browser unter derselben Adresse nach der Anmeldung importiert werden. Die lokale Kopie bleibt erhalten. Suchbegriffe gehen an die Shops, Produktbilder lädt der Browser direkt.
 
-Die Suche unterstützt öffentliche HTTPS-Seiten mit GET-Formularen, HTML-Produktkarten oder JSON-LD. Sie liest die erste Ergebnisseite mit maximal 60 Artikeln je Shop. Rein dynamische Seiten, Anmeldungen und Bot-Schutz können die Erkennung verhindern. Preise werden ohne Währungsumrechnung sortiert. Ein externes KI-System kann die MCP-Tools aufrufen. Es ist kein KI-Modell im Container enthalten.
+Die Suche unterstützt öffentliche HTTPS-Seiten mit GET-Formularen, HTML-Produktkarten oder JSON-LD. Sie liest standardmäßig bis zu drei Ergebnisseiten mit zusammen höchstens 300 Artikeln je Shop. Rein dynamische Seiten, Anmeldungen und Bot-Schutz können die Erkennung verhindern. Preise werden ohne Währungsumrechnung sortiert. Ein externes KI-System kann die MCP-Tools aufrufen. Es ist kein KI-Modell im Container enthalten.
+
+## Folgeseiten ab Version 1.8
+
+Unter **Shopgruppen → Shop bearbeiten → Manuelle Konfiguration** lässt sich das Seitenlimit auf 1 bis 8 einstellen. Die Standardeinstellung „Weiter-Links“ erkennt unter anderem `rel="next"` und WooCommerce-Seitenlinks. Eigene CSS-Selektoren müssen das Linkelement mit `href` treffen. ShopScout folgt nur HTTPS-Links derselben Shopdomain. Die Ansicht zeigt die laufende Seite und die Anzahl der gefundenen Artikel. Manche Proxys puffern den Fortschritt bis zur letzten Antwort.
+
+Für dynamische Shops sind „Mehr laden“ und „Automatisch scrollen“ einzeln wählbar. Beide nutzen im Modus „Automatisch“ Chromium. Reines HTTP folgt nur Links. Als Schaltflächen erkennt ShopScout gängige deutsche und englische Beschriftungen außerhalb von Formularen. Fehlen neue Produkte, endet das Nachladen. Jede nachgeladene Ansicht zählt als Seite. Die App wertet pro Ansicht bis zu 400 Produktkarten aus, fasst gleiche Produktlinks zusammen und sortiert die Treffer nach Relevanz. Varianten mit eigenen URL-Parametern bleiben getrennt.
+
+Die Begrenzungen gelten auch für Suchaufträge. Die Analyse der Shopstruktur über MCP betrachtet weiterhin die erste Seite. Nach 30 Sekunden startet die Suche keine weitere Seite. Bei einer Sperre oder einem Fehler auf Folgeseiten bleiben bereits geladene Treffer erhalten. Mehr Seiten bedeuten mehr Shopanfragen und längere Laufzeiten. Ein höheres Limit kann für bestehende Aufträge zusätzliche Meldungen auslösen.
+
+## Optionale KI-Prüfung
+
+Die Analyse ist standardmäßig aus. Für einen OpenAI-kompatiblen Chat-Endpunkt lassen sich folgende Umgebungsvariablen am Container setzen. Beispiel für ein bereits laufendes und erreichbares Ollama mit installiertem Modell:
+
+```dotenv
+SHOPSCOUT_AI_BASE_URL=http://ollama:11434/v1
+SHOPSCOUT_AI_MODEL=llama3.2
+```
+
+Der Server ergänzt `/chat/completions`. Bei einem externen Anbieter HTTPS verwenden und bei Bedarf `SHOPSCOUT_AI_KEY` als Geheimnis setzen. Die App liefert kein Modell mit. Erst **Shop prüfen → Treffer mit KI prüfen** sendet Testbegriff, Namen, Marken und Preise von bis zu acht Treffern an den eingestellten Dienst. Das Modell bekommt weder Browserbilder noch Cookies. Die Hinweise können falsch sein und ändern keine Preise, Treffer oder Regeln. Menschliche Prüfungen bleiben manuell.
 
 ## Betrieb
 
@@ -178,9 +197,9 @@ Unter **Shopgruppen → Shop bearbeiten → Suchmodus** ist die Auswahl pro Shop
 
 Bei einer erkannten Sicherheitsprüfung öffnet ShopScout während der interaktiven Suche direkt einen Dialog. Die Prüfung selbst durchführen, bei Bedarf das Bild aktualisieren und **Suche fortsetzen** wählen. Nur dieser Shop wird fortgesetzt. Mit **×** überspringst du ihn. Weitere Prüfungen erscheinen nacheinander. Zeitpläne und MCP öffnen keine Dialoge. Ein HTTP 403 allein löst keine Prüfung aus.
 
-Alternativ unter **Shop bearbeiten → Browser öffnen** zeigt ShopScout ein interaktives Bildschirmfoto der gespeicherten Shopseite. Ein eingetragener Testbegriff öffnet bei bekanntem Suchpfad die Suche. Tippen, Ziehen und die Scrolltasten bedienen den Browser auf dem Server. Nach einer manuellen Prüfung das Bild aktualisieren und **Übernehmen** wählen. Dann den Suchmodus **Browser** speichern. Nach drei Minuten ohne Eingabe wird die Diagnose verworfen. Es gibt keine automatische Lösung von Sicherheitsprüfungen. Nicht alle Shops akzeptieren einen Serverbrowser.
+Alternativ unter **Shop bearbeiten → Browser öffnen** zeigt ShopScout ein pausierbares Livebild der gespeicherten Shopseite. Ein eingetragener Testbegriff öffnet bei bekanntem Suchpfad die Suche. Tippen, Ziehen und die Scrolltasten bedienen den Browser auf dem Server. Nach einer manuellen Prüfung das Bild aktualisieren und **Übernehmen** wählen. Dann den Suchmodus **Browser** speichern. Nach drei Minuten ohne Eingabe wird die Diagnose verworfen. Es gibt keine automatische Lösung von Sicherheitsprüfungen. Nicht alle Shops akzeptieren einen Serverbrowser.
 
-**Keine persönlichen Konten oder Zahlungsdaten verwenden.** Alle Nutzer mit Zugriff auf diese Instanz teilen die Browserdiagnose. ShopScout speichert Erstanbieter-Cookies und Local Storage pro Shop und Domain unverschlüsselt in SQLite. **Sitzung löschen** entfernt diese Daten. Das Bild wird auf Anfrage übertragen und nicht archiviert. Cookies, die ein Shop selbst ungültig macht, müssen erneut bestätigt werden.
+**Keine persönlichen Konten oder Zahlungsdaten verwenden.** Alle Nutzer mit Zugriff auf diese Instanz teilen die Browserdiagnose. ShopScout speichert Erstanbieter-Cookies und Local Storage pro Shop und Domain unverschlüsselt in SQLite. **Sitzung löschen** entfernt diese Daten. Bei geöffnetem Dialog aktualisiert ShopScout das Bild in kurzen Abständen. Das Livebild lässt sich pausieren und wird nicht archiviert. Automatische Bildabfragen verlängern die Sitzung nicht. Cookies, die ein Shop selbst ungültig macht, müssen erneut bestätigt werden.
 
 Bis zu zwei automatische Browserabfragen und eine manuelle Sitzung laufen gleichzeitig. Identische laufende Suchabfragen werden zusammengefasst. Erfolgreiche Ergebnisse bleiben 90 Sekunden im Arbeitsspeicher. Für Websuche, Suchaufträge, Shoptests und MCP gilt pro Serverprozess dieselbe Warteschlange für HTTP-Seiten und durch ShopScout gestartete Chromium-Navigationen. Maximal vier Seiten werden parallel geladen, mit mindestens 500 ms zwischen Starts und mindestens 3,5 Sekunden je Shopdomain (mit und ohne www). Pro Domain läuft höchstens ein solcher Abruf gleichzeitig. Von der Website selbst geladene Ressourcen unterliegen diesen Abständen nicht.
 

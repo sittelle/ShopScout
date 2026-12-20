@@ -220,6 +220,38 @@ export function browserService(store, start = launch) {
           throw Error("Browserseite zu groß.");
         return [check(tab.url()), load(html)];
       };
+      read.more = (mode) =>
+        traffic.schedule(domain, async () => {
+          verify();
+          checkAccess(load(await tab.content()));
+          if (mode === "button") {
+            const button = tab
+              .getByRole("button", {
+                name: /^(?:(?:weitere|mehr)(?: produkte| artikel| ergebnisse)? (?:laden|anzeigen)|(?:show|load) more(?: products| results| items)?)$/i,
+              })
+              .first();
+            if (
+              !(await button.isVisible()) ||
+              !(await button.isEnabled()) ||
+              (await button.evaluate((e) => !!e.closest("form,a[href]")))
+            )
+              return null;
+            await button.click({ timeout: 2500 });
+          } else if (mode === "scroll") {
+            await tab.evaluate(() =>
+              window.scrollTo(0, document.documentElement.scrollHeight),
+            );
+          } else return null;
+          await delay(550);
+          await tab
+            .waitForLoadState("networkidle", { timeout: 2100 })
+            .catch(() => {});
+          verify();
+          const html = await tab.content();
+          if (Buffer.byteLength(html) > 8000000)
+            throw Error("Browserseite zu groß.");
+          return [check(tab.url()), load(html)];
+        });
       read.browser = true;
       return { tab, read, verify, visit, close, key };
     } catch (e) {
@@ -294,7 +326,9 @@ export function browserService(store, start = launch) {
     const s = {
       ...shop,
       mode:
-        mode === "auto" && shop.id && states.get(keyFor(shop))
+        mode === "auto" &&
+        (["button", "scroll"].includes(shop.pagination) ||
+          (shop.id && states.get(keyFor(shop))))
           ? "browser"
           : mode,
     };
@@ -359,6 +393,26 @@ export function browserService(store, start = launch) {
     } else if (!manual || manual.key !== key || manual.token !== data.token)
       throw Error("Sitzung abgelaufen. Bitte erneut öffnen.");
     const current = manual;
+    // Passive frames must never extend the manual lease or block input.
+    if (data.action === "frame") {
+      if (current.busy || current.streaming || !current.job)
+        return { skip: true };
+      current.streaming = true;
+      try {
+        const { tab, verify } = current.job;
+        verify();
+        const image = await tab.screenshot({
+          type: "jpeg",
+          quality: 65,
+          timeout: 2200,
+        });
+        verify();
+        if (manual !== current || current.busy) return { skip: true };
+        return { image: image.toString("base64") };
+      } finally {
+        current.streaming = false;
+      }
+    }
     if (current.busy) throw Error("Browser ist beschäftigt.");
     current.busy = true;
     clearTimeout(current.timer);
@@ -406,6 +460,7 @@ export function browserService(store, start = launch) {
               return [check(tab.url()), load(await tab.content())];
             return current.job.read(u);
           };
+          read.more = current.job.read.more;
           read.browser = true;
           const result = await search(
             { ...shop, path: current.path || shop.path },
@@ -439,7 +494,7 @@ export function browserService(store, start = launch) {
         await tab.mouse.wheel(0, data.up ? -500 : 500);
       else if (!["open", "refresh", "resume"].includes(data.action))
         throw Error("Unbekannte Aktion.");
-      await delay(500);
+      await delay(180);
       verify();
       const image = await tab.screenshot({
         type: "jpeg",

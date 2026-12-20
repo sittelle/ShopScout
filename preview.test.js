@@ -54,6 +54,7 @@ test(
     });
     page.setDefaultTimeout(5000);
     let validImage,
+      frames = 0,
       refreshes = 0;
     await page.route("**/*", async (route) => {
       const request = route.request(),
@@ -85,6 +86,10 @@ test(
         });
       if (path === "/api/browser") {
         const action = request.postDataJSON().action;
+        if (action === "frame") {
+          frames++;
+          return route.fulfill({ json: { image: validImage } });
+        }
         if (action === "refresh")
           return route.fulfill({
             json: {
@@ -130,6 +135,9 @@ test(
     await page.waitForFunction(
       () => document.querySelector(".browserDialog img")?.naturalWidth > 0,
     );
+    await page.waitForTimeout(1100);
+    assert.ok(frames > 0);
+    await dialog.getByRole("button", { name: "Livebild pausieren" }).click();
     assert.equal(await dialog.getByRole("alert").count(), 0);
     assert.equal(
       await dialog

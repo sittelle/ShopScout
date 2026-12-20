@@ -9,7 +9,7 @@ import { search } from "./search.js";
 import { id, name, url, config } from "./store.js";
 const q = z.string().trim().min(1).max(300);
 export function makeServer(db, run = db.search || search) {
-  const server = new McpServer({ name: "shopscout", version: "1.7.3" });
+  const server = new McpServer({ name: "shopscout", version: "1.8.0" });
   function tool(key, description, inputSchema, fn, write = false) {
     server.registerTool(
       key,
@@ -150,6 +150,9 @@ export function makeServer(db, run = db.search || search) {
           out.push(row);
           try {
             let r = await run(s, q);
+            if (r.pages) row.pages = r.pages;
+            if (r.partial) row.partial = r.partial;
+            if (r.limited) row.limited = true;
             let items = r.items;
             if (details && db.details) {
               const end = Date.now() + 10000;

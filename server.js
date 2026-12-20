@@ -1,3 +1,4 @@
+import { advice, aiEnabled } from "./advice.js";
 import { browserService } from "./browser.js";
 import { watches } from "./watches.js";
 import { transfers } from "./transfer.js";
@@ -67,7 +68,9 @@ createServer(async (req, res) => {
       )
         return res.writeHead(403).end();
       if (route === "/api/state" && req.method === "GET")
-        return res.end(JSON.stringify(db.read()));
+        return res.end(
+          JSON.stringify({ ...db.read(), aiEnabled: aiEnabled() }),
+        );
       if (req.method !== "POST")
         return res.writeHead(405, { Allow: "POST" }).end();
       if (!req.headers["content-type"]?.startsWith("application/json"))
@@ -85,6 +88,8 @@ createServer(async (req, res) => {
           return res.writeHead(413).end();
       }
       const data = JSON.parse(body);
+      if (route === "/api/advice")
+        return res.end(JSON.stringify({ text: await advice(data) }));
       if (route === "/api/browser")
         return res.end(JSON.stringify(await browsers.request(data)));
       if (route === "/api/watches")
@@ -117,17 +122,32 @@ createServer(async (req, res) => {
           return res.end(
             JSON.stringify({ items: [], error: "Shop deaktiviert." }),
           );
-        return res.end(
-          JSON.stringify(
-            await db.search(
-              {
-                ...data.shop,
-                interactive: !!data.shop.id && data.shop.kind !== "shop",
-              },
-              data.q,
-            ),
-          ),
-        );
+        const stream = req.headers.accept === "application/x-ndjson";
+        if (stream) res.setHeader("Content-Type", "application/x-ndjson");
+        try {
+          const result = await db.search(
+            {
+              ...data.shop,
+              interactive: !!data.shop.id && data.shop.kind !== "shop",
+              onProgress: stream
+                ? (progress) => {
+                    if (!res.destroyed)
+                      res.write(JSON.stringify({ progress }) + "\n");
+                  }
+                : undefined,
+            },
+            data.q,
+          );
+          return res.end(JSON.stringify(result));
+        } catch (e) {
+          if (!res.headersSent) throw e;
+          return res.end(
+            JSON.stringify({
+              error: e.message.slice(0, 150),
+              searchUrl: e.searchUrl,
+            }),
+          );
+        }
       }
       return res.writeHead(404).end();
     }

@@ -22,6 +22,18 @@ export const url = z
   }, "Öffentliche HTTPS-Adresse erforderlich");
 const optional = z.string().max(2048).optional();
 export const config = {
+  maxPages: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(8)
+    .optional()
+    .describe("Seitenlimit je Suche (Standard 3)"),
+  nextSelector: optional.describe("CSS-Selektor des Links zur nächsten Seite"),
+  pagination: z
+    .enum(["links", "scroll", "button"])
+    .optional()
+    .describe("Seitennavigation"),
   path: optional.describe("Suchpfad mit {q}, etwa /search?q={q}"),
   emptySelector: optional.describe(
     "CSS-Selektor für eine Meldung, die nur bei null Treffern erscheint",

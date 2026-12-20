@@ -120,3 +120,36 @@ test("Deaktivierung überspringt nur diesen Eintrag und erhält den Vergleichsst
   await service.run(id);
   assert.equal((await service.request({ action: "count" })).unread, 1);
 });
+test("Preisänderung auf Seite 2 wird genau einmal gemeldet", async (t) => {
+  const { search } = await import("./search.js"),
+    { load } = await import("cheerio");
+  const { store } = fixture(t);
+  let price = 39;
+  store.search = (shop, q) =>
+    search({ ...shop, path: "/?q={q}" }, q, async (u) => {
+      const second = u.searchParams.has("page");
+      return [
+        u,
+        load(
+          '<div class="product"><a href="/item' +
+            (second ? 2 : 1) +
+            '"><h2>Deck</h2></a><span class="price">' +
+            (second ? price : 35) +
+            " €</span></div>" +
+            (second ? "" : '<a rel="next" href="/?q=Deck&page=2">Weiter</a>'),
+        ),
+      ];
+    });
+  const service = watches(store);
+  const {
+    watches: [{ id }],
+  } = await service.request(config);
+  await service.run(id);
+  price = 32;
+  await service.run(id);
+  await service.run(id);
+  const result = await service.request({ action: "list" });
+  assert.equal(result.unread, 1);
+  assert.match(result.alerts[0].change, /39 € → 32 €/);
+  assert.equal(result.alerts[0].url, "https://example.org/item2");
+});

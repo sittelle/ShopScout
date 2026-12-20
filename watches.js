@@ -125,12 +125,15 @@ export function watches(store, deliver = send) {
         .get(id);
       const previous = new Map(JSON.parse(row.snapshot)),
         events = [];
-      let errors = 0,
+      let partial = 0,
+        errors = 0,
         total = 0;
       for (const shop of shops) {
         if (!get(id)) return;
         try {
-          const { items } = await store.search(shop, w.q);
+          const result = await store.search(shop, w.q);
+          if (result.partial || result.limited) partial++;
+          const { items } = result;
           const before = previous.get(shop.id);
           const seen = new Map(before || []);
           const found = [];
@@ -183,6 +186,7 @@ export function watches(store, deliver = send) {
         " Treffer · " +
         events.length +
         " Meldungen" +
+        (partial ? " · " + partial + " Shop(s) mit Teilergebnissen" : "") +
         (errors ? " · " + errors + " Shop(s) fehlgeschlagen" : "");
       if (events.length && w.telegram) {
         let msg = "ShopScout · " + w.q + " · " + events.length + " Meldungen",

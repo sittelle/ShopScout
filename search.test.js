@@ -98,14 +98,14 @@ test("JSON-LD ergänzt HTML-Treffer mit Beschreibung ohne Preisverlust", async (
 });
 test("Automatische und manuelle Beschreibung und Sortierung vor dem Limit", async () => {
   const html = Array.from(
-    { length: 61 },
+    { length: 301 },
     (_, i) =>
-      `<div class="product"><a href="/${i}"><h2>Deck</h2></a><div class="description">${i === 60 ? "Rot" : "Blau"}</div><p>Ahorn</p></div>`,
+      `<div class="product"><a href="/${i}"><h2>Deck</h2></a><div class="description">${i === 300 ? "Rot" : "Blau"}</div><p>Ahorn</p></div>`,
   ).join("");
   const s = { url, path: "/?q={q}" };
   const r = await search(s, "Rot Deck", fixture(html));
-  assert.equal(r.items.length, 60);
-  assert.equal(r.items[0].url, url + "/60");
+  assert.equal(r.items.length, 300);
+  assert.equal(r.items[0].url, url + "/300");
   assert.equal(
     (await search({ ...s, description: "p" }, "Ahorn", fixture(html))).items[0]
       .relevance.percent,

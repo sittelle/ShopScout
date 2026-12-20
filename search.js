@@ -1,3 +1,4 @@
+import { collectPages } from "./pagination.js";
 import { traffic } from "./pacing.js";
 import {
   formPath,
@@ -205,14 +206,16 @@ export async function search(s, q, read = page, analyze = false) {
     if (host(target) !== host(base))
       throw Error("Suchadresse muss zum Shop gehören.");
     try {
-      return { ...(await lookupPage(target)), searchUrl: target.href };
+      return {
+        ...(await collectPages(s, q, target, read, lookupPage, analyze)),
+        searchUrl: target.href,
+      };
     } catch (error) {
       if (error && typeof error === "object") error.searchUrl = target.href;
       throw error;
     }
   }
-  async function lookupPage(target) {
-    const [u, $] = await read(target);
+  async function lookupPage(u, $) {
     checkAccess($);
     // Shopify can fill the same product grid with recommendations even at zero hits.
     const emptyTitle =
@@ -377,7 +380,7 @@ function parse($, s, u, q, path, analyze) {
         ? cards
         : infer($) || cards);
   $(card)
-    .slice(0, 80)
+    .slice(0, 400)
     .each((_, el) => {
       let c = $(el),
         pick = (sel) => (c.is(sel) ? c : c.find(sel).first());
@@ -553,7 +556,7 @@ function parse($, s, u, q, path, analyze) {
     }
   }
   const result = {
-    items: rank([...map.values()], q).slice(0, 60),
+    items: rank([...map.values()], q),
     path,
     detectedCard: cardCount && card !== cards ? card : undefined,
   };

@@ -34,6 +34,35 @@ export default function ShopBrowser({
         void send(verification ? "cancel" : "close").catch(() => {});
     };
   }, [shop.id]);
+  const [live, setLive] = useState(true);
+  useEffect(() => {
+    if (!live || busy || imageError || !screen || !session.current) return;
+    let stopped = false,
+      timer;
+    async function frame() {
+      if (stopped) return;
+      if (!document.hidden && !start.current) {
+        try {
+          const data = await send("frame");
+          if (!stopped && !start.current && data.image) {
+            setScreen((prev) => (prev ? { ...prev, image: data.image } : prev));
+          }
+        } catch (e) {
+          if (!stopped) {
+            setLive(false);
+            notify(e.message);
+          }
+          return;
+        }
+      }
+      if (!stopped) timer = setTimeout(frame, 650);
+    }
+    timer = setTimeout(frame, 650);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [live, busy, imageError, !!screen, shop.id]);
   const close = () => run(verification ? "cancel" : "close");
   async function run(action, extras) {
     if (busy) return;
@@ -204,7 +233,7 @@ export default function ShopBrowser({
                 </b>
                 <br />
                 {screen.waiting
-                  ? "Prüfung noch nicht abgeschlossen. Aktualisiere das Bild nach der Bestätigung."
+                  ? "Prüfung noch nicht abgeschlossen. Nach der Bestätigung „Suche fortsetzen“ wählen."
                   : "Bitte bestätige die Prüfung im Bild oder überspringe diesen Shop mit ×."}
               </p>
             )}
@@ -213,6 +242,15 @@ export default function ShopBrowser({
               um die Seite zu bedienen. Nach 3 Minuten ohne Eingabe verfällt die
               Sitzung.
             </p>
+            <button
+              type="button"
+              className="control"
+              aria-pressed={live}
+              onClick={() => setLive((v) => !v)}
+            >
+              {live ? "Livebild pausieren" : "Livebild starten"}
+            </button>
+            {message && <small role="status">{message}</small>}
             {imageError && (
               <p role="alert" className="browserImageError">
                 Die Shopseite konnte nicht angezeigt werden. Versuche „Bild

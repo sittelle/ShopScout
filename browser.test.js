@@ -117,6 +117,13 @@ test(
           const page = await newPage();
           await page.route("https://shop.example/**", async (route) => {
             visits++;
+            if (route.request().url().includes("q=More")) {
+              return route.fulfill({
+                contentType: "text/html",
+                body: `<div class="product"><a href="/abc"><h2>More</h2></a></div>
+              <button onclick="document.querySelector('.product').insertAdjacentHTML('afterend','<div class=product><a href=/def><h2>More two</h2></a></div>');this.remove()">Mehr laden</button>`,
+              });
+            }
             if (throttled)
               return route.fulfill({
                 status: 429,
@@ -158,6 +165,12 @@ test(
         q: "Deck",
       });
       assert.ok(image.length > 300);
+      const frame = await svc.request({ action: "frame", id: "s", token });
+      assert.ok(frame.image.length > 300);
+      await assert.rejects(
+        svc.request({ action: "frame", id: "s", token: "other" }),
+        /abgelaufen/,
+      );
       const point = { x: 30, y: 30 };
       await svc.request({
         action: "pointer",
@@ -179,6 +192,11 @@ test(
       assert.equal(visits, before);
       await svc.request({ action: "reset", id: "s" });
       assert.equal((await svc.query(saved, "Deck")).items[0].name, "Deck new");
+      const extra = await svc.query(
+        { ...saved, pagination: "button", maxPages: 2 },
+        "More",
+      );
+      assert.equal(extra.items.length, 2);
       verify = true;
       const err = await svc
         .query({ ...shop, interactive: true, mode: "browser" }, "Deck")

@@ -90,7 +90,7 @@ async function api(url, data) {
         ? 60000
         : url === "/api/browser"
           ? 60000
-          : url === "/api/transfer"
+          : url === "/api/transfer" || url === "/api/advice"
             ? 32000
             : 12000,
     ),
@@ -199,17 +199,35 @@ function pacedCall(valid, run, detail = false) {
     pumpCalls();
   });
 }
-async function query(shop, q) {
+async function query(shop, q, onProgress) {
   try {
     let r = await fetch("/api/search", {
       method: "POST",
-      headers: auth(),
+      headers: {
+        ...auth(),
+        ...(onProgress ? { Accept: "application/x-ndjson" } : {}),
+      },
       body: JSON.stringify({ shop, q }),
       signal: AbortSignal.timeout(115000),
     });
     if (r.status === 429) return { items: [], error: pauseApp(r).message };
-    let d = await r.json();
-    return shopResult(shop, d);
+    if (
+      onProgress &&
+      r.headers.get("content-type")?.includes("application/x-ndjson")
+    ) {
+      const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+      let pending = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const lines = (pending + value).split("\n");
+        pending = lines.pop();
+        for (const line of lines)
+          if (line) onProgress(JSON.parse(line).progress);
+      }
+      return shopResult(shop, JSON.parse(pending));
+    }
+    return shopResult(shop, await r.json());
   } catch (e) {
     return {
       items: [],
@@ -455,6 +473,7 @@ export default function App() {
     [saving, savingName] = state(false),
     [modal, M] = state(null),
     [test, T] = state(null),
+    [aiEnabled, setAI] = state(false),
     [ready, A] = state(false),
     trial = useRef(0);
   const model = useSearchTabs(
@@ -512,6 +531,7 @@ export default function App() {
     try {
       const data = await api("/api/state");
       if (pending.current || rev.current >= data.rev) return;
+      setAI(!!data.aiEnabled);
       rev.current = data.rev;
       const visible = data.demoRemoved ? data.groups : [demo, ...data.groups];
       const off = new Set(data.disabledShopIds || []);
@@ -697,7 +717,24 @@ export default function App() {
                   shop.id === s.id ? { ...shop, status: "searching" } : shop,
                 ),
               );
-              return query(s, term);
+              return query(s, term, ({ pages, count }) => {
+                if (valid(n))
+                  patch(n, "shopProgress", (shops) =>
+                    shops.map((shop) =>
+                      shop.id === s.id
+                        ? {
+                            ...shop,
+                            message:
+                              "Lade Seite " +
+                              (pages + 1) +
+                              " · " +
+                              count +
+                              " Artikel",
+                          }
+                        : shop,
+                    ),
+                  );
+              });
             },
           );
           if (!d) return;
@@ -732,7 +769,22 @@ export default function App() {
                   : "done",
               message: d.verification
                 ? undefined
-                : d.error || (d.empty ? "Keine Treffer" : undefined),
+                : d.error ||
+                  (d.empty
+                    ? "Keine Treffer"
+                    : d.pages > 1 || d.partial || d.limited
+                      ? d.pages +
+                        " Seite" +
+                        (d.pages === 1 ? "" : "n") +
+                        " · " +
+                        d.items.length +
+                        " Artikel" +
+                        (d.partial
+                          ? " · " + d.partial
+                          : d.limited
+                            ? " · Limit erreicht"
+                            : "")
+                      : undefined),
               searchUrl: safeSearchUrl(s, d.searchUrl) || shop.searchUrl,
             }
           : shop,
@@ -1554,6 +1606,52 @@ export default function App() {
                           "Suchadresse mit {q}",
                           "/suche?search={q}",
                         )}
+                        <label>
+                          Maximale Seiten pro Suche
+                          <select
+                            value={modal.maxPages || 3}
+                            onChange={(e) => {
+                              trial.current++;
+                              T(null);
+                              M({ ...modal, maxPages: Number(e.target.value) });
+                            }}
+                          >
+                            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                              <option key={n} value={n}>
+                                {n}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          Seitennavigation
+                          <select
+                            value={modal.pagination || "links"}
+                            onChange={(e) => {
+                              trial.current++;
+                              T(null);
+                              M({ ...modal, pagination: e.target.value });
+                            }}
+                          >
+                            <option value="links">Weiter-Links</option>
+                            <option value="button">Mehr laden (Browser)</option>
+                            <option value="scroll">
+                              Automatisch scrollen (Browser)
+                            </option>
+                          </select>
+                        </label>
+                        {modal.mode === "http" &&
+                          ["scroll", "button"].includes(modal.pagination) && (
+                            <p>
+                              Für dynamisches Nachladen den Modus Automatisch
+                              oder Browser wählen.
+                            </p>
+                          )}
+                        {field(
+                          "nextSelector",
+                          "Link zur nächsten Seite (CSS)",
+                          'a[rel="next"]',
+                        )}
                         {field("card", "Produktkarte", ".product")}
                         {field(
                           "emptySelector",
@@ -1592,6 +1690,46 @@ export default function App() {
                       >
                         Shop prüfen
                       </button>
+                      {aiEnabled && test?.items?.length > 0 && (
+                        <div>
+                          <p>
+                            Die KI erhält den Testbegriff und bis zu acht
+                            Artikelnamen, Marken und Preise. Ihre Hinweise
+                            ändern keine Treffer.
+                          </p>
+                          <button
+                            className="control"
+                            type="button"
+                            disabled={test.thinking}
+                            onClick={async () => {
+                              const n = ++trial.current;
+                              T({ ...test, thinking: true });
+                              try {
+                                const { text } = await api("/api/advice", {
+                                  term: modal.term,
+                                  items: test.items
+                                    .slice(0, 8)
+                                    .map(({ name, brand, price }) => ({
+                                      name,
+                                      brand,
+                                      price,
+                                    })),
+                                });
+                                if (trial.current === n)
+                                  T({ ...test, advice: text });
+                              } catch (e) {
+                                if (trial.current === n)
+                                  T({ ...test, advice: e.message });
+                              }
+                            }}
+                          >
+                            {test.thinking
+                              ? "Analysiere …"
+                              : "Treffer mit KI prüfen"}
+                          </button>
+                          {test.advice && <p role="status">{test.advice}</p>}
+                        </div>
+                      )}
                       {test && (
                         <p>
                           {test.busy
@@ -1599,6 +1737,15 @@ export default function App() {
                             : test.error ||
                               test.items.length + " Artikel erkannt"}{" "}
                           {test.path}
+                          {test.pages > 0 && (
+                            <>
+                              <br />
+                              {test.pages}{" "}
+                              {test.pages === 1 ? "Seite" : "Seiten"}{" "}
+                              {test.partial ||
+                                (test.limited ? "· Limit erreicht" : "")}
+                            </>
+                          )}
                           {test.detectedCard && (
                             <>
                               <br />
