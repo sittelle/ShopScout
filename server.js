@@ -31,11 +31,15 @@ const browsers = browserService(db);
 db.search = browsers.query;
 const saved = watches(db);
 const poll = () =>
-  saved.tick().catch((error) => console.error("Suchlauf fehlgeschlagen:", error));
+  saved
+    .tick()
+    .catch((error) => console.error("Suchlauf fehlgeschlagen:", error));
 setInterval(poll, 60000).unref();
 poll();
 const tick = () =>
-  transfer.tick().catch((error) => console.error("Abgleich fehlgeschlagen:", error));
+  transfer
+    .tick()
+    .catch((error) => console.error("Abgleich fehlgeschlagen:", error));
 setInterval(tick, 60000).unref();
 tick();
 createServer(async (req, res) => {
@@ -151,6 +155,7 @@ createServer(async (req, res) => {
         error: e.message.slice(0, 150),
         verification: e.verification || undefined,
         session: e.session,
+        searchUrl: req.url === "/api/search" ? e.searchUrl : undefined,
       }),
     );
   }

@@ -112,3 +112,46 @@ test("Automatische und manuelle Beschreibung und Sortierung vor dem Limit", asyn
     100,
   );
 });
+
+test("Suchlink zeigt den tatsächlich abgefragten Pfad auch bei Fehlern", async () => {
+  const shop = { url, path: "/find?q={q}" };
+  const result = await search(shop, "Deck & Rollen", async (u) => [
+    u,
+    load(
+      '<div class="product"><a href="/p"><h2>Deck &amp; Rollen</h2></a><span class="price">39 €</span></div>',
+    ),
+  ]);
+  assert.equal(
+    result.searchUrl,
+    "https://shop.example/find?q=Deck%20%26%20Rollen",
+  );
+  await assert.rejects(
+    search(shop, "Deck", async () => {
+      throw Error("offline");
+    }),
+    (error) =>
+      error.message === "offline" &&
+      error.searchUrl === "https://shop.example/find?q=Deck",
+  );
+  await assert.rejects(
+    search({ url, path: "https://other.example/?q={q}" }, "Deck"),
+    (error) => !error.searchUrl,
+  );
+});
+
+test("Suchlink berücksichtigt den erweiterten Suchbegriff", async () => {
+  const result = await search(
+    { url, path: "/?q={q}" },
+    "Deck Rollen",
+    async (u) => [
+      u,
+      load(
+        u.searchParams.get("q") === "Deck"
+          ? '<div class="product"><a href="/p"><h2>Deck Rollen</h2></a><span class="price">39 €</span></div>'
+          : "<div>Keine Ergebnisse</div>",
+      ),
+    ],
+  );
+  assert.equal(result.searchUrl, "https://shop.example/?q=Deck");
+  assert.equal(result.expanded, true);
+});

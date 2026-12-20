@@ -88,6 +88,8 @@ Konfigurationsfelder sind `path`, `card`, `title`, `brand`, `description`, `pric
 
 ## Such-Tabs und Verlauf
 
+Der Suchfortschritt steht unabhängig von der Trefferliste oberhalb der Ergebnisse. Er zeigt für jeden aktiven Shop, ob er wartet, durchsucht wurde oder eine Meldung beziehungsweise Prüfung vorliegt. Sobald die tatsächlich verwendete Suchadresse bekannt ist, öffnet **Suchseite** sie direkt im Shop. Bei einer erweiterten Suche kann sie einen verkürzten Suchbegriff enthalten; vor der Adressermittlung ist noch kein Link verfügbar. Die Shopseite kann wegen Cookies oder Zugriffsschutz anders aussehen als im Serverbrowser. Suchlinks können Suchbegriffe und weitere Parameter enthalten; vor dem Teilen prüfen.
+
 Jeder Suchbegriff hat pro Gruppe einen eigenen Tab. Beim Wechsel laufen offene Suchen weiter. Die Tabs lassen sich horizontal verschieben. Mit **+** beginnst du eine neue Suche, mit **×** schließt du einen Tab. Eine erneute Suche mit derselben Gruppe und demselben Begriff aktualisiert den Tab. Beim Fokussieren des Suchfelds erscheinen frühere Anfragen der Sitzung, neueste zuerst. Groß- und Kleinschreibung sowie zusätzliche Leerzeichen zählen nicht als Unterschied. **×** neben einem Vorschlag löscht ihn aus dem Verlauf.
 
 Tabs, aktive Suche, Treffer, Filter, Sortierung und Verlauf liegen im Sitzungsspeicher dieses Browser-Tabs. Nach einem Neuladen erscheinen die gespeicherten Ergebnisse ohne erneute Shopabfragen. Unvollständige Suchläufe oder gekürzte Trefferlisten bei knappem Speicher werden als Zwischenstand markiert. Offene Browserprüfungen werden nicht gespeichert. Abmelden löscht diese Sitzungsdaten. Für dauerhafte Suchen gibt es weiterhin **Suche speichern**.

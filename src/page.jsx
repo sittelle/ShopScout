@@ -118,6 +118,7 @@ function shopResult(shop, d) {
       session: d.session,
       error: d.error || "Keine Produktdaten erkannt.",
       path: d.path,
+      searchUrl: d.searchUrl,
       items: [],
     };
   return {
@@ -218,6 +219,87 @@ async function query(shop, q) {
           : "Verbindung fehlgeschlagen.",
     };
   }
+}
+function safeSearchUrl(shop, value) {
+  try {
+    const url = new URL(value),
+      base = new URL(shop.url);
+    const host = (u) => u.hostname.replace(/^www\./, "");
+    return url.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      host(url) === host(base)
+      ? url.href
+      : "";
+  } catch {
+    return "";
+  }
+}
+function SearchProgress({ shops, term, details }) {
+  const finished = shops.filter(
+    (s) => s.status === "done" || s.status === "error",
+  ).length;
+  const checking = shops.filter((s) => s.status === "verification").length;
+  const messages = {
+    waiting: "Wartet auf Suche",
+    searching: "Wird durchsucht …",
+    done: "Suche abgeschlossen",
+    error: "Shopmeldung",
+    verification: "Prüfung erforderlich",
+    interrupted: "Suche unterbrochen",
+  };
+  return (
+    <div className="searchProgress" aria-label="Suchfortschritt">
+      <div className="searchProgressHead">
+        <div>
+          <b>Shops durchsuchen</b>
+          <div className="searchProgressTerm">Suche nach „{term}“</div>
+        </div>
+        <span role="status" aria-live="polite">
+          {finished} von {shops.length} abgeschlossen
+          {checking ? " · Prüfung erforderlich" : ""}
+        </span>
+      </div>
+      <progress
+        max={shops.length}
+        value={finished}
+        aria-label="Abgeschlossene Shops"
+      />
+      <ul>
+        {shops.map((shop) => (
+          <li key={shop.id}>
+            <span
+              className={"searchProgressDot " + shop.status}
+              aria-hidden="true"
+            />
+            <span className="searchProgressShop">
+              <b>{shop.name}</b>
+              <small>{messages[shop.status]}</small>
+            </span>
+            {shop.searchUrl ? (
+              <a
+                href={shop.searchUrl}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={"Suchseite von " + shop.name + " öffnen"}
+              >
+                Suchseite <ArrowUpRight />
+              </a>
+            ) : (
+              <small className="searchProgressUnavailable">
+                Suchlink noch nicht verfügbar
+              </small>
+            )}
+          </li>
+        ))}
+      </ul>
+      {details > 0 && (
+        <div className="searchProgressDetails">
+          Produktdetails werden ergänzt · noch {details}
+        </div>
+      )}
+    </div>
+  );
 }
 function Thumb({ p }) {
   let i = p.art % 6;
@@ -371,6 +453,7 @@ export default function App() {
   const { q, Q, select, valid, update: patch, current } = model;
   const { gid, submitted, rows, errors, loadingDetails, busy, facets } =
     current;
+  const shopProgress = current.shopProgress || [];
   const filter = page === 2 ? favFilter : current.filter,
     sort = page === 2 ? favSort : current.sort;
   const H = page === 2 ? setFavFilter : (v) => patch(current.id, "filter", v);
@@ -578,7 +661,9 @@ export default function App() {
     if (!term) return;
     if (saved) P(0);
     const n = uid();
-    if (!model.start(n, target.id, term, saved)) return;
+    const selectedShops =
+      target.id === "demo" ? [] : target.shops.filter(enabled);
+    if (!model.start(n, target.id, term, saved, selectedShops)) return;
     if (target.id === "demo")
       patch(
         n,
@@ -586,13 +671,20 @@ export default function App() {
         rank(products, term).filter((p) => p.relevance.matched),
       );
     else {
-      const queue = target.shops.filter(enabled);
+      const queue = [...selectedShops];
       async function worker() {
         while (valid(n) && queue.length) {
           const s = queue.shift();
           const d = await pacedCall(
             () => valid(n),
-            () => query(s, term),
+            () => {
+              patch(n, "shopProgress", (shops) =>
+                shops.map((shop) =>
+                  shop.id === s.id ? { ...shop, status: "searching" } : shop,
+                ),
+              );
+              return query(s, term);
+            },
           );
           if (!d) return;
           receive(s, term, n, d);
@@ -614,6 +706,21 @@ export default function App() {
         }).catch(() => {});
       return;
     }
+    patch(n, "shopProgress", (shops) =>
+      shops.map((shop) =>
+        shop.id === s.id
+          ? {
+              ...shop,
+              status: d.verification
+                ? "verification"
+                : d.error
+                  ? "error"
+                  : "done",
+              searchUrl: safeSearchUrl(s, d.searchUrl) || shop.searchUrl,
+            }
+          : shop,
+      ),
+    );
     patch(n, "errors", (a) => [
       ...a.filter((item) => item.s.id !== s.id),
       ...(d.error
@@ -1087,6 +1194,13 @@ export default function App() {
           </>
         ) : (
           <>
+            {page === 0 && shopProgress.length > 0 && (
+              <SearchProgress
+                shops={shopProgress}
+                term={submitted}
+                details={loadingDetails}
+              />
+            )}
             <div className="bar">
               <h2>
                 {page == 2 ? "Merkliste" : "Ergebnisse"}{" "}
@@ -1163,7 +1277,7 @@ export default function App() {
                 {busy ? "Suche läuft für" : "Ergebnisse für"} „{submitted}“
               </div>
             )}
-            {page === 0 && loadingDetails > 0 && (
+            {page === 0 && loadingDetails > 0 && !shopProgress.length && (
               <div className="progress">
                 Produktdetails werden ergänzt · noch {loadingDetails}
               </div>
@@ -1308,7 +1422,7 @@ export default function App() {
                   </div>
                 );
               })}
-              {(!list.length || busy) && (
+              {!list.length && (
                 <center>
                   {page == 2 ? (
                     "Noch keine Artikel gemerkt."
