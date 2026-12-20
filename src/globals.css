@@ -971,6 +971,15 @@ body:has(.shade, dialog[open]) {
   user-select: none;
   cursor: crosshair;
 }
+.browserDialog img[hidden] {
+  display: none;
+}
+.browserDialog .browserImageError {
+  padding: 12px;
+  color: #793b18;
+  background: #fff0dc;
+  border-radius: 8px;
+}
 .browserActions {
   display: flex;
   align-items: center;

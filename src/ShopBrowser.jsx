@@ -14,7 +14,9 @@ export default function ShopBrowser({
     mounted = useRef(false);
   const [screen, setScreen] = useState(null),
     [busy, wait] = useState(false),
-    [message, notify] = useState("");
+    [message, notify] = useState(""),
+    [imageError, setImageError] = useState(false),
+    [imageVersion, setImageVersion] = useState(0);
   const send = (action, extras = {}) =>
     api("/api/browser", {
       id: shop.id,
@@ -50,6 +52,8 @@ export default function ShopBrowser({
         return;
       }
       if (result.image) {
+        setImageError(false);
+        setImageVersion((version) => version + 1);
         setScreen(result);
         if (!dialog.current?.open) dialog.current?.showModal();
       } else {
@@ -209,7 +213,16 @@ export default function ShopBrowser({
               um die Seite zu bedienen. Nach 3 Minuten ohne Eingabe verfällt die
               Sitzung.
             </p>
+            {imageError && (
+              <p role="alert" className="browserImageError">
+                Die Shopseite konnte nicht angezeigt werden. Versuche „Bild
+                aktualisieren“ oder überspringe den Shop mit ×.
+              </p>
+            )}
             <img
+              key={imageVersion}
+              hidden={imageError}
+              onError={() => setImageError(true)}
               alt="Aktuelle Shopseite im Server-Browser"
               src={"data:image/jpeg;base64," + screen.image}
               draggable={false}
@@ -229,7 +242,7 @@ export default function ShopBrowser({
             <div className="browserActions">
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || imageError}
                 aria-label="Hochscrollen"
                 onClick={() => run("scroll", { up: true })}
               >
@@ -237,7 +250,7 @@ export default function ShopBrowser({
               </button>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || imageError}
                 aria-label="Herunterscrollen"
                 onClick={() => run("scroll")}
               >
@@ -253,7 +266,7 @@ export default function ShopBrowser({
               </button>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || (verification && imageError)}
                 className="primary"
                 onClick={() => run(verification ? "resume" : "close")}
               >
