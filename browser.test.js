@@ -105,7 +105,8 @@ test(
   async (t) => {
     const store = setup(t);
     let visits = 0;
-    let verify = false;
+    let verify = false,
+      throttled = false;
     const start = async () => {
       const b = await launch();
       const create = b.newContext.bind(b);
@@ -116,6 +117,13 @@ test(
           const page = await newPage();
           await page.route("https://shop.example/**", async (route) => {
             visits++;
+            if (throttled)
+              return route.fulfill({
+                status: 429,
+                headers: { "retry-after": "90" },
+                contentType: "text/html",
+                body: "<title>Security Check</title>",
+              });
             if (verify)
               return route.fulfill({
                 status: 403,
@@ -197,6 +205,14 @@ test(
         svc.request({ ...live, action: "refresh" }),
         /abgelaufen/,
       );
+      throttled = true;
+      await assert.rejects(svc.query(saved, "New"), /HTTP 429/);
+      const requests = visits;
+      await assert.rejects(
+        svc.query({ ...saved, mode: "http" }, "New"),
+        /HTTP 429/,
+      );
+      assert.equal(visits, requests);
     } finally {
       await svc.dispose();
     }

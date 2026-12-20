@@ -1,3 +1,4 @@
+import { traffic } from "./pacing.js";
 import { accessSync, constants, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -150,6 +151,8 @@ export function browserService(store, start = launch) {
         try {
           const req = route.request();
           const destination = host(req.url());
+          if (destination === domain && traffic.blocked(domain))
+            return await route.abort();
           if (
             req.isNavigationRequest() &&
             !req.frame().parentFrame() &&
@@ -168,15 +171,36 @@ export function browserService(store, start = launch) {
           await route.abort().catch(() => {});
         }
       });
+      tab.on("response", (response) => {
+        if (![429, 503].includes(response.status())) return;
+        if (
+          !["document", "fetch", "xhr"].includes(
+            response.request().resourceType(),
+          )
+        )
+          return;
+        if (new URL(response.url()).hostname.replace(/^www\./, "") === domain)
+          traffic.observe(
+            domain,
+            response.status(),
+            response.headers()["retry-after"],
+          );
+      });
       const verify = () => {
+        const pause = traffic.blocked(domain);
+        if (pause) throw pause;
         if (host(tab.url()) !== domain) throw Error("Shop-Domain verlassen.");
       };
-      async function visit(url) {
+      const visit = (url) => traffic.schedule(domain, () => navigate(url));
+      async function navigate(url) {
         if (host(url) !== domain) throw Error("Fremde Domain");
         const response = await tab
           .goto(String(url), { waitUntil: "domcontentloaded", timeout: 12000 })
           .catch(() => {
-            throw Error("Browser konnte die Shopseite nicht laden.");
+            throw (
+              traffic.blocked(domain) ||
+              Error("Browser konnte die Shopseite nicht laden.")
+            );
           });
         verify();
         if (!interactive && response?.status() >= 400) {
@@ -260,8 +284,7 @@ export function browserService(store, start = launch) {
     );
   });
   const pending = new Map(),
-    cache = new Map(),
-    starts = new Map();
+    cache = new Map();
   function invalidate() {
     cache.clear();
   }
@@ -279,15 +302,9 @@ export function browserService(store, start = launch) {
     const hit = cache.get(key);
     if (!testing && hit?.expires > Date.now()) return structuredClone(hit.data);
     if (pending.has(key)) return structuredClone(await pending.get(key));
-    const domain = host(s.url);
-    const now = Date.now();
-    for (const [name, time] of starts) if (time <= now) starts.delete(name);
-    const next = Math.max(now, starts.get(domain) || 0);
-    if (next - now > 12000)
-      throw Error("Zu viele Suchanfragen für diesen Shop.");
-    starts.set(domain, next + 1200);
+    const pause = traffic.blocked(host(s.url));
+    if (pause) throw pause;
     const task = (async () => {
-      if (next > now) await delay(next - now);
       const data = await lookup(s, q, read, analyze);
       if (!testing && (data.items.length || data.empty)) {
         if (cache.size >= 100) cache.delete(cache.keys().next().value);

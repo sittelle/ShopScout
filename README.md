@@ -94,7 +94,7 @@ MCP liefert unter `relevance` die Felder `matched`, `total`, `percent`, `inTitle
 
 ## Detailanalyse und Preisvergleich
 
-Die Weboberfläche lädt nach den ersten Treffern die zugehörigen HTTPS-Detailseiten derselben Shopdomain. Die Bewertung aktualisiert sich währenddessen. Pro Domain läuft eine Anfrage mit mindestens 650 ms Pause vor der nächsten. Insgesamt laufen höchstens fünf Detailabrufe gleichzeitig. Bei Fehlern bleiben die ursprünglichen Treffer sichtbar. Der SQLite-Cache in der bestehenden Datenbank behält bis zu 5.000 Einträge. Erfolgreiche Detaildaten gelten 30 Minuten, fehlende oder nicht erreichbare Seiten zwei Minuten. Preise der aktuellen Suchseite mit eindeutigem Währungszeichen haben Vorrang.
+Die Weboberfläche lädt nach den ersten Treffern die zugehörigen HTTPS-Detailseiten derselben Shopdomain. Die Bewertung aktualisiert sich währenddessen. Die Oberfläche fragt bis zu vier Shops und drei Produktdetails parallel bei ShopScout an, mit mindestens 400 ms zwischen den Starts. Bilder werden erst in der Nähe des sichtbaren Bereichs geladen. Bei Fehlern bleiben die ursprünglichen Treffer sichtbar. Der SQLite-Cache in der bestehenden Datenbank behält bis zu 5.000 Einträge. Erfolgreiche Detaildaten gelten 30 Minuten, fehlende oder nicht erreichbare Seiten zwei Minuten. Preise der aktuellen Suchseite mit eindeutigem Währungszeichen haben Vorrang.
 
 Die Auswertung erfasst, soweit vorhanden, JSON-LD, Microdata, Open Graph und HTML-Beschreibungen. In den Artikeldaten erscheinen unter anderem Marke, GTIN, MPN, SKU, Farbe, Größe, Verfügbarkeit und Bewertungen. Varianten werden über ihre URL zugeordnet. Seiten, die mehrere Varianten ohne eindeutige Zuordnung liefern, eignen sich nicht für einen automatischen Vergleich.
 
@@ -172,7 +172,9 @@ Alternativ unter **Shop bearbeiten → Browser öffnen** zeigt ShopScout ein int
 
 **Keine persönlichen Konten oder Zahlungsdaten verwenden.** Alle Nutzer mit Zugriff auf diese Instanz teilen die Browserdiagnose. ShopScout speichert Erstanbieter-Cookies und Local Storage pro Shop und Domain unverschlüsselt in SQLite. **Sitzung löschen** entfernt diese Daten. Das Bild wird auf Anfrage übertragen und nicht archiviert. Cookies, die ein Shop selbst ungültig macht, müssen erneut bestätigt werden.
 
-Bis zu zwei automatische Browserabfragen und eine manuelle Sitzung laufen gleichzeitig. Identische laufende Suchabfragen werden zusammengefasst. Erfolgreiche Ergebnisse bleiben 90 Sekunden im Arbeitsspeicher. Neue Suchläufe pro Domain starten im Abstand von mindestens 1,2 Sekunden. Die individuelle Shopprüfung umgeht den Ergebniscache.
+Bis zu zwei automatische Browserabfragen und eine manuelle Sitzung laufen gleichzeitig. Identische laufende Suchabfragen werden zusammengefasst. Erfolgreiche Ergebnisse bleiben 90 Sekunden im Arbeitsspeicher. Für Websuche, Suchaufträge, Shoptests und MCP gilt pro Serverprozess dieselbe Warteschlange für HTTP-Seiten und durch ShopScout gestartete Chromium-Navigationen. Maximal vier Seiten werden parallel geladen, mit mindestens 500 ms zwischen Starts und mindestens 3,5 Sekunden je Shopdomain (mit und ohne www). Pro Domain läuft höchstens ein solcher Abruf gleichzeitig. Von der Website selbst geladene Ressourcen unterliegen diesen Abständen nicht.
+
+Bei HTTP 429 pausiert die Domain bis zum Ablauf von Retry-After (Sekunden oder Datum). Ohne gültige Vorgabe steigt die Pause bei wiederholten Fehlern innerhalb einer Stunde von einer auf maximal 16 Minuten. HTTP 503 mit Retry-After löst ebenfalls eine Pause aus. Wartende Anfragen werden abgebrochen, Treffer bleiben sichtbar. Nach Ablauf ist die nächste Suche wieder möglich. Die Pausen gelten bis zum Prozessneustart. Bei einer Begrenzung durch den eigenen Reverse Proxy pausiert die betroffene Weboberfläche ihre Such- und Detailanfragen separat. Die individuelle Shopprüfung umgeht den Ergebniscache.
 
 ### Container und optionaler Proxy
 

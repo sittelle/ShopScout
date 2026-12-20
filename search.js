@@ -1,3 +1,4 @@
+import { traffic } from "./pacing.js";
 import {
   formPath,
   preset,
@@ -32,6 +33,14 @@ async function download(u, json = false) {
       },
       (res) => {
         res.on("error", reject);
+        const pause =
+          !json &&
+          traffic.observe(host(u), res.statusCode, res.headers["retry-after"]);
+        if (pause) {
+          reject(pause);
+          res.destroy();
+          return;
+        }
         if (
           res.statusCode >= 300 &&
           res.statusCode < 400 &&
@@ -47,7 +56,7 @@ async function download(u, json = false) {
         }
         if (
           !json &&
-          [403, 429, 503].includes(res.statusCode) &&
+          [403, 503].includes(res.statusCode) &&
           res.headers["content-type"]?.includes("html")
         ) {
           const chunks = [];
@@ -55,12 +64,7 @@ async function download(u, json = false) {
           const blocked = () =>
             reject(
               Error(
-                (res.statusCode === 429
-                  ? "Zu viele Anfragen"
-                  : "Zugriff nicht möglich") +
-                  " (HTTP " +
-                  res.statusCode +
-                  ").",
+                "Zugriff nicht möglich" + " (HTTP " + res.statusCode + ").",
               ),
             );
           res.on("data", (b) => {
@@ -122,7 +126,7 @@ export async function page(url, restrictedHost) {
     let u = check(url);
     if (restrictedHost && host(u) !== restrictedHost)
       throw Error("Fremde Domain");
-    const r = await download(u);
+    const r = await traffic.schedule(host(u), () => download(u));
     if (!r.next) return [u, load(r.html)];
     url = r.next;
   }

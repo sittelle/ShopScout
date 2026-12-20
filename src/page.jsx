@@ -80,9 +80,16 @@ async function api(url, data) {
     method: data ? "POST" : "GET",
     body: data ? JSON.stringify(data) : undefined,
     signal: AbortSignal.timeout(
-      url === "/api/browser" ? 40000 : url === "/api/transfer" ? 32000 : 12000,
+      url === "/api/details"
+        ? 60000
+        : url === "/api/browser"
+          ? 60000
+          : url === "/api/transfer"
+            ? 32000
+            : 12000,
     ),
   });
+  if (r.status === 429 && url === "/api/details") throw pauseApp(r);
   if (r.status === 401) throw Error("401");
   const d = await r.json().catch(() => {
     throw Error(
@@ -117,6 +124,74 @@ function shopResult(shop, d) {
     })),
   };
 }
+// Limit calls to the app as well, including cache hits behind a reverse proxy.
+const waiting = [];
+let nextCall = 0,
+  running = 0,
+  detailCalls = 0,
+  wake,
+  appUntil = 0;
+function pauseApp(r) {
+  const raw = r.headers.get("Retry-After")?.trim() || "";
+  const now = Date.now();
+  const until = /^\d+$/.test(raw) ? now + Number(raw) * 1000 : Date.parse(raw);
+  appUntil = Math.max(
+    appUntil,
+    Number.isFinite(until) && until > now ? until : now + 60000,
+  );
+  pumpCalls();
+  return Error("ShopScout-Zugriff begrenzt (HTTP 429).");
+}
+function pumpCalls() {
+  clearTimeout(wake);
+  const now = Date.now();
+  for (let i = waiting.length - 1; i >= 0; i--) {
+    const task = waiting[i];
+    if (!task.valid() || now < appUntil) {
+      waiting.splice(i, 1);
+      task.resolve(
+        !task.valid()
+          ? null
+          : task.detail
+            ? { detailStatus: "paused", retryAt: appUntil }
+            : {
+                items: [],
+                error:
+                  "ShopScout-Zugriff begrenzt (HTTP 429). In " +
+                  Math.ceil((appUntil - now) / 1000) +
+                  " s erneut versuchen.",
+              },
+      );
+    }
+  }
+  if (!waiting.length || running >= 7) return;
+  const delay = nextCall - now;
+  if (delay > 0) {
+    wake = setTimeout(pumpCalls, delay);
+    return;
+  }
+  const i = waiting.findIndex((task) => !task.detail || detailCalls < 3);
+  if (i < 0) return;
+  const task = waiting.splice(i, 1)[0];
+  running++;
+  if (task.detail) detailCalls++;
+  nextCall = now + 400;
+  task
+    .run()
+    .then(task.resolve, task.reject)
+    .finally(() => {
+      running--;
+      if (task.detail) detailCalls--;
+      pumpCalls();
+    });
+  pumpCalls();
+}
+function pacedCall(valid, run, detail = false) {
+  return new Promise((resolve, reject) => {
+    waiting.push({ valid, run, resolve, reject, detail });
+    pumpCalls();
+  });
+}
 async function query(shop, q) {
   try {
     let r = await fetch("/api/search", {
@@ -125,6 +200,7 @@ async function query(shop, q) {
       body: JSON.stringify({ shop, q }),
       signal: AbortSignal.timeout(115000),
     });
+    if (r.status === 429) return { items: [], error: pauseApp(r).message };
     let d = await r.json();
     return shopResult(shop, d);
   } catch (e) {
@@ -142,7 +218,7 @@ function Thumb({ p }) {
   return (
     <div className="thumb">
       {p.img ? (
-        <img src={p.img} referrerPolicy="no-referrer" />
+        <img loading="lazy" src={p.img} referrerPolicy="no-referrer" />
       ) : p.art == null ? (
         <Package />
       ) : (
@@ -501,19 +577,33 @@ export default function App() {
     let term = (saved?.q || q).trim();
     if (target.id === "demo")
       R(rank(products, term).filter((p) => p.relevance.matched));
-    else
-      await Promise.all(
-        target.shops.filter(enabled).map(async (s) => {
-          let d = await query(s, term);
+    else {
+      const queue = target.shops.filter(enabled);
+      async function worker() {
+        while (seq.current === n && queue.length) {
+          const s = queue.shift();
+          const d = await pacedCall(
+            () => seq.current === n,
+            () => query(s, term),
+          );
+          if (!d) return;
           receive(s, term, n, d);
-        }),
+        }
+      }
+      await Promise.all(
+        Array.from({ length: Math.min(4, queue.length) }, worker),
       );
+    }
     if (seq.current == n) B(false);
   }
   function receive(s, term, n, d) {
     if (seq.current != n) {
       if (d.session)
-        void api("/api/browser", { id: s.id, action: "cancel", token: d.session }).catch(() => {});
+        void api("/api/browser", {
+          id: s.id,
+          action: "cancel",
+          token: d.session,
+        }).catch(() => {});
       return;
     }
     E((a) => [
@@ -542,11 +632,29 @@ export default function App() {
           if (seq.current !== n) return;
           let meta;
           try {
-            meta = await api("/api/details", { url: p.url, sid: s.id });
+            meta = await pacedCall(
+              () => seq.current === n,
+              () => api("/api/details", { url: p.url, sid: s.id }),
+              true,
+            );
           } catch {
-            meta = { detailStatus: "unavailable" };
+            meta = {
+              detailStatus: Date.now() < appUntil ? "paused" : "unavailable",
+            };
           }
           if (seq.current !== n) return;
+          if (meta.detailStatus === "paused") {
+            D((count) => Math.max(0, count - (jobs.length - jobs.indexOf(p))));
+            E((a) => [
+              ...a,
+              {
+                s,
+                error:
+                  "Produktdetails vorübergehend pausiert. Treffer bleiben sichtbar.",
+              },
+            ]);
+            return;
+          }
           const updated = rank([enrich(p, meta)], term)[0];
           R((a) => a.map((x) => (x.id === p.id ? updated : x)));
           D((count) => Math.max(0, count - 1));

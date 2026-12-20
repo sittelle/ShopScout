@@ -1,3 +1,4 @@
+import { traffic } from "./pacing.js";
 import { extract } from "./metadata.js";
 import { check, page } from "./search.js";
 import { setTimeout as delay } from "node:timers/promises";
@@ -39,6 +40,12 @@ export function detailCache(db, read = page, pause = 650) {
       host = target.hostname.replace(/^www\./, "");
     const hit = find.get(url, Date.now());
     if (hit) return Promise.resolve(JSON.parse(hit.data));
+    const pauseError = traffic.blocked(host);
+    if (pauseError)
+      return Promise.resolve({
+        detailStatus: "paused",
+        retryAt: pauseError.retryAt,
+      });
     if (pending.has(url)) return pending.get(url);
     if (queue.length >= 120) return Promise.resolve({ detailStatus: "busy" });
     const task = new Promise((resolve, reject) => {
@@ -54,7 +61,12 @@ export function detailCache(db, read = page, pause = 650) {
                 ...meta,
                 detailStatus: Object.keys(meta).length ? "ok" : "empty",
               };
-            } catch {
+            } catch (error) {
+              if (error.retryAt)
+                return resolve({
+                  detailStatus: "paused",
+                  retryAt: error.retryAt,
+                });
               data = { detailStatus: "unavailable" };
             }
             const now = Date.now();
