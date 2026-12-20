@@ -38,13 +38,15 @@ Die Suche unterstützt öffentliche HTTPS-Seiten mit GET-Formularen, HTML-Produk
 ## Betrieb
 
 ```sh
-docker compose logs --tail=100
+docker compose logs --tail=100 shopscout
 git pull --ff-only
 docker compose up -d --build
 docker compose down
 ```
 
-Der letzte Befehl stoppt und entfernt den Container. Für lokale Entwicklung mit Node.js 24 nacheinander `npm ci`, `npm test`, `npm run build` und `npm start` ausführen. Beim direkten Start lauscht Node auf allen Schnittstellen an Port 8080.
+Mit `docker compose logs -f shopscout` lassen sich neue Einträge live verfolgen. Die Anwendung schreibt Startmeldungen und Fehler nach stdout/stderr. Die Logs können sensible Angaben enthalten und sollten vor dem Teilen geprüft werden. Der letzte Befehl stoppt und entfernt den Container.
+
+Falls Docker den Container schon vor dem Start des Prozesses ablehnt (zum Beispiel wegen eines ungültigen oder nicht lesbaren Seccomp-Profils), kann die Anwendung selbst noch nichts protokollieren. Dann `docker compose up` ohne `-d` ausführen und die Docker-Fehlermeldung prüfen. Zusätzlich zeigen `docker compose ps -a` und `docker inspect --format '{{.State.Error}}' CONTAINERNAME` den Containerstatus und gegebenenfalls den Startfehler. Bei einem eigenen Seccomp-Profil Pfad, Leserechte und JSON-Syntax prüfen; das Profil muss auf dem Docker-Host verfügbar sein. Für lokale Entwicklung mit Node.js 24 nacheinander `npm ci`, `npm test`, `npm run build` und `npm start` ausführen. Beim direkten Start lauscht Node auf allen Schnittstellen an Port 8080. Der GitHub-Actions-Job `verify` führt diese Tests und den Build sowie einen Docker-Build mit Healthcheck und Logprüfung aus.
 
 ## SQLite und Anmeldung
 

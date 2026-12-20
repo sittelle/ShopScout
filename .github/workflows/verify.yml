@@ -1,0 +1,30 @@
+name: Verify
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Build and check container
+        run: |
+          docker build -t shopscout:verify .
+          docker run -d --name scout --read-only --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:8080:8080 shopscout:verify
+          curl --retry 8 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:8080/health
+          curl -fsS http://127.0.0.1:8080/ > /dev/null
+          docker logs scout 2>&1 | grep -q 'ShopScout bereit auf Port 8080'

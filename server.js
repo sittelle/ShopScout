@@ -8,7 +8,9 @@ import { mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { openStore } from "./store.js";
 import { handleMcp } from "./mcp.js";
+console.log("ShopScout startet (Node " + process.version + ").");
 const dir = process.env.DATA_DIR || "./data";
+console.log("Datenverzeichnis: " + dir);
 mkdirSync(dir, { recursive: true });
 const file = dir + "/token";
 if (!process.env.SHOPSCOUT_TOKEN && !existsSync(file))
@@ -29,11 +31,11 @@ const browsers = browserService(db);
 db.search = browsers.query;
 const saved = watches(db);
 const poll = () =>
-  saved.tick().catch(() => console.error("Suchlauf fehlgeschlagen"));
+  saved.tick().catch((error) => console.error("Suchlauf fehlgeschlagen:", error));
 setInterval(poll, 60000).unref();
 poll();
 const tick = () =>
-  transfer.tick().catch(() => console.error("Abgleich fehlgeschlagen"));
+  transfer.tick().catch((error) => console.error("Abgleich fehlgeschlagen:", error));
 setInterval(tick, 60000).unref();
 tick();
 createServer(async (req, res) => {
@@ -152,4 +154,6 @@ createServer(async (req, res) => {
       }),
     );
   }
-}).listen(Number(process.env.PORT || 8080), "0.0.0.0");
+}).listen(Number(process.env.PORT || 8080), "0.0.0.0", function () {
+  console.log("ShopScout bereit auf Port " + this.address().port + ".");
+});
