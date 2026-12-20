@@ -13,9 +13,33 @@
           "term": "Skateboard"
         },
         {
+          "id": "de-arrowandbeast",
+          "name": "ARROW & BEAST",
+          "url": "https://arrowandbeast.com/de/",
+          "term": "Skateboard"
+        },
+        {
           "id": "de-beatnuts",
           "name": "Beatnuts",
           "url": "https://www.beatnuts.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-belowskateboards",
+          "name": "Below Skateboards",
+          "url": "https://belowskateboards.com/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-blackheavenshop",
+          "name": "Black Heaven Skateshop",
+          "url": "https://blackheavenshop.com/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-blackout-shop",
+          "name": "Blackout",
+          "url": "https://www.blackout-shop.de/",
           "term": "Skateboard"
         },
         {
@@ -37,9 +61,21 @@
           "term": "Skateboard"
         },
         {
+          "id": "de-bretterbude-skateshop",
+          "name": "Bretterbude Skateshop",
+          "url": "https://bretterbude-skateshop.de/",
+          "term": "Skateboard"
+        },
+        {
           "id": "de-brettlhupfer-skateshop",
           "name": "Brettlhupfer Skateshop",
           "url": "https://www.brettlhupfer-skateshop.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-brettwerk",
+          "name": "Brettwerk",
+          "url": "https://www.brettwerk.com/",
           "term": "Skateboard"
         },
         {
@@ -49,9 +85,27 @@
           "term": "Skateboard"
         },
         {
+          "id": "de-der-rollenshop",
+          "name": "Der Rollenshop",
+          "url": "https://www.der-rollenshop.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-feedmysoul",
+          "name": "Feed My Soul",
+          "url": "https://feedmysoul.de/",
+          "term": "Skateboard"
+        },
+        {
           "id": "de-firstskateshop",
           "name": "First Skateshop",
           "url": "https://firstskateshop.com/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-hw-shapes",
+          "name": "HW-Shapes",
+          "url": "https://www.hw-shapes.de/",
           "term": "Skateboard"
         },
         {
@@ -59,6 +113,12 @@
           "name": "LANGBRETT",
           "url": "https://langbrett.com/",
           "term": "Longboard"
+        },
+        {
+          "id": "de-layback-skateshop",
+          "name": "Layback Skateshop",
+          "url": "https://layback-skateshop.de/",
+          "term": "Skateboard"
         },
         {
           "id": "de-lobby",
@@ -70,6 +130,12 @@
           "id": "de-mantisshop",
           "name": "Mantis Skateshop",
           "url": "https://mantisshop.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-mullus",
+          "name": "Mullus",
+          "url": "https://mullus.de/",
           "term": "Skateboard"
         },
         {
@@ -85,9 +151,33 @@
           "term": "Skateboard"
         },
         {
+          "id": "de-ojskate",
+          "name": "OJ Skate",
+          "url": "https://www.ojskate.com/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-pavelskates",
+          "name": "Pavel Skates",
+          "url": "https://www.pavelskates.com/",
+          "term": "Skateboard"
+        },
+        {
           "id": "de-pivot-skateshop",
           "name": "Pivot Skateshop",
           "url": "https://www.pivot-skateshop.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-plaze-shop",
+          "name": "Plaze Shop",
+          "url": "https://www.plaze-shop.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-portwax",
+          "name": "Portwax",
+          "url": "https://www.portwax.com/",
           "term": "Skateboard"
         },
         {
@@ -97,9 +187,51 @@
           "term": "Skateboard"
         },
         {
+          "id": "de-radioskateboards",
+          "name": "Radio Skateboards",
+          "url": "https://www.radioskateboards.com/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-rebelrockers",
+          "name": "Rebel Rockers",
+          "url": "https://www.rebelrockers.com/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-rollbrett-mission",
+          "name": "Rollbrett Mission",
+          "url": "https://www.rollbrett-mission.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-santoloco",
+          "name": "SantoLoco",
+          "url": "https://santoloco.com/de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-sasaboards",
+          "name": "SASABOARDS",
+          "url": "https://www.sasaboards.de/de/",
+          "term": "Skateboard"
+        },
+        {
           "id": "de-shredderei",
           "name": "Shredderei",
           "url": "https://www.shredderei.com/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-soohotrightnow",
+          "name": "SHRN – So Hot Right Now",
+          "url": "https://soohotrightnow.com/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-skatecorner",
+          "name": "Skatecorner",
+          "url": "https://skatecorner.de/",
           "term": "Skateboard"
         },
         {
@@ -133,6 +265,18 @@
           "term": "Skateboard"
         },
         {
+          "id": "de-skatewerkstatt",
+          "name": "Skatewerkstatt",
+          "url": "https://skatewerkstatt.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-slappyslocalskateshop",
+          "name": "Slappys Local Skateshop",
+          "url": "https://slappyslocalskateshop.de/",
+          "term": "Skateboard"
+        },
+        {
           "id": "de-sportboerse",
           "name": "Sportbörse",
           "url": "https://www.sportboerse-shop.de/",
@@ -148,6 +292,12 @@
           "id": "de-subvert",
           "name": "SUBVERT",
           "url": "https://www.subvert.de/",
+          "term": "Skateboard"
+        },
+        {
+          "id": "de-telumskateboarding",
+          "name": "Telum Skateboards",
+          "url": "https://telumskateboarding.de/",
           "term": "Skateboard"
         },
         {
