@@ -183,6 +183,14 @@ export async function search(s, q, read = page, analyze = false) {
     );
     if (host(target) !== host(base))
       throw Error("Suchadresse muss zum Shop gehören.");
+    try {
+      return { ...(await lookupPage(target)), searchUrl: target.href };
+    } catch (error) {
+      if (error && typeof error === "object") error.searchUrl = target.href;
+      throw error;
+    }
+  }
+  async function lookupPage(target) {
     const [u, $] = await read(target);
     checkAccess($);
     const notice = $(

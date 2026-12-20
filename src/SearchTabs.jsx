@@ -15,6 +15,7 @@ const empty = (gid, rows = [], facets = {}) => ({
   busy: false,
   loadingDetails: 0,
   errors: [],
+  shopProgress: [],
 });
 
 function restore() {
@@ -86,7 +87,7 @@ export function useSearchTabs(ready, groups, demoRows, cancel) {
     }
     setData((d) => ({ ...d, tabs: d.tabs.filter((t) => t.id !== tab.id) }));
   }
-  function start(id, gid, term, saved) {
+  function start(id, gid, term, saved, shops = []) {
     const key = normalized(term);
     const previous = tabs.find(
       (t) => t.gid === gid && normalized(t.submitted) === key,
@@ -101,6 +102,11 @@ export function useSearchTabs(ready, groups, demoRows, cancel) {
       id,
       submitted: term,
       busy: true,
+      shopProgress: shops.map(({ id, name }) => ({
+        id,
+        name,
+        status: "waiting",
+      })),
       facets: saved?.facets ??
         previous?.facets ?? { allWords: current.facets.allWords },
       filter: saved?.filter ?? previous?.filter ?? "",
@@ -137,6 +143,12 @@ export function useSearchTabs(ready, groups, demoRows, cancel) {
         errors: [],
         busy: false,
         loadingDetails: 0,
+        shopProgress: (t.shopProgress || []).map((shop) => ({
+          ...shop,
+          status: ["waiting", "searching", "verification"].includes(shop.status)
+            ? "interrupted"
+            : shop.status,
+        })),
         partial: !!(t.partial || t.busy || t.loadingDetails || t.errors.length),
       }));
       const ordered = [...saved].sort(

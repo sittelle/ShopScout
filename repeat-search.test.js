@@ -64,6 +64,13 @@ test(
         }
         return route.fulfill({
           json: {
+            searchUrl:
+              q === "Bones" && shop.id === "one"
+                ? "https://other.example/search?q=Bones"
+                : "https://" +
+                  shop.id +
+                  ".example/search?q=" +
+                  encodeURIComponent(q),
             items: rank(
               [{ name: q, url: "https://item.example/" + q, price: "10 €" }],
               q,
@@ -90,11 +97,30 @@ test(
     await button.tap();
     await row("Spitfire").first().waitFor();
     await secondRequest;
+    const progress = page.getByLabel("Suchfortschritt");
+    await progress.getByText("Wird durchsucht …").waitFor();
+    assert.equal(await progress.getByText("Suche abgeschlossen").count(), 1);
+    assert.equal(
+      await progress
+        .getByRole("link", { name: "Suchseite von one öffnen" })
+        .getAttribute("href"),
+      "https://one.example/search?q=Spitfire",
+    );
+    assert.equal(
+      await progress.getByText("Suchlink noch nicht verfügbar").count(),
+      1,
+    );
     assert.equal(await button.isDisabled(), true);
     await input.fill("Bones");
     assert.equal(await button.isEnabled(), true);
     await button.tap();
     await row("Bones").nth(1).waitFor();
+    assert.equal(
+      await progress
+        .getByRole("link", { name: "Suchseite von one öffnen" })
+        .count(),
+      0,
+    );
     const late = page.waitForResponse(
       (r) =>
         r.url().endsWith("/api/search") &&
@@ -135,6 +161,12 @@ test(
     await tab("Spitfire").tap();
     await page.reload();
     await row("Spitfire").nth(1).waitFor();
+    assert.equal(
+      await progress
+        .getByRole("link", { name: "Suchseite von two öffnen" })
+        .getAttribute("href"),
+      "https://two.example/search?q=Spitfire",
+    );
     assert.equal(await sort.inputValue(), "1");
     assert.equal(await page.locator(".searchTab").count(), 3);
     assert.equal(terms.length, 6);
