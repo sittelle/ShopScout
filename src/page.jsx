@@ -347,6 +347,7 @@ export default function App() {
     [modes, setModes] = state({}),
     [disabledIds, setDisabled] = state([]),
     [q, Q] = state("Deck"),
+    [submitted, setSubmitted] = state("Deck"),
     [rows, R] = state(rank(products, "Deck")),
     [errors, E] = state([]),
     [loadingDetails, D] = state(0),
@@ -540,6 +541,7 @@ export default function App() {
   function select(id) {
     I(id);
     Q(id == "demo" ? "Deck" : "");
+    setSubmitted(id == "demo" ? "Deck" : "");
     R(id == "demo" ? rank(products, "Deck") : []);
     H("");
     E([]);
@@ -562,9 +564,14 @@ export default function App() {
     e?.preventDefault();
     const target = saved ? groups.find((g) => g.id === saved.gid) : group;
     if (!target) return;
+    const term = (
+      saved?.q ?? e.currentTarget.elements.namedItem("term").value
+    ).trim();
+    if (!term || (!saved && busy && term === submitted)) return;
+    Q(term);
+    setSubmitted(term);
     if (saved) {
       I(saved.gid);
-      Q(saved.q);
       P(0);
     }
     let n = ++seq.current;
@@ -574,7 +581,6 @@ export default function App() {
     E([]);
     R([]);
     H(saved?.filter || "");
-    let term = (saved?.q || q).trim();
     if (target.id === "demo")
       R(rank(products, term).filter((p) => p.relevance.matched));
     else {
@@ -866,6 +872,7 @@ export default function App() {
                   <input
                     required
                     pattern=".*\S.*"
+                    name="term"
                     placeholder="Was suchst du?"
                     value={q}
                     onChange={(e) => Q(e.target.value)}
@@ -880,7 +887,10 @@ export default function App() {
                     </button>
                   )}
                 </div>
-                <button className="primary" disabled={busy}>
+                <button
+                  className="primary"
+                  disabled={busy && q.trim() === submitted}
+                >
                   Suchen
                 </button>
               </form>
@@ -1005,6 +1015,7 @@ export default function App() {
                               : [...ids, s.id],
                           );
                           if (g.id === gid) {
+                            setSubmitted("");
                             seq.current++;
                             B(false);
                             D(0);
@@ -1092,6 +1103,15 @@ export default function App() {
                 reset={reset}
                 shop={filter}
               />
+            )}
+            {page === 0 && submitted && (busy || q.trim() !== submitted) && (
+              <div
+                className="progress"
+                role="status"
+                style={{ overflowWrap: "anywhere" }}
+              >
+                {busy ? "Suche läuft für" : "Ergebnisse für"} „{submitted}“
+              </div>
             )}
             {page === 0 && loadingDetails > 0 && (
               <div className="progress">
@@ -1267,7 +1287,7 @@ export default function App() {
                     "Erstelle eine Gruppe für deine Shops."
                   ) : !group.shops.length ? (
                     <button onClick={() => P(1)}>Jetzt Shops hinzufügen</button>
-                  ) : !q ? (
+                  ) : !submitted ? (
                     "Suchbegriff eingeben und Suche starten."
                   ) : (
                     "Keine Treffer. Versuche einen anderen Suchbegriff."
