@@ -48,6 +48,11 @@ test(
       rmSync(dir, { recursive: true, force: true });
     });
     await start();
+    const csp = (await fetch(base + "/health")).headers.get(
+      "content-security-policy",
+    );
+    assert.match(csp, /(?:^|;)\s*img-src\s+[^;]*\bdata:/);
+    assert.match(csp, /(?:^|;)\s*default-src\s+'self'/);
     const state = () =>
       fetch(base + "/api/state", { headers }).then((r) => r.json());
     for (const path of ["/mcp", "/api/state", "/api/search"])
