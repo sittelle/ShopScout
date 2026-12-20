@@ -1,3 +1,9 @@
+import {
+  useSearchTabs,
+  SearchTabs,
+  Suggestions,
+  normalized,
+} from "./SearchTabs.jsx";
 import ShopBrowser from "./ShopBrowser.jsx";
 import Watches from "./Watches.jsx";
 import Transfer from "./Transfer.jsx";
@@ -339,28 +345,37 @@ function ProductDetails({ p, offers }) {
     </>
   );
 }
+const demoRows = rank(products, "Deck");
 export default function App() {
   let [groups, G] = state([demo]),
-    [gid, I] = state("demo"),
     [page, P] = state(0),
     [fav, F] = state([]),
     [modes, setModes] = state({}),
     [disabledIds, setDisabled] = state([]),
-    [q, Q] = state("Deck"),
-    [submitted, setSubmitted] = state("Deck"),
-    [rows, R] = state(rank(products, "Deck")),
-    [errors, E] = state([]),
-    [loadingDetails, D] = state(0),
-    [busy, B] = state(false),
+    [showRecent, setRecent] = state(false),
+    termField = useRef(null),
+    [favFilter, setFavFilter] = state(""),
+    [favSort, setFavSort] = state(""),
     [saving, savingName] = state(false),
     [modal, M] = state(null),
     [test, T] = state(null),
-    [filter, H] = state(""),
-    [facets, setFacets] = state({}),
-    [sort, S] = state(""),
     [ready, A] = state(false),
-    seq = useRef(0),
     trial = useRef(0);
+  const model = useSearchTabs(
+    ready,
+    groups,
+    demoRows,
+    (id, token) =>
+      void api("/api/browser", { id, action: "cancel", token }).catch(() => {}),
+  );
+  const { q, Q, select, valid, update: patch, current } = model;
+  const { gid, submitted, rows, errors, loadingDetails, busy, facets } =
+    current;
+  const filter = page === 2 ? favFilter : current.filter,
+    sort = page === 2 ? favSort : current.sort;
+  const H = page === 2 ? setFavFilter : (v) => patch(current.id, "filter", v);
+  const S = page === 2 ? setFavSort : (v) => patch(current.id, "sort", v);
+  const setFacets = (v) => patch(current.id, "facets", v);
   let group = groups.find((g) => g.id === gid) || { shops: [] };
   const [notice, notify] = state("Verbinde …"),
     [login, L] = state(false),
@@ -438,8 +453,11 @@ export default function App() {
           if (missing.length || favorites.length)
             old({ groups: missing, fav: favorites });
         }
-        const id = sessionStorage.activeGroup;
-        select(visible.find((g) => g.id === id)?.id || visible[0]?.id || "");
+        const id = model.active ? current.gid : sessionStorage.activeGroup;
+        select(
+          visible.find((g) => g.id === id)?.id || visible[0]?.id || "",
+          true,
+        );
       } else if (!visible.some((g) => g.id === gid))
         select(visible[0]?.id || "");
       A(true);
@@ -538,18 +556,6 @@ export default function App() {
         )}
       </main>
     );
-  function select(id) {
-    I(id);
-    Q(id == "demo" ? "Deck" : "");
-    setSubmitted(id == "demo" ? "Deck" : "");
-    R(id == "demo" ? rank(products, "Deck") : []);
-    H("");
-    E([]);
-    B(false);
-    D(0);
-    setFacets((prev) => ({ allWords: prev.allWords }));
-    seq.current++;
-  }
   function edit(m) {
     trial.current++;
     M(m.kind === "shop" ? { ...m, mode: modes[m.id] || "auto" } : m);
@@ -567,29 +573,25 @@ export default function App() {
     const term = (
       saved?.q ?? e.currentTarget.elements.namedItem("term").value
     ).trim();
-    if (!term || (!saved && busy && term === submitted)) return;
-    Q(term);
-    setSubmitted(term);
-    if (saved) {
-      I(saved.gid);
-      P(0);
-    }
-    let n = ++seq.current;
-    D(0);
-    setFacets((prev) => saved?.facets || { allWords: prev.allWords });
-    B(true);
-    E([]);
-    R([]);
-    H(saved?.filter || "");
+    setRecent(false);
+    termField.current?.blur();
+    if (!term) return;
+    if (saved) P(0);
+    const n = uid();
+    if (!model.start(n, target.id, term, saved)) return;
     if (target.id === "demo")
-      R(rank(products, term).filter((p) => p.relevance.matched));
+      patch(
+        n,
+        "rows",
+        rank(products, term).filter((p) => p.relevance.matched),
+      );
     else {
       const queue = target.shops.filter(enabled);
       async function worker() {
-        while (seq.current === n && queue.length) {
+        while (valid(n) && queue.length) {
           const s = queue.shift();
           const d = await pacedCall(
-            () => seq.current === n,
+            () => valid(n),
             () => query(s, term),
           );
           if (!d) return;
@@ -600,10 +602,10 @@ export default function App() {
         Array.from({ length: Math.min(4, queue.length) }, worker),
       );
     }
-    if (seq.current == n) B(false);
+    if (valid(n)) patch(n, "busy", false);
   }
   function receive(s, term, n, d) {
-    if (seq.current != n) {
+    if (!valid(n)) {
       if (d.session)
         void api("/api/browser", {
           id: s.id,
@@ -612,7 +614,7 @@ export default function App() {
         }).catch(() => {});
       return;
     }
-    E((a) => [
+    patch(n, "errors", (a) => [
       ...a.filter((item) => item.s.id !== s.id),
       ...(d.error
         ? [
@@ -629,17 +631,17 @@ export default function App() {
     ]);
     if (d.error) return;
     {
-      R((a) => [...a, ...d.items]);
+      patch(n, "rows", (a) => [...a, ...d.items]);
       const host = (v) => new URL(v).hostname.replace(/^www\./, "");
       const jobs = d.items.filter((p) => host(p.url) === host(s.url));
-      D((count) => count + jobs.length);
+      patch(n, "loadingDetails", (count) => count + jobs.length);
       async function enrichRows() {
         for (const p of jobs) {
-          if (seq.current !== n) return;
+          if (!valid(n)) return;
           let meta;
           try {
             meta = await pacedCall(
-              () => seq.current === n,
+              () => valid(n),
               () => api("/api/details", { url: p.url, sid: s.id }),
               true,
             );
@@ -648,10 +650,12 @@ export default function App() {
               detailStatus: Date.now() < appUntil ? "paused" : "unavailable",
             };
           }
-          if (seq.current !== n) return;
+          if (!valid(n)) return;
           if (meta.detailStatus === "paused") {
-            D((count) => Math.max(0, count - (jobs.length - jobs.indexOf(p))));
-            E((a) => [
+            patch(n, "loadingDetails", (count) =>
+              Math.max(0, count - (jobs.length - jobs.indexOf(p))),
+            );
+            patch(n, "errors", (a) => [
               ...a,
               {
                 s,
@@ -662,8 +666,8 @@ export default function App() {
             return;
           }
           const updated = rank([enrich(p, meta)], term)[0];
-          R((a) => a.map((x) => (x.id === p.id ? updated : x)));
-          D((count) => Math.max(0, count - 1));
+          patch(n, "rows", (a) => a.map((x) => (x.id === p.id ? updated : x)));
+          patch(n, "loadingDetails", (count) => Math.max(0, count - 1));
         }
       }
       void enrichRows();
@@ -819,7 +823,7 @@ export default function App() {
               className={page == i ? "on" : ""}
               onClick={() => {
                 P(i);
-                H("");
+                if (i === 2) setFavFilter("");
               }}
             >
               {[<Search />, <Store />, <Heart />, <Bell />][i]}
@@ -844,7 +848,17 @@ export default function App() {
             {!groups.length ? (
               add
             ) : (
-              <form className="search" onSubmit={search}>
+              <form
+                className="search"
+                onSubmit={search}
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget))
+                    setRecent(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setRecent(false);
+                }}
+              >
                 <div className="choose">
                   <Layers />
                   <select
@@ -873,15 +887,26 @@ export default function App() {
                     required
                     pattern=".*\S.*"
                     name="term"
+                    autoComplete="off"
+                    ref={termField}
+                    onFocus={() => setRecent(true)}
+                    onClick={() => setRecent(true)}
                     placeholder="Was suchst du?"
                     value={q}
-                    onChange={(e) => Q(e.target.value)}
+                    onChange={(e) => {
+                      Q(e.target.value);
+                      setRecent(true);
+                    }}
                   />
                   {q && (
                     <button
                       type="button"
                       aria-label="Leeren"
-                      onClick={() => Q("")}
+                      onClick={() => {
+                        Q("");
+                        termField.current?.focus();
+                        setRecent(true);
+                      }}
                     >
                       <X />
                     </button>
@@ -889,13 +914,33 @@ export default function App() {
                 </div>
                 <button
                   className="primary"
-                  disabled={busy && q.trim() === submitted}
+                  disabled={busy && normalized(q) === normalized(submitted)}
                 >
                   Suchen
                 </button>
+                <Suggestions
+                  model={model}
+                  show={showRecent}
+                  pick={(term) => {
+                    Q(term);
+                    termField.current?.focus();
+                    setRecent(false);
+                  }}
+                />
               </form>
             )}
           </section>
+        )}
+        {page === 0 && (
+          <SearchTabs
+            model={model}
+            groups={groups}
+            add={() => {
+              select(gid, false, true);
+              termField.current?.focus();
+              setRecent(true);
+            }}
+          />
         )}
         {(page === 3 || (page === 0 && gid && gid !== "demo")) && (
           <Watches
@@ -1014,15 +1059,8 @@ export default function App() {
                               ? ids.filter((id) => id !== s.id)
                               : [...ids, s.id],
                           );
-                          if (g.id === gid) {
-                            setSubmitted("");
-                            seq.current++;
-                            B(false);
-                            D(0);
-                            R([]);
-                            E([]);
-                            H("");
-                          }
+                          for (const t of model.tabs)
+                            if (t.filter === s.id) patch(t.id, "filter", "");
                         }}
                       >
                         <span />
@@ -1039,6 +1077,7 @@ export default function App() {
             </p>
             <button
               onClick={() => {
+                model.clear();
                 sessionStorage.removeItem("scoutToken");
                 location.reload();
               }}
@@ -1104,6 +1143,17 @@ export default function App() {
                 shop={filter}
               />
             )}
+            {page === 0 && model.limited && (
+              <div className="progress">
+                Wenig Sitzungsspeicher. Nach dem Neuladen können Treffer fehlen.
+              </div>
+            )}
+            {page === 0 && current.partial && (
+              <div className="progress">
+                Gespeicherter Zwischenstand. Erneut suchen für aktuelle
+                Ergebnisse.
+              </div>
+            )}
             {page === 0 && submitted && (busy || q.trim() !== submitted) && (
               <div
                 className="progress"
@@ -1136,7 +1186,7 @@ export default function App() {
               />
             )}
             {page === 0 && reports.length > 0 && (
-              <details className="shopReports" key={seq.current}>
+              <details className="shopReports" key={current.id}>
                 <summary>
                   {reports.length === 1
                     ? "1 Shopmeldung"

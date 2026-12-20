@@ -1010,3 +1010,97 @@ body:has(.shade, dialog[open]) {
   font-size: 13px;
   padding: 7px;
 }
+.search:has(.recentTerms) {
+  flex-wrap: wrap;
+}
+.recentTerms {
+  flex: 0 0 100%;
+  min-width: 0;
+  max-height: 210px;
+  overflow: auto;
+  border-top: 1px solid #eee;
+  margin-top: 6px;
+  overscroll-behavior: contain;
+}
+.recentTerms > div,
+.searchTabs,
+.tabStrip,
+.searchTab {
+  display: flex;
+  align-items: center;
+}
+.recentTerms button,
+.searchTabs button {
+  min-height: 44px;
+  min-width: 40px;
+}
+.recentTerms button:first-child {
+  flex: 1;
+  justify-content: flex-start;
+  font-weight: 400;
+}
+.recentTerms span,
+.searchTab b,
+.searchTab small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+.recentTerms svg,
+.searchTabs svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.searchTabs {
+  gap: 6px;
+  margin-top: 14px;
+}
+.tabStrip {
+  flex: 1;
+  min-width: 0;
+  gap: 7px;
+  overflow-x: auto;
+  position: relative;
+  scrollbar-width: thin;
+  padding: 2px 0;
+}
+.searchTab,
+.searchTabs > button {
+  border: 1px solid #deded8;
+  border-radius: 13px;
+  background: #fff;
+  flex: none;
+}
+.searchTab.selected {
+  background: #fff2e9;
+  border-color: #ef682c;
+}
+.searchTab.selected button {
+  color: #aa390e;
+}
+.searchTab button:first-child {
+  padding: 7px 0 7px 12px;
+  text-align: left;
+}
+.searchTab span {
+  max-width: min(40vw, 215px);
+}
+.searchTab small {
+  background: transparent;
+  padding: 0;
+  margin-top: 3px;
+  color: #666;
+  font-size: 12px;
+  font-weight: 400;
+}
+.searchTab em {
+  font-size: 12px;
+  min-width: 22px;
+  text-align: center;
+  padding: 4px;
+}
+.searchTabs > button {
+  min-width: 44px;
+}

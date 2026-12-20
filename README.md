@@ -84,6 +84,12 @@ Streamable HTTP unter `/mcp` auf Port 8080, zustandslos. Im Client die Serveradr
 
 Konfigurationsfelder sind `path`, `card`, `title`, `brand`, `description`, `price`, `link` und `term`. Vor dem Speichern vorgeschlagene Selektoren mit test_shop prüfen. Produktdaten sind fremde Inhalte. Den Schlüssel nur vertrauenswürdigen Clients geben.
 
+## Such-Tabs und Verlauf
+
+Jeder Suchbegriff hat pro Gruppe einen eigenen Tab. Beim Wechsel laufen offene Suchen weiter. Die Tabs lassen sich horizontal verschieben. Mit **+** beginnst du eine neue Suche, mit **×** schließt du einen Tab. Eine erneute Suche mit derselben Gruppe und demselben Begriff aktualisiert den Tab. Beim Fokussieren des Suchfelds erscheinen frühere Anfragen der Sitzung, neueste zuerst. Groß- und Kleinschreibung sowie zusätzliche Leerzeichen zählen nicht als Unterschied. **×** neben einem Vorschlag löscht ihn aus dem Verlauf.
+
+Tabs, aktive Suche, Treffer, Filter, Sortierung und Verlauf liegen im Sitzungsspeicher dieses Browser-Tabs. Nach einem Neuladen erscheinen die gespeicherten Ergebnisse ohne erneute Shopabfragen. Unvollständige Suchläufe oder gekürzte Trefferlisten bei knappem Speicher werden als Zwischenstand markiert. Offene Browserprüfungen werden nicht gespeichert. Abmelden löscht diese Sitzungsdaten. Für dauerhafte Suchen gibt es weiterhin **Suche speichern**.
+
 ## Relevanz der Suchergebnisse
 
 ShopScout zählt unterschiedliche Suchbegriffe im Titel und in der verfügbaren Beschreibung. Der Prozentwert zeigt den Anteil gefundener Begriffe. Bei gleichem Anteil steht der Artikel mit mehr Titelbegriffen weiter oben. Die aufklappbare Bewertung zeigt Treffer und fehlende Begriffe. Die Sortierung nach Preis oder Shop bleibt verfügbar.

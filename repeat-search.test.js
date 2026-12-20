@@ -5,7 +5,7 @@ import { chromium } from "playwright-core";
 import { rank } from "./rank.js";
 
 test(
-  "Mobile: replace a running search and ignore late results, then search again",
+  "Mobile: isolate in-flight searches, restore tabs and filters, deduplicate history",
   {
     timeout: 20000,
     skip: !process.env.CHROMIUM_PATH || !existsSync(process.env.CHROMIUM_PATH),
@@ -47,7 +47,10 @@ test(
         return route.fulfill({
           json: {
             rev: 1,
-            groups: [{ id: "g", name: "Test", shops }],
+            groups: [
+              { id: "g", name: "Test", shops },
+              { id: "h", name: "Andere", shops: shops.slice(0, 1) },
+            ],
             fav: [],
             demoRemoved: true,
           },
@@ -120,5 +123,66 @@ test(
       "Independent",
       "Independent",
     ]);
+    const tab = (name) =>
+      page.locator(".searchTab").getByText(name, { exact: true });
+    const sort = page.getByLabel("Sortierung");
+    await tab("Spitfire").tap();
+    await row("Spitfire").nth(1).waitFor();
+    assert.equal(await input.inputValue(), "Spitfire");
+    await sort.selectOption("1");
+    await tab("Bones").tap();
+    assert.equal(await sort.inputValue(), "");
+    await tab("Spitfire").tap();
+    await page.reload();
+    await row("Spitfire").nth(1).waitFor();
+    assert.equal(await sort.inputValue(), "1");
+    assert.equal(await page.locator(".searchTab").count(), 3);
+    assert.equal(terms.length, 6);
+    await page.getByLabel("Neue Suche").tap();
+    assert.equal(await input.inputValue(), "");
+    const suggestions = page.locator(".recentTerms");
+    await suggestions.getByText("Bones", { exact: true }).tap();
+    assert.equal(await input.inputValue(), "Bones");
+    await input.fill("  bones  ");
+    await button.tap();
+    await row("bones").nth(1).waitFor();
+    assert.equal(await page.locator(".searchTab").count(), 3);
+    await page.getByLabel("bones · Test schließen", { exact: true }).tap();
+    assert.equal(await page.locator(".searchTab").count(), 2);
+    await input.tap();
+    assert.equal(await suggestions.locator("span").count(), 3);
+    assert.equal(
+      await suggestions.locator("span").first().innerText(),
+      "bones",
+    );
+    await page.getByLabel("bones aus Verlauf entfernen").tap();
+    await page.reload();
+    await input.tap();
+    assert.equal(await suggestions.locator("span").count(), 2);
+    assert.equal(await page.locator(".searchTab").count(), 2);
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      true,
+    );
+    await tab("Spitfire").tap();
+    assert.equal(await input.inputValue(), "Spitfire");
+    await page.getByLabel("Shopgruppe", { exact: true }).selectOption("h");
+    await input.fill("Spitfire");
+    await button.tap();
+    await row("Spitfire").first().waitFor();
+    assert.equal(await page.locator(".searchTab").count(), 3);
+    await page.locator('button[title="Spitfire · Test"]').tap();
+    await row("Spitfire").nth(1).waitFor();
+    assert.equal(
+      await page.getByLabel("Shopgruppe", { exact: true }).inputValue(),
+      "g",
+    );
+    await page.getByRole("button", { name: "Shopgruppen", exact: true }).tap();
+    await page.getByText("Abmelden", { exact: true }).tap();
+    await page.waitForLoadState("load");
+    await page.locator(".term input").waitFor();
+    assert.equal(await page.locator(".searchTab").count(), 0);
   },
 );
