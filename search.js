@@ -235,6 +235,9 @@ export async function search(s, q, read = page, analyze = false) {
         ),
       );
     if (
+      $("body.search-no-results, .woocommerce-no-products-found").filter(
+        visible,
+      ).length ||
       emptyTitle ||
       emptySection ||
       (configured && $(configured).filter(visible).length)

@@ -197,12 +197,6 @@
           "link": "a.grid-product__link"
         },
         {
-          "id": "de-pavelskates",
-          "name": "Pavel Skates",
-          "url": "https://www.pavelskates.com/",
-          "term": "Skateboard"
-        },
-        {
           "id": "de-pivot-skateshop",
           "name": "Pivot Skateshop",
           "url": "https://www.pivot-skateshop.de/",
@@ -244,7 +238,8 @@
           "name": "Rebel Rockers",
           "url": "https://www.rebelrockers.com/",
           "term": "Cruiser",
-          "path": "/?post_type=product&s={q}"
+          "path": "/?post_type=product&s={q}",
+          "emptySelector": "body.search-no-results, .woocommerce-no-products-found"
         },
         {
           "id": "de-rollbrett-mission",
@@ -260,12 +255,6 @@
           "url": "https://santoloco.com/de/",
           "term": "Skateboard",
           "path": "/de/search?options%5Bprefix%5D=last&q={q}"
-        },
-        {
-          "id": "de-sasaboards",
-          "name": "SASABOARDS",
-          "url": "https://www.sasaboards.de/de/",
-          "term": "Skateboard"
         },
         {
           "id": "de-shredderei",
@@ -288,7 +277,8 @@
           "id": "de-skatecorner",
           "name": "Skatecorner",
           "url": "https://skatecorner.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/?post_type=product&s={q}"
         },
         {
           "id": "de-skatedeluxe",
@@ -355,20 +345,15 @@
           "name": "Studio Longboard",
           "url": "https://www.studiolongboard.com/",
           "term": "Skateboard",
-          "path": "/?post_type=product&s={q}"
+          "path": "/?post_type=product&s={q}",
+          "emptySelector": "body.search-no-results, .woocommerce-no-products-found"
         },
         {
           "id": "de-subvert",
           "name": "SUBVERT",
           "url": "https://www.subvert.de/",
-          "term": "Skateboard"
-        },
-        {
-          "id": "de-telumskateboarding",
-          "name": "Telum Skateboards",
-          "url": "https://telumskateboarding.de/",
           "term": "Skateboard",
-          "path": "/?post_type=product&s={q}"
+          "path": "/?qs={q}"
         },
         {
           "id": "de-titus",

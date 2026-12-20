@@ -45,7 +45,7 @@ export function formPath($, u) {
       a.pathname,
     ].join(" ");
     let score =
-      (/^(q|s|query|search|keywords?|search[_-]?(query|term|text)|suche|suchbegriff|term)$/i.test(
+      (/^(q|qs|s|query|search|keywords?|search[_-]?(query|term|text)|suche|suchbegriff|term)$/i.test(
         key,
       )
         ? 5

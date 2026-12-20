@@ -165,3 +165,45 @@ test("Black Sheep: deutscher Shopify-Preis statt britischem Betrag mit Eurozeich
     );
   }
 });
+test("WooCommerce: leere Mehrwortsuche bleibt leer und behält den vollständigen Suchlink", async () => {
+  for (const domain of ["studiolongboard.com", "rebelrockers.com"]) {
+    const s = shop(domain);
+    for (const html of [
+      '<body class="archive search search-no-results"><div class="woocommerce-info">Es wurden keine Produkte gefunden, die deiner Auswahl entsprechen.</div>' +
+        grid,
+      '<div class="woocommerce-no-products-found">Keine Artikel</div>' + grid,
+    ]) {
+      let calls = 0;
+      const response = await search(s, "emerica mute olive", async (u) => {
+        calls++;
+        return [u, load(html)];
+      });
+      assert.equal(calls, 1);
+      assert.equal(response.empty, true);
+      assert.deepEqual(response.items, []);
+      assert.equal(
+        response.searchUrl,
+        s.url + "?post_type=product&s=emerica%20mute%20olive",
+      );
+    }
+  }
+});
+test("SUBVERT und automatisch erkannte qs-Formulare verwenden den vollständigen Suchbegriff", async () => {
+  const s = shop("subvert.de");
+  for (const path of [s.path, undefined]) {
+    const urls = [];
+    const r = await search({ ...s, path }, "A & B", async (u) => {
+      urls.push(u.href);
+      return [
+        u,
+        load(
+          u.search
+            ? '<body class="search-no-results"></body>'
+            : '<form action="/"><input name="qs"></form>',
+        ),
+      ];
+    });
+    assert.equal(r.searchUrl, "https://www.subvert.de/?qs=A%20%26%20B");
+    assert.equal(urls.length, path ? 1 : 2);
+  }
+});

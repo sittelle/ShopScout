@@ -30,6 +30,7 @@ test(
     const shops = ["one", "two"].map((id) => ({
       id,
       name: id,
+      path: id === "two" ? "/?post_type=product&s={q}" : undefined,
       url: "https://" + id + ".example/",
     }));
     const terms = [];
@@ -58,6 +59,11 @@ test(
       if (path === "/api/search") {
         const { q, shop } = req.postDataJSON();
         terms.push(q);
+        if (q === "A & B" && shop.id === "two")
+          return route.fulfill({
+            status: 403,
+            json: { error: "Zugriff verweigert (HTTP 403)." },
+          });
         if (q === "Spitfire" && shop.id === "two") {
           notify();
           await gate;
@@ -107,8 +113,10 @@ test(
       "https://one.example/search?q=Spitfire",
     );
     assert.equal(
-      await progress.getByText("Suchlink noch nicht verfügbar").count(),
-      1,
+      await progress
+        .getByRole("link", { name: "Suchseite von two öffnen" })
+        .getAttribute("href"),
+      "https://two.example/?post_type=product&s=Spitfire",
     );
     assert.equal(await button.isDisabled(), true);
     await input.fill("Bones");
@@ -210,6 +218,15 @@ test(
     assert.equal(
       await page.getByLabel("Shopgruppe", { exact: true }).inputValue(),
       "g",
+    );
+    await input.fill("A & B");
+    await button.tap();
+    await progress.getByText("Zugriff verweigert (HTTP 403).").waitFor();
+    assert.equal(
+      await progress
+        .getByRole("link", { name: "Suchseite von two öffnen" })
+        .getAttribute("href"),
+      "https://two.example/?post_type=product&s=A%20%26%20B",
     );
     await page.getByRole("button", { name: "Shopgruppen", exact: true }).tap();
     await page.getByText("Abmelden", { exact: true }).tap();

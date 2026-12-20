@@ -228,9 +228,21 @@ function safeSearchUrl(shop, value) {
     return url.protocol === "https:" &&
       !url.username &&
       !url.password &&
+      !url.port &&
       host(url) === host(base)
       ? url.href
       : "";
+  } catch {
+    return "";
+  }
+}
+function progressLink(shop, progress, term) {
+  if (!shop) return "";
+  const actual = safeSearchUrl(shop, progress.searchUrl);
+  if (actual || !shop.path?.includes("{q}")) return actual;
+  try {
+    const path = shop.path.replaceAll("{q}", encodeURIComponent(term));
+    return safeSearchUrl(shop, new URL(path, shop.url).href);
   } catch {
     return "";
   }
@@ -274,7 +286,7 @@ function SearchProgress({ shops, term, details }) {
             />
             <span className="searchProgressShop">
               <b>{shop.name}</b>
-              <small>{messages[shop.status]}</small>
+              <small>{shop.message || messages[shop.status]}</small>
             </span>
             {shop.searchUrl ? (
               <a
@@ -287,7 +299,9 @@ function SearchProgress({ shops, term, details }) {
               </a>
             ) : (
               <small className="searchProgressUnavailable">
-                Suchlink noch nicht verfügbar
+                {shop.status === "error"
+                  ? "Suchadresse unbekannt"
+                  : "Suchlink noch nicht verfügbar"}
               </small>
             )}
           </li>
@@ -716,6 +730,9 @@ export default function App() {
                 : d.error
                   ? "error"
                   : "done",
+              message: d.verification
+                ? undefined
+                : d.error || (d.empty ? "Keine Treffer" : undefined),
               searchUrl: safeSearchUrl(s, d.searchUrl) || shop.searchUrl,
             }
           : shop,
@@ -1196,7 +1213,14 @@ export default function App() {
           <>
             {page === 0 && shopProgress.length > 0 && (
               <SearchProgress
-                shops={shopProgress}
+                shops={shopProgress.map((progress) => ({
+                  ...progress,
+                  searchUrl: progressLink(
+                    group.shops.find((s) => s.id === progress.id),
+                    progress,
+                    submitted,
+                  ),
+                }))}
                 term={submitted}
                 details={loadingDetails}
               />

@@ -1,6 +1,6 @@
 # Prüfung der Suchkonfigurationen vom 20. Dezember 2026
 
-ShopScout 1.7.1 konnte bei 58 von 69 Shops mindestens ein Angebot mit Namen, HTTPS-Link auf der Shopdomain und lesbarem Preis samt Währung auslesen. Bei 54 Shops reichte HTML, bei vier weiteren waren gerenderte Seiten aus Chromium nötig. Elf Shops bleiben offen. Alle Einträge bleiben in der Liste.
+ShopScout 1.7.1 konnte bei 58 von 69 Shops mindestens ein Angebot mit Namen, HTTPS-Link auf der Shopdomain und lesbarem Preis samt Währung auslesen. Bei 54 Shops reichte HTML, bei vier weiteren waren gerenderte Seiten aus Chromium nötig. Elf Shops bleiben offen. Nach der Prüfung wurden Pavel Skates, SASABOARDS und Telum Skateboards aus der Liste entfernt. Der für Skatecorner nachgetragene WooCommerce-Suchpfad ist wegen HTTP 403 unbestätigt. SUBVERT verwendet jetzt den Parameter `qs`. Eine erneute Live-Prüfung der Treffer war wegen HTTP 403 nicht möglich. Die Tabelle dokumentiert den damaligen Stand.
 
 Die Zahlen beziehen sich auf die mit der neuen Konfiguration erneut ausgewerteten Seiten, nicht auf den gesamten Bestand oder die Relevanz jedes Artikels. Pro Suchbegriff ist die Zahl der auswertbaren Angebote angegeben. „Leer“ bedeutet, dass der Shop eine Leermeldung lieferte. „0 erkannt“ bedeutet, dass weder Angebote noch eine eindeutige Leermeldung erkannt wurden. Der Browsertest verwendete teils längere Wartezeiten als die App. Weitere Browserprüfungen wurden wegen eines externen IP-Prüfdienstes gestoppt.
 
