@@ -10,25 +10,34 @@
           "id": "de-apollo-funsport",
           "name": "Apollo Funsport",
           "url": "https://apollo-funsport.com/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?q={q}"
         },
         {
           "id": "de-arrowandbeast",
           "name": "ARROW & BEAST",
           "url": "https://arrowandbeast.com/de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/de/search?options%5Bprefix%5D=last&q={q}",
+          "emptySelector": "main .search-results__no-results",
+          "card": "main results-list product-card:has(a.product-card__link[href*=\"/products/\"])",
+          "title": "h3",
+          "link": "a.product-card__link"
         },
         {
           "id": "de-beatnuts",
           "name": "Beatnuts",
           "url": "https://www.beatnuts.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/?qs={q}"
         },
         {
           "id": "de-belowskateboards",
           "name": "Below Skateboards",
           "url": "https://belowskateboards.com/",
-          "term": "Skateboard"
+          "term": "Deck",
+          "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "card": ".card-wrapper:has(a[href*=\"/products/\"]):has(.price)"
         },
         {
           "id": "de-blackheavenshop",
@@ -40,43 +49,52 @@
           "id": "de-blackout-shop",
           "name": "Blackout",
           "url": "https://www.blackout-shop.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?search={q}"
         },
         {
           "id": "de-blowoutshop",
           "name": "Blowout Skateshop",
           "url": "https://blowoutshop.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?type=product&options%5Bprefix%5D=last&q={q}",
+          "title": "a.card-information__text"
         },
         {
           "id": "de-boardjunkies",
           "name": "Boardjunkies",
           "url": "https://www.boardjunkies.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/index.php/de/artikelsuche?SEND%5Btype%5D=ProdSearch&ProdSearch=1&Search_free={q}"
         },
         {
           "id": "de-bonkers-shop",
           "name": "BONKERS",
           "url": "https://bonkers-shop.com/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?q={q}"
         },
         {
           "id": "de-bretterbude-skateshop",
           "name": "Bretterbude Skateshop",
           "url": "https://bretterbude-skateshop.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?options%5Bprefix%5D=last&q={q}"
         },
         {
           "id": "de-brettlhupfer-skateshop",
           "name": "Brettlhupfer Skateshop",
           "url": "https://www.brettlhupfer-skateshop.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "card": ".card-wrapper:has(a[href*=\"/products/\"])"
         },
         {
           "id": "de-brettwerk",
           "name": "Brettwerk",
           "url": "https://www.brettwerk.com/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/?qs={q}"
         },
         {
           "id": "de-concretewave",
@@ -88,73 +106,95 @@
           "id": "de-der-rollenshop",
           "name": "Der Rollenshop",
           "url": "https://www.der-rollenshop.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search/?qs={q}"
         },
         {
           "id": "de-feedmysoul",
           "name": "Feed My Soul",
           "url": "https://feedmysoul.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?search={q}"
         },
         {
           "id": "de-firstskateshop",
           "name": "First Skateshop",
           "url": "https://firstskateshop.com/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?type=product&options%5Bprefix%5D=last&q={q}"
         },
         {
           "id": "de-hw-shapes",
           "name": "HW-Shapes",
           "url": "https://www.hw-shapes.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/index.php?qs={q}"
         },
         {
           "id": "de-langbrett",
           "name": "LANGBRETT",
           "url": "https://langbrett.com/",
-          "term": "Longboard"
+          "term": "Longboard",
+          "path": "/search?options%5Bprefix%5D=last&q={q}"
         },
         {
           "id": "de-layback-skateshop",
           "name": "Layback Skateshop",
           "url": "https://layback-skateshop.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?q={q}",
+          "card": ".product-card--root:has(a[href*=\"/products/\"])"
         },
         {
           "id": "de-lobby",
           "name": "LOBBY",
           "url": "https://www.lobby-skateshop.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/?s={q}&post_type=product"
         },
         {
           "id": "de-mantisshop",
           "name": "Mantis Skateshop",
           "url": "https://mantisshop.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "card": ".card-wrapper:has(a[href*=\"/products/\"])"
         },
         {
           "id": "de-mullus",
           "name": "Mullus",
           "url": "https://mullus.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/shop/results,1-24.html?search=true&option=com_virtuemart&view=category&limitstart=0&virtuemart_category_id=0&Itemid=729&keyword={q}"
         },
         {
           "id": "de-no-comply",
           "name": "NO COMPLY",
           "url": "https://no-comply.eu/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "card": ".grid-product:has(a.grid-product__link)",
+          "title": ".grid-product__title",
+          "brand": ".grid-product__vendor",
+          "link": "a.grid-product__link"
         },
         {
           "id": "de-ogskateshop",
           "name": "OG Skateshop",
           "url": "https://www.ogskateshop.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?search={q}"
         },
         {
           "id": "de-ojskate",
           "name": "OJ Skate",
           "url": "https://www.ojskate.com/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "card": ".grid-product:has(a.grid-product__link)",
+          "title": ".grid-product__title",
+          "brand": ".grid-product__vendor",
+          "link": "a.grid-product__link"
         },
         {
           "id": "de-pavelskates",
@@ -166,49 +206,60 @@
           "id": "de-pivot-skateshop",
           "name": "Pivot Skateshop",
           "url": "https://www.pivot-skateshop.de/",
-          "term": "Skateboard"
+          "term": "Deck",
+          "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "card": ".card-wrapper:has(a[href*=\"/products/\"])"
         },
         {
           "id": "de-plaze-shop",
           "name": "Plaze Shop",
           "url": "https://www.plaze-shop.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?q={q}"
         },
         {
           "id": "de-portwax",
           "name": "Portwax",
           "url": "https://www.portwax.com/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search/?qs={q}"
         },
         {
           "id": "de-premium-longboards",
           "name": "Premium Longboards",
           "url": "https://premiumlongboards.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?options%5Bprefix%5D=last&q={q}"
         },
         {
           "id": "de-radioskateboards",
           "name": "Radio Skateboards",
           "url": "https://www.radioskateboards.com/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "card": ".card-wrapper:has(a[href*=\"/products/\"])"
         },
         {
           "id": "de-rebelrockers",
           "name": "Rebel Rockers",
           "url": "https://www.rebelrockers.com/",
-          "term": "Skateboard"
+          "term": "Cruiser",
+          "path": "/?post_type=product&s={q}"
         },
         {
           "id": "de-rollbrett-mission",
           "name": "Rollbrett Mission",
           "url": "https://www.rollbrett-mission.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "card": ".card-wrapper:has(a[href*=\"/products/\"])"
         },
         {
           "id": "de-santoloco",
           "name": "SantoLoco",
           "url": "https://santoloco.com/de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/de/search?options%5Bprefix%5D=last&q={q}"
         },
         {
           "id": "de-sasaboards",
@@ -220,13 +271,18 @@
           "id": "de-shredderei",
           "name": "Shredderei",
           "url": "https://www.shredderei.com/",
-          "term": "Skateboard"
+          "term": "Deck",
+          "path": "/search?options%5Bprefix%5D=last&q={q}"
         },
         {
           "id": "de-soohotrightnow",
           "name": "SHRN – So Hot Right Now",
           "url": "https://soohotrightnow.com/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?q={q}",
+          "card": ".product-grid a[href*=\"/products/\"]",
+          "title": "h3",
+          "price": "span.whitespace-nowrap:has(.uppercase)"
         },
         {
           "id": "de-skatecorner",
@@ -238,55 +294,68 @@
           "id": "de-skatedeluxe",
           "name": "skatedeluxe",
           "url": "https://www.skatedeluxe.com/de",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/de/search?q={q}"
         },
         {
           "id": "de-skateshop247",
           "name": "Skateshop 24/7",
           "url": "https://www.skateshop247.com/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/advanced_search_result.php?inc_subcat=1&keywords={q}",
+          "card": ".listingbox",
+          "title": ".lb_title",
+          "link": ".lb_title a",
+          "price": ".standard_price, .new_price"
         },
         {
           "id": "de-skateshop-bremen",
           "name": "Skateshop Bremen",
           "url": "https://skateshop-bremen.de/",
-          "term": "Skateboard"
+          "term": "Inliner",
+          "path": "/search?type=product&options%5Bunavailable_products%5D=last&options%5Bprefix%5D=last&q={q}"
         },
         {
           "id": "de-skateshop",
           "name": "Skateshop.de",
           "url": "https://skateshop.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/?post_type=product&s={q}"
         },
         {
           "id": "de-skateshop24",
           "name": "Skateshop24",
           "url": "https://www.skateshop24.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?search={q}"
         },
         {
           "id": "de-skatewerkstatt",
           "name": "Skatewerkstatt",
           "url": "https://skatewerkstatt.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?options%5Bprefix%5D=last&q={q}"
         },
         {
           "id": "de-slappyslocalskateshop",
           "name": "Slappys Local Skateshop",
           "url": "https://slappyslocalskateshop.de/",
-          "term": "Skateboard"
+          "term": "Deck",
+          "path": "/search?options%5Bprefix%5D=last&q={q}"
         },
         {
           "id": "de-sportboerse",
           "name": "Sportbörse",
           "url": "https://www.sportboerse-shop.de/",
-          "term": "Skateboard"
+          "term": "Spitfire",
+          "path": "/search?search={q}"
         },
         {
           "id": "de-studio-longboard",
           "name": "Studio Longboard",
           "url": "https://www.studiolongboard.com/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/?post_type=product&s={q}"
         },
         {
           "id": "de-subvert",
@@ -298,43 +367,60 @@
           "id": "de-telumskateboarding",
           "name": "Telum Skateboards",
           "url": "https://telumskateboarding.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/?post_type=product&s={q}"
         },
         {
           "id": "de-titus",
           "name": "TITUS",
           "url": "https://www.titus.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "card": "product-card:has(a[href*=\"/products/\"])",
+          "title": ".card__title",
+          "link": "a[href*=\"/products/\"]"
         },
         {
           "id": "de-tx-sports",
           "name": "TX Sports",
           "url": "https://www.tx-sports.com/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/index.php?suche=1&ID=276&warenkorb_suche={q}",
+          "card": ".artikel_box",
+          "title": "a.titel",
+          "link": "a.titel"
         },
         {
           "id": "de-warehouse-one",
           "name": "Warehouse One",
           "url": "https://www.warehouse-one.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/index.php?lang=0&cl=search&searchparam={q}"
         },
         {
           "id": "de-x-world-skateshop",
           "name": "X-World Skateshop",
           "url": "https://x-world-skateshop.com/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "card": ".grid-product:has(a.grid-product__link)",
+          "title": ".grid-product__title",
+          "brand": ".grid-product__vendor",
+          "link": "a.grid-product__link"
         },
         {
           "id": "dk-skatepro",
           "name": "SkatePro",
           "url": "https://www.skatepro.de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/catalog/search.php?keywords={q}"
         },
         {
           "id": "fi-beyond",
           "name": "Beyond",
           "url": "https://en.beyondstore.fi/home",
-          "term": "Skateboard"
+          "term": "Deck",
+          "path": "/search/?q={q}"
         },
         {
           "id": "fr-fulkit",
@@ -346,31 +432,40 @@
           "id": "fr-nomadeshop",
           "name": "Nomadeshop",
           "url": "https://www.nomadeshop.com/de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/de/suche?controller=search&s={q}"
         },
         {
           "id": "ie-high-rollers",
           "name": "High Rollers",
           "url": "https://highrollersdublin.com/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "card": ".card-wrapper:has(a[href*=\"/products/\"])"
         },
         {
           "id": "nl-sickboards",
           "name": "Sickboards",
           "url": "https://www.sickboards.nl/de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/de/suche?s={q}"
         },
         {
           "id": "nl-skatestore",
           "name": "Skatestore",
           "url": "https://www.skatestore.com/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?search={q}",
+          "card": ".product-box",
+          "title": "a.product-name",
+          "link": "a.product-name"
         },
         {
           "id": "at-blue-tomato",
           "name": "Blue Tomato",
           "url": "https://www.blue-tomato.com/de-DE/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/de-DE/products/?q={q}"
         },
         {
           "id": "ch-doodah",
@@ -383,13 +478,15 @@
           "id": "ch-skate",
           "name": "SKATE.CH",
           "url": "https://skate.ch/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/suche?q={q}"
         },
         {
           "id": "gb-black-sheep",
           "name": "Black Sheep",
           "url": "https://blacksheepstore.co.uk/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?options%5Bprefix%5D=last&q={q}"
         },
         {
           "id": "gb-native",
@@ -401,25 +498,29 @@
           "id": "gb-route-one",
           "name": "Route One",
           "url": "https://www.routeone.co.uk/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?q={q}"
         },
         {
           "id": "gb-skatewarehouse",
           "name": "Skatewarehouse",
           "url": "https://www.skatewarehouse.co.uk/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/search?type=product&options%5Bprefix%5D=last&q={q}"
         },
         {
           "id": "es-backinblack",
           "name": "Back in Black Snowboards",
           "url": "https://www.backinblack.es/bbsm/de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/bbsm/de/module/iqitsearch/searchiqit?s={q}"
         },
         {
           "id": "fr-outside-shop",
           "name": "OUTSIDE Skateshop",
           "url": "https://www.outside-shop.com/de/",
-          "term": "Skateboard"
+          "term": "Skateboard",
+          "path": "/de/suche?controller=search&s={q}"
         }
       ]
     }

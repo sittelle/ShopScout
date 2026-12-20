@@ -70,7 +70,7 @@ export const cards =
 export const titles =
   '.woocommerce-loop-product__title,.productbox-title,.product-name,.product-title,.product-item-link,.card__heading,.product_card__name,.listing-product-name,h2,h3,h4,[itemprop="name"],[class*="productTitle"],[class*="item-title"]';
 export const prices =
-  '.price,.product-price,.money,[itemprop="price"],.price-item,.listing-product-price,.product_card__selling_price,[class*="current-price"],[class*="sale-price"]';
+  '.grid-product__price,.price,.product-price,.money,[itemprop="price"],.price-item,.listing-product-price,.product_card__selling_price,[class*="current-price"],[class*="sale-price"]';
 export const brands =
   '.product_card__brand,.listing-product-manufacturer,.product-brand,.brand,[itemprop="brand"],[class*="manufacturer"]';
 const cash =
@@ -79,7 +79,7 @@ export function currencyText(node) {
   const copy = node.clone();
   copy
     .find(
-      "script,style,del,s,strike,[class*=old-price],[class*=original-price]",
+      "script,style,del,s,strike,[class*=old-price],[class*=original-price],.grid-product__price--original,.grid-product__price--savings",
     )
     .remove();
   return copy.text().replace(/\s+/g, " ").match(cash)?.[0];

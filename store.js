@@ -23,6 +23,9 @@ export const url = z
 const optional = z.string().max(2048).optional();
 export const config = {
   path: optional.describe("Suchpfad mit {q}, etwa /search?q={q}"),
+  emptySelector: optional.describe(
+    "CSS-Selektor für eine Meldung, die nur bei null Treffern erscheint",
+  ),
   card: optional.describe("CSS-Selektor der Produktkarte"),
   title: optional.describe("CSS-Selektor des Titels"),
   brand: optional.describe("CSS-Selektor der Marke"),

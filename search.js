@@ -17,6 +17,13 @@ import { load } from "cheerio";
 import https from "node:https";
 import { check, lookup, shopAgent } from "./network.js";
 export { check, external } from "./network.js";
+export function decodePage(bytes, type = "") {
+  const legacy =
+    /charset\s*=\s*["']?(?:iso-8859-1|windows-1252|latin1)\b/i.test(type);
+  return legacy
+    ? new TextDecoder("windows-1252").decode(bytes)
+    : bytes.toString("utf8");
+}
 async function download(u, json = false) {
   const agent = json ? false : await shopAgent();
   return new Promise((resolve, reject) => {
@@ -77,7 +84,14 @@ async function download(u, json = false) {
           });
           res.on("end", () => {
             try {
-              checkAccess(load(Buffer.concat(chunks).toString()));
+              checkAccess(
+                load(
+                  decodePage(
+                    Buffer.concat(chunks),
+                    res.headers["content-type"],
+                  ),
+                ),
+              );
               blocked();
             } catch (e) {
               reject(e);
@@ -114,7 +128,12 @@ async function download(u, json = false) {
           else chunks.push(b);
         });
         res.on("end", () =>
-          resolve({ html: Buffer.concat(chunks).toString() }),
+          resolve({
+            html: decodePage(
+              Buffer.concat(chunks),
+              res.headers["content-type"],
+            ),
+          }),
         );
       },
     );
@@ -157,6 +176,8 @@ export function needsVerification($) {
     .length;
 }
 export function checkAccess($) {
+  if (/^security check failed/i.test($("h1").first().text().trim()))
+    throw Error("Sicherheitsprüfung des Shops fehlgeschlagen.");
   if (needsVerification($))
     throw Object.assign(Error("Manuelle Prüfung erforderlich."), {
       verification: true,
@@ -193,19 +214,52 @@ export async function search(s, q, read = page, analyze = false) {
   async function lookupPage(target) {
     const [u, $] = await read(target);
     checkAccess($);
+    // Shopify can fill the same product grid with recommendations even at zero hits.
+    const emptyTitle =
+      /^(?:(?:suche|search)\s*[:–-]\s*)?0\s+(?:ergebnisse|treffer|suchergebnisse|results|products)\b/i.test(
+        $("head title").first().text().trim(),
+      );
+    const visible = (_, el) =>
+      !$(el).closest(
+        '[hidden],[aria-hidden=true],template,header,nav,footer,.hidden,[style*="display:none"],[style*="display: none"]',
+      ).length;
+    const configured = s.emptySelector?.trim();
+    const emptySection = $(
+      ".search-results__no-results, .template-search--empty, [data-search-empty]",
+    )
+      .filter(visible)
+      .toArray()
+      .some((el) =>
+        /^(?:keine (?:ergebnisse|treffer|produkte)|no (?:results|products)|your search .*did not yield)/i.test(
+          $(el).text().trim(),
+        ),
+      );
+    if (
+      emptyTitle ||
+      emptySection ||
+      (configured && $(configured).filter(visible).length)
+    )
+      return { items: [], path, empty: true, explicitZero: true };
+    const explicitNotice = $(
+      ".alert-info,.alert-warning,.Notification,.category-search.empty-list,.h3,h4,span,p,.mt-5",
+    )
+      .filter(visible)
+      .toArray()
+      .some((el) =>
+        /^(?:(?:x )?leider wurde zu (?:ihrem|deinem) suchbegriff nichts gefunden|(?:deine|ihre|die) suche (?:nach .{1,250} )?ergab (?:leider )?keine (?:genauen )?treffer|kein produkt entspricht deiner suche|kein ergebnis\s*:|your search did not return any products|no products available yet|es gibt keine produkte\.|keine produkte gefunden$)/i.test(
+          $(el).text().trim().replace(/\s+/g, " "),
+        ),
+      );
+    if (explicitNotice)
+      return { items: [], path, empty: true, explicitZero: true };
     const notice = $(
       "h1,h2,.woocommerce-info,.search-no-results,.no-results,.search-empty,.alert-info,[role=status],main p",
     )
-      .filter(
-        (_, el) =>
-          !$(el).closest(
-            '[hidden],[aria-hidden=true],template,header,nav,footer,.hidden,[style*="display:none"],[style*="display: none"]',
-          ).length,
-      )
+      .filter(visible)
       .slice(0, 60)
       .toArray()
       .some((el) =>
-        /^(?:leider )?(?:keine (?:passenden )?(?:suchergebnisse|treffer|artikel gefunden|produkte gefunden|ergebnisse gefunden)|0 (?:suchergebnisse|treffer|ergebnisse|artikel gefunden)|no (?:matching )?(?:results|products found|matches)|we (?:couldn.t|could not) find any|sorry,? no results)\b/i.test(
+        /^(?:leider )?(?:es wurden keine produkte gefunden|keine (?:passenden )?(?:suchergebnisse|treffer|artikel gefunden|produkte gefunden|ergebnisse für|ergebnisse gefunden)|0 (?:suchergebnisse|treffer|ergebnisse|artikel gefunden)|no (?:matching )?(?:results|products found|matches)|we (?:couldn.t|could not) find any|sorry,? no results)\b/i.test(
           $(el).text().trim().replace(/\s+/g, " "),
         ),
       );
@@ -245,7 +299,12 @@ export async function search(s, q, read = page, analyze = false) {
     return result;
   }
   const exact = await lookup(q);
-  if (exact.items.length || (s.learned && !exact.empty) || analyze)
+  if (
+    exact.explicitZero ||
+    exact.items.length ||
+    (s.learned && !exact.empty) ||
+    analyze
+  )
     return exact;
   const parts = q.trim().split(/\s+/);
   const anchor = parts.find((word) => /^\p{L}{4,}$/u.test(word));
@@ -264,13 +323,15 @@ function parse($, s, u, q, path, analyze) {
   const native =
     host(u) === "skate.ch"
       ? ".ac-product-box"
-      : host(u) === "blue-tomato.com"
-        ? 'a[href*="/product/"]'
-        : host(u) === "skatepro.de"
-          ? "a.product_card"
-          : host(u) === "skatedeluxe.com"
-            ? ".listing-product"
-            : null;
+      : host(u) === "arrowandbeast.com"
+        ? 'main results-list product-card:has(a.product-card__link[href*="/products/"])'
+        : host(u) === "blue-tomato.com"
+          ? 'a[href*="/product/"]'
+          : host(u) === "skatepro.de"
+            ? "a.product_card"
+            : host(u) === "skatedeluxe.com"
+              ? ".listing-product"
+              : null;
   const card =
     s.card ||
     (native && $(native).length
@@ -330,8 +391,9 @@ function parse($, s, u, q, path, analyze) {
         description: desc.attr("content") || desc.text(),
         title: t.attr("content") || t.text(),
         price:
+          (p.length ? currencyText(p) : "") ||
           p.attr("content") ||
-          (s.price ? p.text() : currencyText(p.length ? p : c) || p.text()),
+          (s.price ? p.text() : currencyText(c) || p.text()),
         link: a.attr("href"),
         label: a.attr("title"),
         anchor: a.text(),
@@ -409,7 +471,7 @@ function parse($, s, u, q, path, analyze) {
   let map = new Map();
   for (let [index, v] of rows.entries()) {
     const url = abs(v.link);
-    if (!url) continue;
+    if (!url || /%7B%7B[^/]*%7D%7D/i.test(url)) continue;
     const prev = map.get(url);
     if (index >= cardCount && s.card && !prev && !s.learned) continue;
     const name =
@@ -418,7 +480,7 @@ function parse($, s, u, q, path, analyze) {
       clean(v.label) ||
       clean(v.alt) ||
       clean(v.anchor);
-    if (!name) continue;
+    if (!name || /\{\{[^{}]+\}\}/.test(name)) continue;
     const desc = clean(v.description, 4096);
     const description =
       prev?.description &&

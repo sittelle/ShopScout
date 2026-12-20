@@ -12,6 +12,7 @@ export function withRules(db, run = search) {
     const automatic = ![
       "path",
       "card",
+      "emptySelector",
       "title",
       "price",
       "link",

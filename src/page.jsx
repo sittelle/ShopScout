@@ -1531,6 +1531,11 @@ export default function App() {
                           "/suche?search={q}",
                         )}
                         {field("card", "Produktkarte", ".product")}
+                        {field(
+                          "emptySelector",
+                          "Nur bei 0 Treffern (CSS)",
+                          ".search-empty",
+                        )}
                         {field("title", "Artikelname", "h2")}
                         {field("brand", "Marke", ".brand")}
                         {field(
