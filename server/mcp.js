@@ -1,6 +1,6 @@
 import { resolveName } from "./shopname.js";
 import { matches } from "../shared/filters.js";
-import { comparisons, enrich } from "../shared/offers.js";
+import { comparisons, detailNeeds, enrich } from "../shared/offers.js";
 import { compare, rank } from "../shared/rank.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -9,7 +9,7 @@ import { search } from "./search.js";
 import { id, name, url, config } from "./store.js";
 const q = z.string().trim().min(1).max(300);
 export function makeServer(db, run = db.search || search) {
-  const server = new McpServer({ name: "shopscout", version: "1.11.0" });
+  const server = new McpServer({ name: "shopscout", version: "1.12.0" });
   function tool(key, description, inputSchema, fn, write = false) {
     server.registerTool(
       key,
@@ -119,7 +119,12 @@ export function makeServer(db, run = db.search || search) {
     {
       groupId: id,
       q,
-      details: z.boolean().default(true),
+      details: z
+        .boolean()
+        .default(true)
+        .describe(
+          "Artikelseiten nur öffnen, wenn sie fehlende Angaben liefern können",
+        ),
       filters: z
         .object({
           allWords: z.boolean().optional(),
@@ -163,7 +168,8 @@ export function makeServer(db, run = db.search || search) {
               ) {
                 const item = items[i];
                 const host = (v) => new URL(v).hostname.replace(/^www\./, "");
-                if (host(item.url) !== host(s.url)) continue;
+                if (host(item.url) !== host(s.url) || !detailNeeds(item).length)
+                  continue;
                 try {
                   const meta = await Promise.race([
                     db.details(item.url),

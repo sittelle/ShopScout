@@ -10,32 +10,6 @@ const pro =
   '<a class="product_card" href="/200-7769.htm"><img alt="Spitfire Classic Skateboard Rollen 4 Stk."><div class="product_card__brand">SPITFIRE</div><h2 class="product_card__name">Classic Skateboard Rollen 4 Stk.</h2><span class="product_card__selling_price">54,95 €</span></a>';
 const deluxe =
   '<div class="listing-product"></div><div class="listing-product"><a href="/de/p/abc"><div class="listing-product-manufacturer">Spitfire</div><div class="listing-product-name">Formula Four Classic Rollen 54mm</div><div class="listing-product-price">74,99 EUR</div></a></div>';
-test("SkatePro mit verlinkter Karte und separater Marke", async () => {
-  const r = await search(
-    { url: "https://skatepro.de" },
-    "Spitfire Classic",
-    read(pro),
-  );
-  assert.equal(
-    r.path,
-    "https://www.skatepro.de/catalog/search.php?keywords={q}",
-  );
-  assert.equal(r.items[0].relevance.percent, 100);
-  assert.equal(r.items[0].price, "54,95 €");
-  assert.equal(r.items[0].url, "https://www.skatepro.de/200-7769.htm");
-});
-test("skatedeluxe mit deutschen Suchergebnissen und leeren Platzhaltern", async () => {
-  const r = await search(
-    { url: "https://skatedeluxe.com" },
-    "Spitfire 54mm",
-    read(deluxe),
-  );
-  assert.equal(r.path, "https://www.skatedeluxe.com/de/search?q={q}");
-  assert.equal(r.items.length, 1);
-  assert.equal(r.items[0].brand, "Spitfire");
-  assert.equal(r.items[0].price, "74,99 EUR");
-  assert.equal(r.items[0].relevance.percent, 100);
-});
 test("Suchhinweis, keywords und Ausschluss von fremden Formularen", async () => {
   for (const field of [
     'name="keywords"',
@@ -123,37 +97,6 @@ test("Eingebettete Daten und isoliertes JavaScript ohne Node- oder Netzwerkzugri
   );
   assert.equal(js.rendered, true);
   assert.equal(js.items.length, 1);
-});
-test("SKATE.CH verwendet die Suchseite und berücksichtigt Größe und Härte", async () => {
-  const r = await search(
-    { url: "https://skate.ch/" },
-    "Spitfire 97a 54mm",
-    async (u) => {
-      assert.equal(u.pathname, "/suche");
-      assert.equal(u.searchParams.get("q"), "Spitfire 97a 54mm");
-      return [
-        u,
-        load(
-          '<div class="ac-product-box"><a class="ac-product-box__link" href="/produkt/test"><span class="ac-product-heading__brand">Spitfire</span><span class="ac-product-heading__description">F4 Radial</span></a><span class="ac-product-pricing__price">CHF69.90</span><div class="ac-product-box__properties">54mm - 97A</div></div>',
-        ),
-      ];
-    },
-  );
-  assert.equal(r.items[0].price, "CHF69.90");
-  assert.equal(r.items[0].relevance.percent, 100);
-});
-test("Blue Tomato liest den reduzierten Preis ohne generierte Klassennamen", async () => {
-  const r = await search(
-    { url: "https://www.blue-tomato.com/de-DE/" },
-    "Spitfire",
-    read(
-      '<a href="/de-DE/product/123/"><p>-33%</p><p>Thrasher</p><p>Spitfire Hoodie</p><span>€ 89,95</span><span>€ 59,95</span></a>',
-    ),
-  );
-  assert.equal(r.path, "https://www.blue-tomato.com/de-DE/products/?q={q}");
-  assert.equal(r.items[0].brand, "Thrasher");
-  assert.equal(r.items[0].name, "Spitfire Hoodie");
-  assert.equal(r.items[0].price, "€ 59,95");
 });
 test("Leere Suche, nicht erkannte Seite und Zugriffsschutz unterscheiden", async () => {
   const shop = { url, path: "/search?q={q}" };

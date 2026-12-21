@@ -1,16 +1,7 @@
-import { load } from "cheerio";
 import { gtin } from "../shared/offers.js";
 const clean = (v) =>
   typeof v === "string" || typeof v === "number"
     ? String(v).replace(/\s+/g, " ").trim().slice(0, 512)
-    : "";
-const plain = (v) =>
-  typeof v === "string"
-    ? load(v.slice(0, 32000), null, false)
-        .text()
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 8192)
     : "";
 const filled = (obj) =>
   Object.fromEntries(Object.entries(obj).filter(([, v]) => v));
@@ -31,7 +22,6 @@ export function product(v) {
     rating: clean(r.ratingValue),
     ratingCount: clean(r.ratingCount || r.reviewCount),
     bestRating: clean(r.bestRating),
-    description: plain(v.description),
     name: clean(v.name),
     price:
       price != null
@@ -81,7 +71,7 @@ export function extract($, url) {
     }
     if (types.includes("ProductGroup")) {
       for (const t of [v.hasVariant].flat().filter(Boolean))
-        variants.push({ brand: v.brand, description: v.description, ...t });
+        variants.push({ brand: v.brand, ...t });
       return;
     }
     Object.values(v).forEach((x) => visit(x, depth + 1));
@@ -101,11 +91,7 @@ export function extract($, url) {
   const all = [...variants, ...candidates];
   const exact = all.filter((v) => same(v.url) || same(v.offers?.url));
   const chosen =
-    exact.length === 1
-      ? exact[0]
-      : all.length === 1 && !variants.length
-        ? all[0]
-        : null;
+    exact.length === 1 ? exact[0] : all.length === 1 ? all[0] : null;
   const meta = (k) =>
     clean(
       $('meta[property="' + k + '"],meta[name="' + k + '"]')
@@ -120,30 +106,18 @@ export function extract($, url) {
   const price = meta("product:price:amount");
   const info = filled({
     name: meta("og:title") || clean(first("name")?.text()),
-    description: meta("og:description") || meta("description"),
     brand: meta("product:brand"),
     availability: meta("product:availability"),
     gtin: gtin(meta("product:gtin") || meta("product:ean")),
     sku: meta("product:retailer_item_id"),
     price: price && [price, meta("product:price:currency")].join(" ").trim(),
   });
-  const desc =
-    first("description")?.attr("content") ||
-    first("description")?.text() ||
-    $(
-      ".product-description,.product__description,.product-detail-description-text,#description",
-    )
-      .first()
-      .text();
-  if (desc?.trim())
-    info.description = desc.trim().replace(/\s+/g, " ").slice(0, 8192);
   if (root && all.length <= 1) Object.assign(info, micro(root));
   if (chosen) {
     const matching = [chosen.offers].flat().filter((o) => same(o?.url));
     const offer = matching.length === 1 ? matching[0] : null;
     Object.assign(info, product(offer ? { ...chosen, offers: offer } : chosen));
-    if (offer)
-      Object.assign(info, product({ ...offer, name: null, description: null }));
+    if (offer) Object.assign(info, product({ ...offer, name: null }));
     if (Array.isArray(chosen.offers) && chosen.offers.length > 1 && !offer)
       info.ambiguous = true;
   } else if (all.length || nodes.length > 1) info.ambiguous = true;

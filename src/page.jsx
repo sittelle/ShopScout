@@ -16,7 +16,7 @@ import Watches from "./Watches.jsx";
 import Transfer from "./Transfer.jsx";
 import Filters from "./Filters.jsx";
 import { matches, label } from "../shared/filters.js";
-import { comparisons, enrich } from "../shared/offers.js";
+import { comparisons, detailNeeds, enrich } from "../shared/offers.js";
 import { rank, compare } from "../shared/rank.js";
 import React from "react";
 import { useState as state, useEffect, useRef } from "react";
@@ -38,6 +38,7 @@ import {
   ChevronRight,
   Folder,
 } from "lucide-react";
+const pickKey = "shopscout.pick.v1";
 function money(p) {
   return (
     Number(
@@ -384,6 +385,15 @@ export default function App() {
     [paired, setPaired] = state([]),
     [disabledIds, setDisabled] = state([]),
     [showRecent, setRecent] = state(false),
+    // Shops left out of the next search, per group (this browser only).
+    [excluded, setExcluded] = state(() => {
+      try {
+        return JSON.parse(localStorage.getItem(pickKey)) || {};
+      } catch {
+        return {};
+      }
+    }),
+    [picking, setPicking] = state(false),
     termField = useRef(null),
     [favFilter, setFavFilter] = state(""),
     [favSort, setFavSort] = state(""),
@@ -428,6 +438,15 @@ export default function App() {
   const disabled = new Set(disabledIds);
   const enabled = (s) => !disabled.has(s.id);
   const activeCount = (g) => g.shops.filter(enabled).length;
+  const pickable = group.shops.filter(enabled);
+  const picked = (s) => !(excluded[group.id] || []).includes(s.id);
+  const pickedCount = pickable.filter(picked).length;
+  const exclude = (ids) => setExcluded((x) => ({ ...x, [group.id]: ids }));
+  useEffect(() => {
+    try {
+      localStorage.setItem(pickKey, JSON.stringify(excluded));
+    } catch {}
+  }, [excluded]);
   const encoded = JSON.stringify({
     browserModes: modes,
     disabledShopIds: groups.flatMap((g) =>
@@ -621,7 +640,15 @@ export default function App() {
     if (!term) return;
     if (saved) P(0);
     const n = uid();
-    const selectedShops = target.shops.filter(enabled);
+    const selectedShops = target.shops
+      .filter(enabled)
+      .filter((s) =>
+        saved
+          ? (!saved.filter || s.id === saved.filter) &&
+            (!saved.shops?.length || saved.shops.includes(s.id))
+          : !(excluded[target.id] || []).includes(s.id),
+      );
+    if (!selectedShops.length) return;
     if (!model.start(n, target.id, term, saved, selectedShops)) return;
     {
       const allowed = await firefoxShops();
@@ -781,7 +808,9 @@ export default function App() {
       patch(n, "rows", (a) => [...a, ...d.items]);
       const host = (v) => new URL(v).hostname.replace(/^www\./, "");
       if (d.local) return;
-      const jobs = d.items.filter((p) => host(p.url) === host(s.url));
+      const jobs = d.items.filter(
+        (p) => host(p.url) === host(s.url) && detailNeeds(p).length,
+      );
       patch(n, "loadingDetails", (count) => count + jobs.length);
       async function enrichRows() {
         for (const p of jobs) {
@@ -825,14 +854,29 @@ export default function App() {
   const checks = visibleReports.filter((r) => r.verification);
   const reports = visibleReports.filter((r) => !r.verification);
   const pendingCheck = checks[0];
+  const hidden = current.hidden || [];
   let all = page == 2 ? fav : rows.filter((p) => !disabled.has(p.sid)),
-    list = all.filter(
-      (p) => (!filter || p.sid == filter) && (page === 2 || matches(p, facets)),
+    list = all.filter((p) =>
+      page === 2
+        ? !filter || p.sid == filter
+        : !hidden.includes(p.sid) && matches(p, facets),
     );
+  const resultShops = [...new Map(all.map((p) => [p.sid, p.shop]))].map(
+    ([id, name]) => ({
+      id,
+      name,
+      count: all.filter((p) => p.sid === id).length,
+    }),
+  );
+  const setHidden = (v) => patch(current.id, "hidden", v);
   const reset = () => {
     H("");
     setFacets({});
+    setHidden([]);
   };
+  const searched = shopProgress
+    .map((s) => s.id)
+    .filter((id) => !hidden.includes(id));
   if (sort)
     list.sort((a, b) =>
       sort == "shop"
@@ -1064,7 +1108,10 @@ export default function App() {
                 </div>
                 <button
                   className="primary"
-                  disabled={busy && normalized(q) === normalized(submitted)}
+                  disabled={
+                    !pickedCount ||
+                    (busy && normalized(q) === normalized(submitted))
+                  }
                 >
                   Suchen
                 </button>
@@ -1078,6 +1125,61 @@ export default function App() {
                   }}
                 />
               </form>
+            )}
+            {pickable.length > 1 && (
+              <div className="shopPick">
+                <button
+                  type="button"
+                  className="control"
+                  aria-expanded={picking}
+                  aria-controls="shopPick"
+                  onClick={() => setPicking(!picking)}
+                >
+                  <Store />
+                  {pickedCount === pickable.length
+                    ? "Alle " + pickable.length + " Shops durchsuchen"
+                    : pickedCount + " von " + pickable.length + " Shops"}
+                  <ChevronDown />
+                </button>
+                <div id="shopPick" hidden={!picking}>
+                  <div className="values">
+                    {pickable.map((s) => (
+                      <button
+                        type="button"
+                        key={s.id}
+                        aria-pressed={picked(s)}
+                        onClick={() =>
+                          exclude(
+                            picked(s)
+                              ? [...(excluded[group.id] || []), s.id]
+                              : (excluded[group.id] || []).filter(
+                                  (id) => id !== s.id,
+                                ),
+                          )
+                        }
+                      >
+                        {s.name}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="pickAll">
+                    <button type="button" onClick={() => exclude([])}>
+                      Alle auswählen
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => exclude(pickable.map((s) => s.id))}
+                    >
+                      Keine auswählen
+                    </button>
+                    {!pickedCount && (
+                      <span role="status">
+                        Mindestens einen Shop auswählen.
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
             )}
           </section>
         )}
@@ -1096,7 +1198,15 @@ export default function App() {
           <Watches
             api={api}
             groups={groups}
-            current={{ gid, q, filter, facets }}
+            current={{
+              gid,
+              q,
+              filter: "",
+              facets,
+              ...(searched.length && searched.length < activeCount(group)
+                ? { shops: searched }
+                : {}),
+            }}
             open={(w) => search(null, w)}
             show={page === 3}
             setCount={setCount}
@@ -1119,7 +1229,6 @@ export default function App() {
                     link,
                     emptySelector,
                     brand,
-                    description,
                     maxPages,
                     nextSelector,
                   }) => ({
@@ -1133,7 +1242,6 @@ export default function App() {
                     link,
                     emptySelector,
                     brand,
-                    description,
                     maxPages,
                     nextSelector,
                     group: g.name,
@@ -1281,24 +1389,26 @@ export default function App() {
                 </em>
               </h2>
               <span style={{ flex: 1 }} />
-              <div className="control">
-                <SlidersHorizontal />
-                <select
-                  aria-label="Shop filtern"
-                  value={filter}
-                  onChange={(e) => H(e.target.value)}
-                >
-                  <option value="">Alle Shops</option>
-                  {[...new Map(all.map((p) => [p.sid, p.shop]))].map(
-                    ([id, name]) => (
-                      <option value={id} key={id}>
-                        {name}
-                      </option>
-                    ),
-                  )}
-                </select>
-                <ChevronDown />
-              </div>
+              {page === 2 && (
+                <div className="control">
+                  <SlidersHorizontal />
+                  <select
+                    aria-label="Shop filtern"
+                    value={filter}
+                    onChange={(e) => H(e.target.value)}
+                  >
+                    <option value="">Alle Shops</option>
+                    {[...new Map(all.map((p) => [p.sid, p.shop]))].map(
+                      ([id, name]) => (
+                        <option value={id} key={id}>
+                          {name}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                  <ChevronDown />
+                </div>
+              )}
               <div className="control">
                 <ArrowDownUp />
                 <select
@@ -1322,7 +1432,9 @@ export default function App() {
                 f={facets}
                 set={setFacets}
                 reset={reset}
-                shop={filter}
+                shops={resultShops}
+                hidden={hidden}
+                setHidden={setHidden}
               />
             )}
             {page === 0 && model.limited && (
@@ -1426,10 +1538,10 @@ export default function App() {
                                 Im Titel · {p.relevance.inTitle.join(", ")}
                               </div>
                             )}
-                            {p.relevance.inDescription.length > 0 && (
+                            {p.relevance.inAttributes?.length > 0 && (
                               <div>
-                                In der Beschreibung ·{" "}
-                                {p.relevance.inDescription.join(", ")}
+                                In den Produktmerkmalen ·{" "}
+                                {p.relevance.inAttributes.join(", ")}
                               </div>
                             )}
                             {p.relevance.missing.length > 0 && (
@@ -1438,10 +1550,6 @@ export default function App() {
                                 {p.relevance.missing.join(", ")}
                               </div>
                             )}
-                            <p>
-                              {p.description ||
-                                "Keine Beschreibung verfügbar. Nur der Titel wurde geprüft."}
-                            </p>
                           </details>
                         )}
                       </div>
@@ -1645,14 +1753,25 @@ export default function App() {
                           ".search-empty",
                         )}
                         {field("title", "Artikelname", "h2")}
-                        {field("brand", "Marke", ".brand")}
                         {field(
-                          "description",
-                          "Beschreibung",
-                          ".product-description",
+                          "data",
+                          "Eingebettete Daten (JSON)",
+                          "@data-json oder script",
                         )}
+                        {field("brand", "Marke", ".brand")}
                         {field("price", "Preis", ".price")}
+                        {field(
+                          "currency",
+                          "Währung, falls im Preis keine",
+                          "EUR",
+                        )}
                         {field("link", "Link", "a[href]")}
+                        {field("img", "Bild", "img")}
+                        <p className="hint">
+                          Selektor liest den Text, Selektor@Attribut oder
+                          @Attribut liest ein Attribut, $.pfad liest aus den
+                          eingebetteten Daten der Karte.
+                        </p>
                       </details>
                       <h3>Suchtest und Kuratierung</h3>
                       <p>
@@ -1836,10 +1955,6 @@ export default function App() {
                                     <br />
                                     Preis · {p.price || "Nicht erkannt"}
                                   </p>
-                                  <p>
-                                    Beschreibung ·{" "}
-                                    {p.description || "Nicht erkannt"}
-                                  </p>
                                   {p.relevance && (
                                     <p>
                                       Suchbegriffe · {p.relevance.matched} von{" "}
@@ -1849,8 +1964,8 @@ export default function App() {
                                       Im Titel:{" "}
                                       {p.relevance.inTitle.join(", ") || "–"}
                                       <br />
-                                      In der Beschreibung:{" "}
-                                      {p.relevance.inDescription.join(", ") ||
+                                      In den Produktmerkmalen:{" "}
+                                      {p.relevance.inAttributes?.join(", ") ||
                                         "–"}
                                       <br />
                                       Nicht gefunden:{" "}

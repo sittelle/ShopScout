@@ -1,11 +1,4 @@
 const domain = (u) => u.hostname.replace(/^www\./, "");
-const presets = new Map([
-  ["skate.ch", "https://skate.ch/suche?q={q}"],
-  ["blue-tomato.com", "https://www.blue-tomato.com/de-DE/products/?q={q}"],
-  ["skatepro.de", "https://www.skatepro.de/catalog/search.php?keywords={q}"],
-  ["skatedeluxe.com", "https://www.skatedeluxe.com/de/search?q={q}"],
-]);
-export const preset = (u) => presets.get(domain(u));
 export function formPath($, u) {
   let best = 0,
     path;

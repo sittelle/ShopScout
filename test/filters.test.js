@@ -13,15 +13,12 @@ const item = {
   bestRating: 10,
   availability: "https://schema.org/InStock",
 };
-test("Alle Suchwörter mit nachgeladener Beschreibung und Größenangabe", () => {
+test("Alle Suchwörter mit nachgeladenen Produktmerkmalen und Größenangabe", () => {
   const q = "Spitfire 97a 54mm";
-  const [first] = rank([item], q);
+  const [first] = rank([{ ...item, size: undefined }], q);
   assert.ok(matches(first));
   assert.ok(!matches(first, { allWords: true }));
-  const [full] = rank(
-    [{ ...item, description: "Rollen mit 54 mm Durchmesser" }],
-    q,
-  );
+  const [full] = rank([item], q);
   assert.ok(matches(full, { allWords: true }));
   assert.ok(
     !matches(
@@ -61,4 +58,12 @@ test("Preisgrenzen, Währungen und Mindestbewertung", () => {
   assert.ok(!matches(item, { currency: "USD" }));
   assert.ok(!matches(item, { maxPrice: 59 }));
   assert.ok(!matches({ ...item, price: "unbekannt" }, { minPrice: 0 }));
+});
+test("Suche in den Ergebnissen über Name, Marke, Shop und Merkmale", () => {
+  const p = { ...item, shop: "Beispielshop" };
+  assert.ok(matches(p, { within: "" }));
+  assert.ok(matches(p, { within: "formula spitfire" }));
+  assert.ok(matches(p, { within: "BEISPIEL" }));
+  assert.ok(matches(p, { within: "white 54" }));
+  assert.ok(!matches(p, { within: "spitfire schwarz" }));
 });

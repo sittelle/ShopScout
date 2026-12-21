@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { matches, fields, label } from "../shared/filters.js";
 import { rank } from "../shared/rank.js";
-import { amount, enrich } from "../shared/offers.js";
+import { amount, detailNeeds, enrich } from "../shared/offers.js";
 import { check } from "./search.js";
 
 const text = z.string().trim().max(512);
@@ -11,6 +11,7 @@ const filters = z.object({
     Object.keys(fields).map((k) => [k, z.array(text).max(100).optional()]),
   ),
   allWords: z.boolean().optional(),
+  within: text.optional(),
   minRating: text.optional(),
   currency: text.optional(),
   minPrice: text.optional(),
@@ -20,6 +21,7 @@ const query = z.object({
   gid: text,
   q: text.min(1),
   filter: text.default(""),
+  shops: z.array(text).max(100).optional(),
   facets: filters.default({}),
 });
 const destination = z.object({
@@ -108,7 +110,11 @@ export function watches(store, deliver = send) {
       const state = store.read();
       const configured = state.groups
         .find((g) => g.id === w.gid)
-        ?.shops.filter((s) => !w.filter || s.id === w.filter);
+        ?.shops.filter(
+          (s) =>
+            (!w.filter || s.id === w.filter) &&
+            (!w.shops?.length || w.shops.includes(s.id)),
+        );
       if (!configured?.length) {
         w.message = "Gruppe oder Shop fehlt.";
         return;
@@ -141,11 +147,14 @@ export function watches(store, deliver = send) {
             if (!get(id)) return;
             const u = check(item.url);
             if (u.href.length > 2048) continue;
-            if (host(u) === host(shop.url)) {
+            if (
+              host(u) === host(shop.url) &&
+              detailNeeds(item, { availability: true }).length
+            ) {
               const meta = await store.details(u.href);
               item = rank([enrich(item, meta)], w.q)[0];
             }
-            if (!matches(item, w.facets)) continue;
+            if (!matches({ ...item, shop: shop.name }, w.facets)) continue;
             total++;
             u.hash = "";
             for (const key of [...u.searchParams.keys()])

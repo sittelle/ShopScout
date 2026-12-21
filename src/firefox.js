@@ -99,7 +99,6 @@ export async function firefoxSearch(shop, q, valid, progress) {
         name,
         price: clean(p.price, 60),
         brand: clean(p.brand, 80),
-        description: clean(p.description, 500),
         img: safe(p.img, true),
       });
   }

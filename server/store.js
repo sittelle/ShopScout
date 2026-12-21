@@ -39,11 +39,30 @@ export const config = {
     "CSS-Selektor für eine Meldung, die nur bei null Treffern erscheint",
   ),
   card: optional.describe("CSS-Selektor der Produktkarte"),
-  title: optional.describe("CSS-Selektor des Titels"),
-  brand: optional.describe("CSS-Selektor der Marke"),
-  description: optional.describe("CSS-Selektor der Artikelbeschreibung"),
-  price: optional.describe("CSS-Selektor des Preises"),
-  link: optional.describe("CSS-Selektor des Links"),
+  data: optional.describe(
+    "Eingebettete JSON-Daten je Karte: Selektor (Text ist JSON) oder Selektor@Attribut (JSON oder ID eines Skripts)",
+  ),
+  title: optional.describe(
+    "Titel: CSS-Selektor, Selektor@Attribut oder $.pfad in den Kartendaten",
+  ),
+  brand: optional.describe(
+    "Marke: CSS-Selektor, Selektor@Attribut oder $.pfad in den Kartendaten",
+  ),
+  price: optional.describe(
+    "Preis: CSS-Selektor, Selektor@Attribut oder $.pfad in den Kartendaten",
+  ),
+  link: optional.describe(
+    "Link: CSS-Selektor, Selektor@Attribut oder $.pfad in den Kartendaten",
+  ),
+  img: optional.describe(
+    "Bild: CSS-Selektor, Selektor@Attribut oder $.pfad in den Kartendaten",
+  ),
+  currency: z
+    .string()
+    .trim()
+    .regex(/^(?:[A-Za-z]{3})?$/, "Währung als dreistelliger Code, etwa EUR")
+    .optional()
+    .describe("Währung für Preise ohne Währungsangabe, etwa EUR"),
   term: optional.describe("Testbegriff"),
 };
 const text = (max) => z.string().trim().max(max).optional();

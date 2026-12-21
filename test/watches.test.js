@@ -153,3 +153,31 @@ test("Preisänderung auf Seite 2 wird genau einmal gemeldet", async (t) => {
   assert.match(result.alerts[0].change, /39 € → 32 €/);
   assert.equal(result.alerts[0].url, "https://example.org/item2");
 });
+test("Gespeicherte Suche durchsucht nur die ausgewählten Shops", async (t) => {
+  const store = openStore(":memory:");
+  t.after(() => store.close());
+  store.write({
+    ...store.read(),
+    groups: [
+      {
+        id: "g",
+        name: "Boards",
+        shops: ["a", "b", "c"].map((id) => ({
+          id,
+          name: id,
+          url: "https://" + id + ".example",
+        })),
+      },
+    ],
+  });
+  const searched = [];
+  store.search = async (shop) => (searched.push(shop.id), { items: [] });
+  store.details = async () => ({});
+  const service = watches(store);
+  const {
+    watches: [w],
+  } = await service.request({ ...config, shops: ["a", "c"] });
+  assert.deepEqual(w.shops, ["a", "c"]);
+  await service.run(w.id);
+  assert.deepEqual(searched.sort(), ["a", "c"]);
+});

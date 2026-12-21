@@ -12,6 +12,7 @@ const empty = (gid, rows = [], facets = {}) => ({
   facets,
   sort: "",
   filter: "",
+  hidden: [],
   busy: false,
   loadingDetails: 0,
   errors: [],
