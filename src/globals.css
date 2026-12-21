@@ -1285,3 +1285,81 @@ body:has(.shade, dialog[open]) {
 .curationItem p {
   line-height: 1.5;
 }
+.within {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 360px;
+  background: white;
+  border: 1px solid #deded9;
+  border-radius: 10px;
+}
+.within > svg {
+  position: absolute;
+  left: 12px;
+  width: 16px;
+  color: #77776f;
+  pointer-events: none;
+}
+.within input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 10px 10px 36px;
+  font-size: 16px;
+  outline: none;
+  background: transparent;
+}
+.within button {
+  padding: 0 10px;
+  color: #77776f;
+}
+.within button svg {
+  width: 16px;
+}
+.shopPick {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.shopPick > .control {
+  padding: 10px 34px 10px 42px;
+}
+.shopPick > .control[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+#shopPick {
+  background: white;
+  border: 1px solid #e3e3de;
+  border-radius: 14px;
+  padding: 14px;
+  margin-top: 8px;
+}
+#shopPick .values {
+  margin-top: 0;
+  max-height: 220px;
+}
+.pickAll {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+.pickAll button {
+  color: #a63612;
+}
+.pickAll [role="status"] {
+  color: #86511c;
+}
+@media (max-width: 700px) {
+  .shopPick > .control {
+    max-width: none;
+    white-space: nowrap;
+  }
+  .within {
+    max-width: none;
+    flex-basis: 100%;
+  }
+}

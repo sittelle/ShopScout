@@ -26,13 +26,16 @@ export function rank(items, q) {
   return items
     .map((item) => {
       const title = words([item.brand, item.name, item.detailTitle].join(" ")),
-        description = words(item.description);
+        // Structured attributes (schema.org) count as a second source.
+        attributes = words(
+          [item.color, item.size, item.material, item.mpn, item.sku].join(" "),
+        );
       const inTitle = [],
-        inDescription = [],
+        inAttributes = [],
         missing = [];
       for (const term of terms) {
         if (contains(title, term)) inTitle.push(term);
-        else if (contains(description, term)) inDescription.push(term);
+        else if (contains(attributes, term)) inAttributes.push(term);
         else missing.push(term);
       }
       const matched = terms.length - missing.length;
@@ -43,7 +46,7 @@ export function rank(items, q) {
           total: terms.length,
           percent: Math.round((100 * matched) / (terms.length || 1)),
           inTitle,
-          inDescription,
+          inAttributes,
           missing,
         },
       };

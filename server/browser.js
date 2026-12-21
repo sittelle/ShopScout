@@ -6,7 +6,7 @@ import { chromium } from "playwright-core";
 import { load } from "cheerio";
 import { randomUUID } from "node:crypto";
 import { check, gateway } from "./network.js";
-import { preset, formPath } from "./detect.js";
+import { formPath } from "./detect.js";
 import { search, checkAccess, needsVerification } from "./search.js";
 import { withRules } from "./rules.js";
 import { setTimeout as delay } from "node:timers/promises";
@@ -434,11 +434,7 @@ export function browserService(store, start = launch) {
       s.learned
     )
       return result;
-    return browse(
-      { ...s, path: s.path || preset(check(s.url)) || undefined },
-      q,
-      analyze,
-    );
+    return browse({ ...s, path: s.path || undefined }, q, analyze);
   });
   const pending = new Map(),
     cache = new Map();
@@ -605,7 +601,7 @@ export function browserService(store, start = launch) {
       if (data.action === "open") {
         const job = (current.job = await acquire(shop, true));
         const base = check(shop.url);
-        let path = shop.path || preset(base);
+        let path = shop.path;
         if (!path || !data.q) await job.visit(base);
         if (data.q && !path) {
           const html = await job.tab.content();

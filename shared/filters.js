@@ -60,9 +60,34 @@ export function options(items, key, selected = []) {
   );
 }
 const set = (v) => v !== undefined && v !== "";
+const fold = (v) =>
+  String(v ?? "")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replaceAll("ß", "ss");
+// Free-text search within results: every word must appear somewhere.
+export function contains(item, text) {
+  const words = fold(text).split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const haystack = fold(
+    [
+      item.name,
+      item.detailTitle,
+      item.brand,
+      item.shop,
+      item.color,
+      item.size,
+      item.material,
+      item.mpn,
+      item.sku,
+    ].join(" "),
+  );
+  return words.every((w) => haystack.includes(w));
+}
 export function matches(item, f = {}) {
   const r = item.relevance;
   if (f.allWords && (!r?.total || r.matched !== r.total)) return false;
+  if (!contains(item, f.within)) return false;
   for (const k of Object.keys(fields)) {
     if (f[k]?.length && !f[k].some((v) => norm(k, v) === norm(k, item[k])))
       return false;

@@ -162,11 +162,6 @@ function inspectShop(shop, discover) {
         )?.[0];
     }
     if (!price && !shop.card && !title) continue;
-    if (
-      url.hostname.replace(/^www\./, "") === "blacksheepstore.co.uk" &&
-      /€|EUR/.test(price)
-    )
-      price = undefined;
     const image = pick("img");
     seen.add(target);
     items.push({
@@ -179,13 +174,6 @@ function inspectShop(shop, discover) {
             ".brand,.product-brand,.grid-product__vendor,[itemprop=brand]",
         ),
         80,
-      ),
-      description: text(
-        pick(
-          shop.description ||
-            ".product-description,.product-short-description,[itemprop=description]",
-        ),
-        500,
       ),
       img: safe(image?.currentSrc || image?.getAttribute("src"), true),
     });

@@ -17,7 +17,9 @@ export function withRules(db, run = search) {
       "price",
       "link",
       "brand",
-      "description",
+      "data",
+      "img",
+      "currency",
     ].some((k) => shop[k]);
     if (!automatic) return run(shop, q, read, analyze);
     const key = new URL(shop.url).href;

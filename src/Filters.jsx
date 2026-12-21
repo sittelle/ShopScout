@@ -1,14 +1,25 @@
 import React, { useState } from "react";
-import { SlidersHorizontal, ChevronDown } from "lucide-react";
+import { SlidersHorizontal, ChevronDown, Search, X } from "lucide-react";
 import { fields, options } from "../shared/filters.js";
 import { amount } from "../shared/offers.js";
 
-export default function Filters({ rows, f, set, reset, shop }) {
+export default function Filters({
+  rows,
+  f,
+  set,
+  reset,
+  shops = [],
+  hidden = [],
+  setHidden,
+}) {
   const [open, toggle] = useState(false);
   const update = (patch) => set({ ...f, ...patch });
-  const count = Object.entries(f).filter(
-    ([k, v]) => k !== "allWords" && (Array.isArray(v) ? v.length : v !== ""),
-  ).length;
+  const count =
+    Object.entries(f).filter(
+      ([k, v]) =>
+        !["allWords", "within"].includes(k) &&
+        (Array.isArray(v) ? v.length : v !== ""),
+    ).length + (hidden.length ? 1 : 0);
   const currencies = [
     ...new Set(
       rows
@@ -42,7 +53,26 @@ export default function Filters({ rows, f, set, reset, shop }) {
           />
           Alle Suchwörter
         </label>
-        {(shop || f.allWords || count > 0) && (
+        <label className="within">
+          <Search />
+          <input
+            type="text"
+            aria-label="In den Ergebnissen suchen"
+            placeholder="In den Ergebnissen suchen"
+            value={f.within || ""}
+            onChange={(e) => update({ within: e.target.value })}
+          />
+          {f.within && (
+            <button
+              type="button"
+              aria-label="Suche in den Ergebnissen leeren"
+              onClick={() => update({ within: "" })}
+            >
+              <X />
+            </button>
+          )}
+        </label>
+        {(f.allWords || f.within || count > 0) && (
           <button className="clear" onClick={reset}>
             Zurücksetzen
           </button>
@@ -51,6 +81,37 @@ export default function Filters({ rows, f, set, reset, shop }) {
       <div id="attributes" hidden={!open}>
         {open && (
           <>
+            {shops.length > 1 && (
+              <fieldset>
+                <legend>Shops</legend>
+                <div className="values">
+                  {shops.map(({ id, name, count }) => {
+                    const active = !hidden.includes(id);
+                    return (
+                      <button
+                        key={id}
+                        aria-pressed={active}
+                        onClick={() =>
+                          setHidden(
+                            active
+                              ? [...hidden, id]
+                              : hidden.filter((x) => x !== id),
+                          )
+                        }
+                      >
+                        {name} <span>{count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="pickAll">
+                  <button onClick={() => setHidden([])}>Alle auswählen</button>
+                  <button onClick={() => setHidden(shops.map((s) => s.id))}>
+                    Keine auswählen
+                  </button>
+                </div>
+              </fieldset>
+            )}
             {Object.entries(fields).map(([k, title]) => {
               const selected = f[k] || [],
                 values = options(rows, k, selected);

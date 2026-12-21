@@ -91,28 +91,28 @@ export function enrich(item, meta) {
   if (item.name) result.name = item.name;
   if (meta.name && meta.name !== item.name) result.detailTitle = meta.name;
 
-  if (item.description?.length >= (meta.description?.length || 0))
-    result.description = item.description;
   if (
     ["gtin", "color", "size", "mpn"].some(
       (k) => item[k] && meta[k] && norm(item[k]) !== norm(meta[k]),
     )
   )
     return { ...item, ambiguous: true };
-  if (
-    /^https:\/\/(www\.)?blacksheepstore\.co\.uk\//i.test(item.url || "") &&
-    new URL(item.url).searchParams.get("country") === "DE"
-  ) {
-    const verified = amount(meta.price);
-    result.price =
-      !meta.ambiguous &&
-      verified?.currency === "EUR" &&
-      (!item.sku || !meta.sku || item.sku === meta.sku)
-        ? meta.price
-        : item.price;
-    return result;
-  }
-  if (amount(item.price) || (item.price && !amount(meta.price)))
+  // An unambiguous price from the product page's structured data wins.
+  const verified =
+    !meta.ambiguous &&
+    amount(meta.price) &&
+    (!item.sku || !meta.sku || norm(item.sku) === norm(meta.sku));
+  if (!verified && (amount(item.price) || (item.price && !amount(meta.price))))
     result.price = item.price;
   return result;
+}
+// Open a product page only when it can add what the result list lacks.
+export function detailNeeds(item, { availability = false } = {}) {
+  const r = item.relevance,
+    needs = [];
+  if (!amount(item.price)) needs.push("price");
+  if (item.ambiguous) needs.push("variant");
+  if (r?.total && r.matched > 0 && r.matched < r.total) needs.push("terms");
+  if (availability && !item.availability) needs.push("availability");
+  return needs;
 }

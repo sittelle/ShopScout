@@ -184,10 +184,13 @@
           "path": "/search?query={q}",
           "pagination": "links",
           "maxPages": 3,
-          "card": ".product-list .cmp-product-thumb",
-          "title": ".thumb-title",
+          "card": ".product-list category-item",
+          "data": "@item-data-ref",
+          "title": "$.texts.name1",
+          "brand": "$.item.manufacturer.externalName",
           "link": "a[href]",
-          "price": ".prices .price",
+          "price": "$.prices.default.price.formatted",
+          "img": "$.images.all.0.urlPreview",
           "emptySelector": "#page-body .content-page-wrap .category-title h1",
           "nextSelector": "a.page-link[aria-label=\"Zur nächsten Seite\"]"
         },
@@ -702,7 +705,11 @@
           "path": "/de-DE/products/?q={q}",
           "pagination": "links",
           "maxPages": 3,
-          "card": "a[href*=\"/product/\"]"
+          "card": "article > a[data-item_id]",
+          "title": "footer > p:last-of-type",
+          "brand": "@data-item_brand",
+          "price": "@data-price",
+          "currency": "EUR"
         },
         {
           "id": "ch-doodah",
@@ -729,19 +736,7 @@
           "title": ".ac-product-heading__description",
           "brand": ".ac-product-heading__brand",
           "price": ".ac-product-pricing__price",
-          "link": "a.ac-product-box__link",
-          "description": ".ac-product-box__properties"
-        },
-        {
-          "id": "gb-black-sheep",
-          "name": "Black Sheep",
-          "url": "https://blacksheepstore.co.uk/",
-          "summary": "Manchester, Vereinigtes Königreich. Sortiment: Skateboards. Shopversion: Englisch. Prüfung 21.12.2026: nur mit Chromium 24 Treffer für „Skateboard“.",
-          "term": "Skateboard",
-          "mode": "browser",
-          "path": "/search?options%5Bprefix%5D=last&q={q}&country=DE",
-          "pagination": "links",
-          "maxPages": 3
+          "link": "a.ac-product-box__link"
         },
         {
           "id": "gb-route-one",

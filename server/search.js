@@ -2,7 +2,6 @@ import { collectPages } from "./pagination.js";
 import { traffic } from "./pacing.js";
 import {
   formPath,
-  preset,
   cards,
   titles,
   brands,
@@ -191,12 +190,9 @@ export async function search(s, q, read = page, analyze = false) {
     path = s.path;
   if (!q?.trim()) throw Error("Suchbegriff fehlt");
   if (!path) {
-    path = preset(base);
-    if (!path) {
-      let [u, $] = await read(base);
-      checkAccess($);
-      path = formPath($, u) || "/search?q={q}";
-    }
+    let [u, $] = await read(base);
+    checkAccess($);
+    path = formPath($, u) || "/search?q={q}";
   }
   if (!path.includes("{q}")) throw Error("In der Suchadresse fehlt {q}.");
   async function lookup(term) {
@@ -323,148 +319,99 @@ export async function search(s, q, read = page, analyze = false) {
   if (items.length) return { ...broad, items, expanded: true };
   return broad.items.length ? { ...exact, empty: true } : exact;
 }
-// Black Sheep's search widget can label GBP amounts as EUR.
-// Use the market-specific Shopify data only for cards actually returned.
-function blackSheepPrices($) {
-  const values = new Map();
-  for (const el of $("script:not([src])").toArray()) {
-    const script = $(el).text();
-    if (!/ShopifyAnalytics\.meta\.currency\s*=\s*['"]EUR['"]/.test(script))
-      continue;
-    const raw = script.match(/\bvar meta\s*=\s*(\{[^\n]+\})\s*;/)?.[1];
-    if (!raw) continue;
-    let data;
-    try {
-      data = JSON.parse(raw);
-    } catch {
-      continue;
-    }
-    if (
-      data?.page?.pageType !== "searchresults" ||
-      !Array.isArray(data.products)
-    )
-      continue;
-    for (const product of data.products) {
-      if (!product?.handle || !Array.isArray(product.variants)) continue;
-      const prices = new Set(product.variants.map((v) => v?.price));
-      const [cents] = prices;
-      if (prices.size === 1 && Number.isSafeInteger(cents) && cents > 0)
-        values.set(
-          product.handle,
-          (cents / 100).toFixed(2).replace(".", ",") + " €",
-        );
-    }
+// Field specs: "css" reads text, "css@attr" or "@attr" reads an attribute,
+// "$.a.b" reads from the card's embedded data (see the "data" setting).
+const attrSpec = /^((?:[^[\]@]|\[[^\]]*\])*)@([A-Za-z_][\w:.-]*)$/;
+function jsonPath(data, spec) {
+  let v = data;
+  for (const key of spec.slice(2).split(".").filter(Boolean)) {
+    if (!v || typeof v !== "object") return "";
+    v = v[key];
   }
-  return values;
+  return v == null || typeof v === "object" ? "" : String(v);
 }
-function epoxyData($) {
-  const data = new Map();
-  $('script[type="application/json"][id]').each((_, el) => {
+// Embedded JSON of a card: an element's text, an attribute holding JSON,
+// or an attribute holding the id of a script element with JSON.
+function embedded($) {
+  let scripts;
+  return (c, spec) => {
+    if (!spec) return;
+    const m = spec.match(attrSpec),
+      sel = m ? m[1].trim() : spec,
+      el = !sel ? c : c.is(sel) ? c : c.find(sel).first();
+    let text = m ? el.attr(m[2]) : el.text();
+    if (m && text && !/^\s*[[{]/.test(text)) {
+      scripts ??= new Map(
+        $("script[id]")
+          .toArray()
+          .map((e) => [$(e).attr("id"), e]),
+      );
+      const ref = scripts.get(text.trim());
+      text = ref ? $(ref).text() : "";
+    }
     try {
-      const v = JSON.parse($(el).text());
-      if (v?.variation?.id && v.item?.id) data.set($(el).attr("id"), v);
+      return text && text.length < 500000 ? JSON.parse(text) : undefined;
     } catch {}
-  });
-  return (card, href) => {
-    const v = data.get(card.closest("category-item").attr("item-data-ref"));
-    if (
-      !v ||
-      !href?.split(/[?#]/)[0].endsWith(`_${v.item.id}_${v.variation.id}`)
-    )
-      return;
-    return v;
   };
 }
 function parse($, s, u, q, path, analyze) {
-  const epoxy = host(u) === "epoxy-shop.de" ? epoxyData($) : null;
+  const cardData = embedded($);
   let rows = [],
     json = [];
-  const native =
-    host(u) === "skate.ch"
-      ? ".ac-product-box"
-      : host(u) === "arrowandbeast.com"
-        ? 'main results-list product-card:has(a.product-card__link[href*="/products/"])'
-        : host(u) === "blue-tomato.com"
-          ? 'a[href*="/product/"]'
-          : host(u) === "skatepro.de"
-            ? "a.product_card"
-            : host(u) === "skatedeluxe.com"
-              ? ".listing-product"
-              : null;
-  const card =
-    s.card ||
-    (native && $(native).length
-      ? native
-      : $(cards).length
-        ? cards
-        : infer($) || cards);
+  const card = s.card || ($(cards).length ? cards : infer($) || cards);
   $(card)
     .slice(0, 400)
     .each((_, el) => {
       let c = $(el),
         pick = (sel) => (c.is(sel) ? c : c.find(sel).first());
-      let t = pick(s.title || titles),
-        desc = pick(
-          s.description ||
-            '.product-description,.product-short-description,.product-item-description,.product-desc,.short-description,.card__description,.description,[itemprop="description"]',
-        ),
-        p = pick(s.price || prices),
-        brand = pick(s.brand || brands),
-        a = pick(
-          s.link || (c.is(".listing-product") ? 'a[href*="/p/"]' : "a[href]"),
-        ),
-        img = pick("img");
-      if (host(u) === "skate.ch" && c.is(".ac-product-box")) {
-        if (!s.title) t = pick(".ac-product-heading__description");
-        if (!s.brand) brand = pick(".ac-product-heading__brand");
-        if (!s.price) p = pick(".ac-product-pricing__price");
-        if (!s.link) a = pick("a.ac-product-box__link");
-        if (!s.description) desc = pick(".ac-product-box__properties");
-      }
-      if (host(u) === "blue-tomato.com" && c.is('a[href*="/product/"]')) {
-        const lines = c
-          .find("p")
-          .filter(
-            (_, e) =>
-              !!$(e).text().trim() && !/^[-−]?\d+%$/.test($(e).text().trim()),
-          );
-        if (!s.title && lines.length) t = lines.last();
-        if (!s.brand && lines.length > 1) brand = lines.eq(-2);
-        const amounts = c
-          .find("span")
-          .filter((_, e) => !!amount($(e).text().trim()));
-        if (!s.price && amounts.length) p = amounts.last();
-        if (!s.price && !currencyText(c) && !p.length) return;
-      }
-      const product = epoxy?.(c, a.attr("href"));
-      rows.push({
-        meta: {
-          ...micro(c),
-          ...((brand.attr("content") || brand.text()).trim()
-            ? {
-                brand: (brand.attr("content") || brand.text())
-                  .trim()
-                  .slice(0, 160),
-              }
-            : {}),
-        },
-        description: desc.attr("content") || desc.text(),
-        title: t.attr("content") || t.text(),
-        price:
-          (p.length ? currencyText(p) : "") ||
+      const data = cardData(c, s.data);
+      // Value of a configured attribute or data spec, null for plain CSS.
+      const own = (k) => {
+        const spec = s[k];
+        if (!spec) return null;
+        if (spec.startsWith("$.")) return jsonPath(data, spec);
+        const m = spec.match(attrSpec);
+        if (!m) return null;
+        return (m[1].trim() ? pick(m[1]) : c).attr(m[2]) ?? "";
+      };
+      const v = Object.fromEntries(
+        ["title", "brand", "price", "link", "img"].map((k) => [k, own(k)]),
+      );
+      const css = (k, fallback) =>
+        pick(v[k] === null && s[k] ? s[k] : fallback);
+      let t = css("title", titles),
+        p = css("price", prices),
+        brand = css("brand", brands),
+        a = css("link", "a[href]"),
+        img = css("img", "img");
+      const brandText = v.brand ?? (brand.attr("content") || brand.text());
+      let price =
+        v.price ??
+        ((p.length ? currencyText(p) : "") ||
           p.attr("content") ||
-          product?.prices?.default?.price?.formatted ||
-          (s.price ? p.text() : currencyText(c) || p.text()),
-        link: a.attr("href"),
+          (s.price ? p.text() : currencyText(c) || p.text()));
+      if (s.currency && /^\s*\d[\d.,]*\s*$/.test(price))
+        price = price.trim() + " " + s.currency.toUpperCase();
+      rows.push({
+        // Microdata in the card wins over selector values.
+        meta: {
+          ...(brandText.trim()
+            ? { brand: brandText.trim().slice(0, 160) }
+            : {}),
+          ...micro(c),
+        },
+        title: v.title ?? (t.attr("content") || t.text()),
+        price,
+        link: v.link ?? a.attr("href"),
         label: a.attr("title"),
         anchor: a.text(),
         img:
-          img.attr("data-src") ||
-          img.attr("data-original") ||
-          img.attr("data-lazy-src") ||
-          img.attr("data-srcset")?.split(" ")[0] ||
-          img.attr("src") ||
-          product?.images?.all?.[0]?.urlPreview,
+          v.img ??
+          (img.attr("data-src") ||
+            img.attr("data-original") ||
+            img.attr("data-lazy-src") ||
+            img.attr("data-srcset")?.split(" ")[0] ||
+            img.attr("src")),
         alt: img.attr("alt"),
       });
     });
@@ -475,19 +422,34 @@ function parse($, s, u, q, path, analyze) {
   });
   function visit(v, depth = 0) {
     if (depth > 32 || !v || typeof v != "object") return;
-    if ([v["@type"]].flat().includes("Product")) {
-      let o = [v.offers].flat()[0] || {},
-        img = [v.image].flat()[0];
+    const types = [v["@type"]].flat();
+    if (types.includes("Product") || types.includes("ProductGroup")) {
+      // A product group carries its offers on the variants.
+      const variants = [v.hasVariant].flat().filter(Boolean),
+        offers = [v.offers, ...variants.map((x) => x.offers)]
+          .flat()
+          .filter(Boolean),
+        low = offers
+          .filter((x) => Number.isFinite(Number(x.price ?? x.lowPrice)))
+          .sort(
+            (a, b) =>
+              Number(a.price ?? a.lowPrice) - Number(b.price ?? b.lowPrice),
+          ),
+        o = low[0] || offers[0] || {},
+        img = [v.image ?? variants[0]?.image].flat()[0];
       rows.push({
-        description:
-          typeof v.description === "string"
-            ? load(v.description.slice(0, 16000), null, false).text()
-            : "",
-        meta: product(v),
+        structured: true,
+        meta: {
+          ...product({ ...v, offers: o }),
+          ...(offers.length > 1 ? { ambiguous: true } : {}),
+        },
         title: v.name,
-        link: v.url || o.url,
+        link: v.url || variants[0]?.url || o.url,
         img: img?.url || img,
-        price: (o.price || o.lowPrice || "") + " " + (o.priceCurrency || ""),
+        price:
+          (o.price ?? o.lowPrice ?? "") +
+          " " +
+          (o.priceCurrency || o.priceSpecification?.priceCurrency || ""),
       });
     } else Object.values(v).forEach((x) => visit(x, depth + 1));
   }
@@ -502,7 +464,6 @@ function parse($, s, u, q, path, analyze) {
             title: v.name || v.title,
             link: v.url || v.productUrl,
             meta: product(v),
-            description: v.description,
             img: v.image?.url || v.image,
             price: [value, v.price?.currency || v.currency || v.priceCurrency]
               .filter(Boolean)
@@ -536,46 +497,30 @@ function parse($, s, u, q, path, analyze) {
     if (!url || /%7B%7B[^/]*%7D%7D/i.test(url)) continue;
     const prev = map.get(url);
     if (index >= cardCount && s.card && !prev && !s.learned) continue;
+    // Standardized data (JSON-LD) wins over values read by selectors.
+    const first = v.structured || !prev;
     const name =
+      (v.structured && clean(v.title, 512)) ||
       prev?.name ||
       clean(v.title, 512) ||
       clean(v.label) ||
       clean(v.alt) ||
       clean(v.anchor);
     if (!name || /\{\{[^{}]+\}\}/.test(name)) continue;
-    const desc = clean(v.description, 4096);
-    const description =
-      prev?.description &&
-      (s.description || prev.description.length >= desc.length)
-        ? prev.description
-        : desc;
+    const own = amount(v.meta?.price) ? v.meta.price : clean(v.price);
     map.set(url, {
-      ...v.meta,
-      ...prev,
+      ...(first ? prev : v.meta),
+      ...(first ? v.meta : prev),
       name,
       url,
-      description,
-      img: prev?.img || abs(v.img),
-      price: amount(prev?.price)
-        ? prev.price
-        : amount(v.meta?.price)
-          ? v.meta.price
-          : prev?.price || clean(v.price) || v.meta?.price,
+      img: first ? abs(v.img) || prev?.img : prev?.img || abs(v.img),
+      price:
+        first && amount(own)
+          ? own
+          : amount(prev?.price)
+            ? prev.price
+            : prev?.price || own,
     });
-  }
-  if (
-    host(u) === "blacksheepstore.co.uk" &&
-    new URL(path, u).searchParams.get("country") === "DE"
-  ) {
-    const prices = blackSheepPrices($);
-    for (const item of map.values()) {
-      const link = new URL(item.url);
-      const handle = link.pathname.match(/\/products\/([^/]+)\/?$/)?.[1];
-      if (host(link) !== host(u) || !handle) continue;
-      link.searchParams.set("country", "DE");
-      item.url = link.href;
-      item.price = prices.get(handle);
-    }
   }
   const result = {
     items: rank([...map.values()], q),

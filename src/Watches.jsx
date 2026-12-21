@@ -86,7 +86,10 @@ export default function Watches({
                 </button>
               </div>
               <div>
-                {title(w)} · {intervals[w.hours]} ·{" "}
+                {title(w)}
+                {w.shops?.length
+                  ? " · " + w.shops.length + " Shops"
+                  : ""} · {intervals[w.hours]} ·{" "}
                 {w.telegram ? "Telegram" : "App"}
               </div>
               <p>{w.running ? "Prüfung läuft …" : w.message}</p>

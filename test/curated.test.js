@@ -126,45 +126,6 @@ test("skatedeluxe: Keine Treffer trotz sichtbarer Empfehlungen", async () => {
   assert.equal(r.empty, true);
   assert.deepEqual(r.items, []);
 });
-test("Black Sheep: deutscher Shopify-Preis statt britischem Betrag mit Eurozeichen", async () => {
-  const { enrich } = await import("../shared/offers.js");
-  const s = shop("blacksheepstore.co.uk");
-  const html =
-    '<div class="product"><a href="/products/wheels?variant=123"><h2>Wheels</h2></a><span class="price">€59,95</span></div>';
-  for (const variants of [
-    [{ price: 7395 }],
-    [{ price: 7395 }, { price: 6995 }],
-    [],
-  ]) {
-    const data = {
-      page: { pageType: "searchresults" },
-      products: [{ handle: "wheels", variants }],
-    };
-    const r = await search(
-      s,
-      "Wheels",
-      fixture(
-        "<script>window.ShopifyAnalytics.meta.currency = 'EUR'; var meta = " +
-          JSON.stringify(data) +
-          ";</script>" +
-          html,
-      ),
-    );
-    assert.equal(new URL(r.searchUrl).searchParams.get("country"), "DE");
-    const [p] = r.items;
-    assert.equal(
-      p.url,
-      "https://blacksheepstore.co.uk/products/wheels?variant=123&country=DE",
-    );
-    assert.equal(p.price, variants.length === 1 ? "73,95 €" : undefined);
-    assert.equal(enrich(p, { price: "73.95 EUR" }).price, "73.95 EUR");
-    assert.equal(enrich(p, { price: "59.95 GBP" }).price, p.price);
-    assert.equal(
-      enrich(p, { price: "65 EUR", ambiguous: true }).price,
-      p.price,
-    );
-  }
-});
 test("WooCommerce: leere Mehrwortsuche bleibt leer und behält den vollständigen Suchlink", async () => {
   for (const domain of ["studiolongboard.com", "rebelrockers.com"]) {
     const s = shop(domain);
@@ -207,20 +168,33 @@ test("SUBVERT und automatisch erkannte qs-Formulare verwenden den vollständigen
     assert.equal(urls.length, path ? 1 : 2);
   }
 });
-test("Epoxy ordnet Preis und Bild nur der verlinkten Variante zu", async () => {
-  const product = (id) =>
-    `<category-item item-data-ref="ref"><div class="cmp-product-thumb"><a class="thumb-title" href="/gx1000_12605143_${id}">GX1000 Skateboard Deck Birds</a></div></category-item>`;
+test("Epoxy liest Karten aus eingebetteten Daten laut Liste", async () => {
+  const product = (ref, id) =>
+    `<category-item item-data-ref="${ref}"><div class="cmp-product-thumb"><a class="thumb-title" href="/gx1000_12605143_${id}">Platzhalter</a></div></category-item>`;
+  const data = (name, price) =>
+    JSON.stringify({
+      texts: { name1: name },
+      item: { manufacturer: { externalName: "GX1000" } },
+      prices: { default: { price: { formatted: price } } },
+      images: { all: [{ urlPreview: "/deck.jpg" }] },
+    });
   const r = await search(
     shop("epoxy-shop.de"),
     "Skateboard",
     fixture(`
-    <div class="product-list">${product(368466)}${product(368467)}</div>
-    <script type="application/json" id="ref">{"item":{"id":12605143},"variation":{"id":368466},"prices":{"default":{"price":{"formatted":"89,95 €"}}},"images":{"all":[{"urlPreview":"/deck.jpg"}]}}</script>`),
+    <div class="product-list">${product("a1", 368466)}${product("b2", 368467)}${product("fehlt", 368468)}</div>
+    <script type="application/json" id="a1">${data("GX1000 Skateboard Deck Birds", "89,95 €")}</script>
+    <script type="application/json" id="b2">${data("GX1000 Skateboard Deck Owls", "79,95 €")}</script>`),
   );
-  assert.equal(r.items.length, 2);
-  assert.equal(r.items[0].price, "89,95 €");
-  assert.equal(r.items[0].img, "https://www.epoxy-shop.de/deck.jpg");
-  assert.ok(!r.items[1].price);
+  const [birds, owls] = ["Birds", "Owls"].map((n) =>
+    r.items.find((x) => x.name.endsWith(n)),
+  );
+  assert.equal(birds.price, "89,95 €");
+  assert.equal(birds.brand, "GX1000");
+  assert.equal(birds.img, "https://www.epoxy-shop.de/deck.jpg");
+  assert.equal(owls.price, "79,95 €");
+  // Without data the card keeps only what the HTML offers.
+  assert.ok(!r.items.some((x) => x.name === "Platzhalter" && x.price));
   const empty = await search(
     shop("epoxy-shop.de"),
     "qxzv98716432",
@@ -275,4 +249,77 @@ test("Kuratierte Listen: nur JSON, mit Beschreibungen und expliziter Konfigurati
       }
     }
   }
+});
+test("SkatePro: Karte, Marke und Suchpfad aus der Liste", async () => {
+  const r = await search(
+    shop("skatepro.de"),
+    "Spitfire Classic",
+    fixture(
+      '<a class="product_card" href="/200-7769.htm"><img alt="Spitfire Classic Skateboard Rollen 4 Stk."><div class="product_card__brand">SPITFIRE</div><h2 class="product_card__name">Classic Skateboard Rollen 4 Stk.</h2><span class="product_card__selling_price">54,95 €</span></a>',
+    ),
+  );
+  assert.equal(r.path, "/catalog/search.php?keywords={q}");
+  assert.equal(r.items[0].relevance.percent, 100);
+  assert.equal(r.items[0].price, "54,95 €");
+  assert.equal(r.items[0].url, "https://www.skatepro.de/200-7769.htm");
+});
+test("skatedeluxe: Link aus der Liste überspringt leere Platzhalter", async () => {
+  const r = await search(
+    shop("skatedeluxe.com"),
+    "Spitfire 54mm",
+    fixture(
+      '<div class="listing-product"></div><div class="listing-product"><a href="/de/p/abc"><div class="listing-product-manufacturer">Spitfire</div><div class="listing-product-name">Formula Four Classic Rollen 54mm</div><div class="listing-product-price">74,99 EUR</div></a></div>',
+    ),
+  );
+  assert.equal(r.path, "/de/search?q={q}");
+  assert.equal(r.items.length, 1);
+  assert.equal(r.items[0].brand, "Spitfire");
+  assert.equal(r.items[0].price, "74,99 EUR");
+  assert.equal(r.items[0].relevance.percent, 100);
+});
+test("SKATE.CH: Felder vollständig aus der Liste", async () => {
+  const r = await search(shop("skate.ch"), "Spitfire F4 Radial", async (u) => {
+    assert.equal(u.pathname, "/suche");
+    assert.equal(u.searchParams.get("q"), "Spitfire F4 Radial");
+    return [
+      u,
+      load(
+        '<div class="ac-product-box"><a class="ac-product-box__link" href="/produkt/test"><span class="ac-product-heading__brand">Spitfire</span><span class="ac-product-heading__description">F4 Radial</span></a><span class="ac-product-pricing__price">CHF69.90</span><div class="ac-product-box__properties">54mm - 97A</div></div>',
+      ),
+    ];
+  });
+  assert.equal(r.items[0].price, "CHF69.90");
+  assert.equal(r.items[0].relevance.percent, 100);
+});
+test("Blue Tomato: sichtbarer Titel, Marke und Preis aus Attributen laut Liste", async () => {
+  const r = await search(
+    shop("blue-tomato.com"),
+    "Marana",
+    fixture(
+      '<article><a href="/de-DE/product/etnies-Marana+Skateschuhe-186878/" aria-label="Marana Skate Shoes" data-item_id="186878" data-item_name="etnies Marana Skate Shoes" data-item_brand="etnies" data-price="89.95"><figure><img src="/m.jpg"><div><p>-5%</p></div></figure><footer><p>etnies</p><p>Marana Skateschuhe</p><div data-qa="price"><span>€ 94,95</span><span>€ 89,95</span></div></footer></a></article>',
+    ),
+  );
+  assert.equal(r.items.length, 1);
+  assert.equal(r.items[0].brand, "etnies");
+  assert.equal(r.items[0].name, "Marana Skateschuhe");
+  assert.equal(r.items[0].price, "89.95 EUR");
+  assert.equal(r.items[0].img, "https://www.blue-tomato.com/m.jpg");
+});
+test("Keine Sonderlogik: kein Shop-Hostname aus den Listen im Code", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const hosts = new Set();
+  for (const file of readdirSync("groups").filter((f) => f.endsWith(".json")))
+    for (const group of decode(JSON.parse(readFileSync(join("groups", file)))))
+      for (const s of group.shops)
+        hosts.add(new URL(s.url).hostname.replace(/^www\./, ""));
+  const found = [];
+  for (const dir of ["server", "shared", "src", "firefox"])
+    for (const file of readdirSync(dir, { recursive: true }))
+      if (/\.(m?js|jsx)$/.test(file)) {
+        const code = readFileSync(join(dir, file), "utf8");
+        for (const host of hosts)
+          if (code.includes(host)) found.push(join(dir, file) + ": " + host);
+      }
+  assert.deepEqual(found, []);
 });
