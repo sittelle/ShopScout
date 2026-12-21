@@ -38,39 +38,6 @@ import {
   ChevronRight,
   Folder,
 } from "lucide-react";
-const shops = ["Deck District", "Rail Supply", "Northside", "Flip Factory"].map(
-  (name, i) => ({ name, id: "d" + i, demo: true }),
-);
-const demo = { id: "demo", name: "Skateshops", shops };
-const products = [
-  "Baker|Brand Logo White 8.25|64.95",
-  "Polar Skate Co.|Moth House 8.5|69.90",
-  "Santa Cruz|Classic Dot 8.25|59.99",
-  "Real|Oval Classic 8.38|62.50",
-  "Girl|Marionettes 8.0|54.95",
-  "Zero|Single Skull 8.25|65",
-  "Baker|Brand Logo Black 8.0|59",
-  "Toy Machine|Monster 8.5|63",
-  "Polar Skate Co.|Team Blue 8.25|68",
-  "Girl|Classic 8.25|56",
-  "Santa Cruz|Dot Black 8.5|66",
-  "Real|Team Red 8.25|59",
-].map((p, i) => {
-  let [brand, title, price] = p.split("|"),
-    s = shops[i % 4];
-  return {
-    id: "p" + i,
-    shop: s.name,
-    sid: s.id,
-    brand,
-    name: title + "″ Deck",
-    price: Number(price).toLocaleString("de", {
-      style: "currency",
-      currency: "EUR",
-    }),
-    art: i,
-  };
-});
 function money(p) {
   return (
     Number(
@@ -343,71 +310,12 @@ function SearchProgress({ shops, term, details }) {
   );
 }
 function Thumb({ p }) {
-  let i = p.art % 6;
   return (
     <div className="thumb">
       {p.img ? (
         <img loading="lazy" src={p.img} referrerPolicy="no-referrer" />
-      ) : p.art == null ? (
-        <Package />
       ) : (
-        <svg viewBox="0 0 96 72">
-          <g transform="rotate(-32 48 36)">
-            <rect x="5" y="24" width="86" height="25" rx="12" fill="#242424" />
-            <rect
-              x="5"
-              y="23"
-              width="86"
-              height="24"
-              rx="12"
-              stroke="#573d26"
-              strokeWidth=".6"
-              fill={
-                [
-                  "#eee8df",
-                  "#92baca",
-                  "#181916",
-                  "#e8b369",
-                  "#e96141",
-                  "#282728",
-                ][i]
-              }
-            />
-            {i === 1 ? (
-              <path
-                d="M22 26L44 31 48 25 52 31 74 26 63 36 67 44 49 40 29 44 33 36Z"
-                fill="#293535"
-              />
-            ) : i === 2 ? (
-              <circle cx="48" cy="35" r="12" fill="#e43122" stroke="gold" />
-            ) : (
-              <rect
-                x="21"
-                y="26"
-                width="54"
-                height="18"
-                rx={i == 3 ? 10 : 1}
-                fill={i == 3 ? "#165691" : "#c92b24"}
-              />
-            )}
-            <text
-              x="48"
-              y="39"
-              fontSize={i == 2 ? 7 : 11}
-              fontWeight="1000"
-              textAnchor="middle"
-              fill="white"
-            >
-              {p.brand.split(" ")[0].toUpperCase()}
-            </text>
-            {[15, 19, 77, 81].map((x) => (
-              <g key={x}>
-                <circle cx={x} cy="32" r=".8" />
-                <circle cx={x} cy="38" r=".8" />
-              </g>
-            ))}
-          </g>
-        </svg>
+        <Package />
       )}
     </div>
   );
@@ -468,9 +376,8 @@ function ProductDetails({ p, offers }) {
     </>
   );
 }
-const demoRows = rank(products, "Deck");
 export default function App() {
-  let [groups, G] = state([demo]),
+  let [groups, G] = state([]),
     [page, P] = state(0),
     [fav, F] = state([]),
     [modes, setModes] = state({}),
@@ -497,7 +404,6 @@ export default function App() {
   const model = useSearchTabs(
     ready,
     groups,
-    demoRows,
     (id, token) =>
       void api("/api/browser", { id, action: "cancel", token }).catch(() => {}),
   );
@@ -527,9 +433,8 @@ export default function App() {
     disabledShopIds: groups.flatMap((g) =>
       g.shops.filter((s) => disabled.has(s.id)).map((s) => s.id),
     ),
-    groups: groups.filter((g) => g.id !== "demo"),
+    groups,
     fav,
-    demoRemoved: !groups.some((g) => g.id === "demo"),
   });
   const [unread, setCount] = state(0);
   useEffect(() => {
@@ -553,7 +458,7 @@ export default function App() {
       enableFirefox(data.firefoxEnabled);
       setFirefox(!!data.firefoxEnabled);
       rev.current = data.rev;
-      const visible = data.demoRemoved ? data.groups : [demo, ...data.groups];
+      const visible = data.groups;
       const off = new Set(data.disabledShopIds || []);
       const ids = data.groups.flatMap((g) =>
         g.shops.filter((s) => off.has(s.id)).map((s) => s.id),
@@ -565,7 +470,6 @@ export default function App() {
         disabledShopIds: ids,
         groups: data.groups,
         fav: data.fav,
-        demoRemoved: !!data.demoRemoved,
       });
       G(visible);
       F(data.fav);
@@ -583,9 +487,7 @@ export default function App() {
             (g) => g.id !== "demo" && !data.groups.some((a) => a.id === g.id),
           );
           const favorites = d.fav.filter(
-            (f) =>
-              (!data.demoRemoved || f.art == null) &&
-              !data.fav.some((a) => a.id === f.id),
+            (f) => f.art == null && !data.fav.some((a) => a.id === f.id),
           );
           if (missing.length || favorites.length)
             old({ groups: missing, fav: favorites });
@@ -695,7 +597,11 @@ export default function App() {
     );
   function edit(m) {
     trial.current++;
-    M(m.kind === "shop" ? { ...m, mode: modes[m.id] || "auto" } : m);
+    M(
+      m.kind === "shop"
+        ? { ...m, listMode: m.mode, mode: modes[m.id] || m.mode || "auto" }
+        : m,
+    );
     T(null);
   }
   function update(g) {
@@ -715,16 +621,9 @@ export default function App() {
     if (!term) return;
     if (saved) P(0);
     const n = uid();
-    const selectedShops =
-      target.id === "demo" ? [] : target.shops.filter(enabled);
+    const selectedShops = target.shops.filter(enabled);
     if (!model.start(n, target.id, term, saved, selectedShops)) return;
-    if (target.id === "demo")
-      patch(
-        n,
-        "rows",
-        rank(products, term).filter((p) => p.relevance.matched),
-      );
-    else {
+    {
       const allowed = await firefoxShops();
       setPaired(allowed);
       const queue = [...selectedShops];
@@ -962,13 +861,14 @@ export default function App() {
   function deleteGroup(id) {
     const next = groups.filter((g) => g.id !== id);
     G(next);
-    if (id === "demo") F((f) => f.filter((p) => p.art == null));
     if (id === gid) select(next[0]?.id || "");
     M(null);
   }
   async function save(e) {
     e.preventDefault();
-    let { kind, mode, ...m } = modal;
+    let { kind, mode, listMode, ...m } = modal;
+    if (listMode) m.mode = listMode;
+    else delete m.mode;
     if (saving) return;
     m.name = (m.name || "").trim();
     if (kind === "group" && !m.name) return;
@@ -1008,7 +908,8 @@ export default function App() {
       const shopId = m.id || uid();
       setModes((prev) => {
         const next = { ...prev };
-        if (mode === "browser" || mode === "http") next[shopId] = mode;
+        // Nur Abweichungen von der Vorgabe der Liste lokal merken.
+        if (mode && mode !== (listMode || "auto")) next[shopId] = mode;
         else delete next[shopId];
         return next;
       });
@@ -1091,7 +992,7 @@ export default function App() {
       <main>
         {page == 0 && (
           <section>
-            <img src="/board.svg" className="board" alt="" />
+            <img src="/hero.svg" className="heroArt" alt="" />
             <h1>Shops durchsuchen</h1>
             <p>Eine Suche für alle Shops deiner Gruppe.</p>
             {!groups.length ? (
@@ -1185,13 +1086,13 @@ export default function App() {
             model={model}
             groups={groups}
             add={() => {
-              select(gid, false, true);
+              select(gid);
               termField.current?.focus();
               setRecent(true);
             }}
           />
         )}
-        {(page === 3 || (page === 0 && gid && gid !== "demo")) && (
+        {(page === 3 || (page === 0 && gid)) && (
           <Watches
             api={api}
             groups={groups}
@@ -1205,42 +1106,40 @@ export default function App() {
         {ready && firefoxOn && (
           <span hidden id="shopscout-firefox">
             {JSON.stringify(
-              groups
-                .filter((g) => g.id !== "demo")
-                .flatMap((g) =>
-                  g.shops.map(
-                    ({
-                      id,
-                      name,
-                      url,
-                      path,
-                      card,
-                      title,
-                      price,
-                      link,
-                      emptySelector,
-                      brand,
-                      description,
-                      maxPages,
-                      nextSelector,
-                    }) => ({
-                      id,
-                      name,
-                      url,
-                      path,
-                      card,
-                      title,
-                      price,
-                      link,
-                      emptySelector,
-                      brand,
-                      description,
-                      maxPages,
-                      nextSelector,
-                      group: g.name,
-                    }),
-                  ),
+              groups.flatMap((g) =>
+                g.shops.map(
+                  ({
+                    id,
+                    name,
+                    url,
+                    path,
+                    card,
+                    title,
+                    price,
+                    link,
+                    emptySelector,
+                    brand,
+                    description,
+                    maxPages,
+                    nextSelector,
+                  }) => ({
+                    id,
+                    name,
+                    url,
+                    path,
+                    card,
+                    title,
+                    price,
+                    link,
+                    emptySelector,
+                    brand,
+                    description,
+                    maxPages,
+                    nextSelector,
+                    group: g.name,
+                  }),
                 ),
+              ),
             )}
           </span>
         )}
@@ -1252,7 +1151,7 @@ export default function App() {
             </div>
             {firefoxOn && <FirefoxPanel api={api} paired={paired} />}
             <Transfer
-              groups={groups.filter((g) => g.id !== "demo")}
+              groups={groups}
               request={transfer}
               legacy={legacy ? migrate : null}
             />
@@ -1261,34 +1160,15 @@ export default function App() {
                 <div className="bar">
                   <Folder />
                   <b>{g.name}</b>
-                  {g.id == "demo" ? (
-                    <>
-                      <small>Demo</small>
-                      <button
-                        onClick={() => {
-                          if (
-                            confirm(
-                              "Demo-Gruppe und gemerkte Demoartikel für alle Nutzer löschen?",
-                            )
-                          )
-                            deleteGroup("demo");
-                        }}
-                      >
-                        <Trash2 />
-                        Demo löschen
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      aria-label="Umbenennen"
-                      onClick={() => {
-                        select(g.id);
-                        edit({ kind: "group", id: g.id, name: g.name });
-                      }}
-                    >
-                      <Pencil />
-                    </button>
-                  )}
+                  <button
+                    aria-label="Umbenennen"
+                    onClick={() => {
+                      select(g.id);
+                      edit({ kind: "group", id: g.id, name: g.name });
+                    }}
+                  >
+                    <Pencil />
+                  </button>
                   <span style={{ flex: 1 }} />
                   <button
                     onClick={() => {
@@ -1299,18 +1179,19 @@ export default function App() {
                     <Search />
                     Suchen
                   </button>
-                  {g.id != "demo" && (
-                    <button
-                      onClick={() => {
-                        select(g.id);
-                        edit({ kind: "shop", term: "Deck" });
-                      }}
-                    >
-                      <Plus />
-                      Shop hinzufügen
-                    </button>
-                  )}
+                  <button
+                    onClick={() => {
+                      select(g.id);
+                      edit({ kind: "shop" });
+                    }}
+                  >
+                    <Plus />
+                    Shop hinzufügen
+                  </button>
                 </div>
+                {g.description && (
+                  <p className="groupDescription">{g.description}</p>
+                )}
                 {g.shops.map((s) => (
                   <div
                     key={s.id}
@@ -1318,10 +1199,7 @@ export default function App() {
                   >
                     <button
                       className="shopEntry"
-                      disabled={!!s.demo}
-                      aria-label={
-                        s.demo ? s.name : s.name + " prüfen und bearbeiten"
-                      }
+                      aria-label={s.name + " prüfen und bearbeiten"}
                       onClick={() => {
                         select(g.id);
                         edit({ ...s, kind: "shop" });
@@ -1335,29 +1213,28 @@ export default function App() {
                             {new URL(s.url).hostname.replace(/^www\./, "")}
                           </sub>
                         )}
+                        {s.summary && <small>{s.summary}</small>}
                       </span>
-                      {!s.demo && <ChevronRight />}
+                      <ChevronRight />
                     </button>
-                    {!s.demo && (
-                      <button
-                        type="button"
-                        className="shopToggle"
-                        role="switch"
-                        aria-label={s.name + " in " + g.name + " aktiv"}
-                        aria-checked={enabled(s)}
-                        onClick={() => {
-                          setDisabled((ids) =>
-                            ids.includes(s.id)
-                              ? ids.filter((id) => id !== s.id)
-                              : [...ids, s.id],
-                          );
-                          for (const t of model.tabs)
-                            if (t.filter === s.id) patch(t.id, "filter", "");
-                        }}
-                      >
-                        <span />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className="shopToggle"
+                      role="switch"
+                      aria-label={s.name + " in " + g.name + " aktiv"}
+                      aria-checked={enabled(s)}
+                      onClick={() => {
+                        setDisabled((ids) =>
+                          ids.includes(s.id)
+                            ? ids.filter((id) => id !== s.id)
+                            : [...ids, s.id],
+                        );
+                        for (const t of model.tabs)
+                          if (t.filter === s.id) patch(t.id, "filter", "");
+                      }}
+                    >
+                      <span />
+                    </button>
                   </div>
                 ))}
               </article>
@@ -1403,7 +1280,6 @@ export default function App() {
                     : ""}
                 </em>
               </h2>
-              {!page && gid == "demo" && <small>Demodaten</small>}
               <span style={{ flex: 1 }} />
               <div className="control">
                 <SlidersHorizontal />
@@ -1573,10 +1449,7 @@ export default function App() {
                     <div className="seller">
                       <i
                         style={{
-                          background:
-                            ["#242422", "#e35428", "#375eb3", "#328068"][
-                              p.art % 4
-                            ] || "#555",
+                          background: "#555",
                         }}
                       >
                         {p.shop[0]}
@@ -1593,7 +1466,7 @@ export default function App() {
                     >
                       <Heart fill={liked ? "coral" : "none"} />
                     </button>
-                    {p.url ? (
+                    {p.url && (
                       <a
                         href={p.url}
                         target="_blank"
@@ -1602,14 +1475,6 @@ export default function App() {
                       >
                         <ArrowUpRight />
                       </a>
-                    ) : (
-                      <button
-                        className="open"
-                        aria-label="Demoartikel ansehen"
-                        onClick={() => edit({ kind: "demo", p })}
-                      >
-                        <ArrowUpRight />
-                      </button>
                     )}
                   </div>
                 );
@@ -1674,18 +1539,7 @@ export default function App() {
               >
                 <X />
               </button>
-              {modal.p ? (
-                <>
-                  <h2>{modal.p.brand}</h2>
-                  <Thumb p={modal.p} />
-                  {modal.p.name} · {modal.p.price}
-                  <p>
-                    Beispielartikel ohne Shoplink. Lege unter „Shopgruppen“ eine
-                    eigene Gruppe für echte Suchergebnisse an.
-                  </p>
-                  {add}
-                </>
-              ) : (
+              {
                 <>
                   <h2>
                     {modal.kind == "shop" ? "Shop" : "Gruppe"}{" "}
@@ -2048,7 +1902,7 @@ export default function App() {
                     </button>
                   </div>
                 </>
-              )}
+              }
             </fieldset>
           </form>
         </div>

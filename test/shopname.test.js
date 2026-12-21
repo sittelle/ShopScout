@@ -37,22 +37,23 @@ test("Website-Name vor Organisation, keine Werbetitel", async () => {
     "skate.example",
   );
 });
-test("Demo-Löschung übersteht Neustart und ältere Clients, echte Gruppen und Favoriten bleiben", (t) => {
+test("Frühere Demo-Favoriten werden entfernt, echte Gruppen und Favoriten bleiben", (t) => {
   const dir = mkdtempSync(tmpdir() + "/shops-");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = dir + "/test.sqlite";
   let db = openStore(file);
-  const g = { id: "g1", name: "Skateshops", shops: [] };
-  const f = { id: "1", sid: "s1", name: "Deck", shop: "Eigener Shop" };
-  assert.equal(db.read().demoRemoved, false);
-  db.write({ rev: 0, groups: [g], fav: [f, { ...f, id: "p0", art: 0 }] });
-  db.write({ ...db.read(), demoRemoved: true });
+  const g = { id: "g1", name: "Shops", description: "Eigene Liste", shops: [] };
+  const f = { id: "1", sid: "s1", name: "Artikel", shop: "Eigener Shop" };
+  db.write({
+    rev: 0,
+    groups: [g],
+    fav: [f, { ...f, id: "p0", art: 0 }],
+    demoRemoved: true,
+  });
   db.close();
   db = openStore(file);
-  assert.equal(db.read().demoRemoved, true);
   assert.deepEqual(db.read().groups, [g]);
   assert.deepEqual(db.read().fav, [f]);
-  db.write({ groups: [], fav: [], rev: 2 });
-  assert.equal(db.read().demoRemoved, true);
+  assert.equal("demoRemoved" in db.read(), false);
   db.close();
 });

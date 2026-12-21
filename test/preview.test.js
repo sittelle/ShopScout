@@ -73,7 +73,6 @@ test(
               },
             ],
             fav: [],
-            demoRemoved: true,
           },
         });
       if (path === "/api/search")

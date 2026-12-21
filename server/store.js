@@ -3,11 +3,7 @@ import { detailCache } from "./details.js";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { check } from "./search.js";
-export const id = z
-  .string()
-  .min(1)
-  .max(128)
-  .refine((v) => v !== "demo");
+export const id = z.string().min(1).max(128);
 export const name = z.string().trim().min(1).max(150);
 export const url = z
   .string()
@@ -34,6 +30,10 @@ export const config = {
     .enum(["links", "scroll", "button"])
     .optional()
     .describe("Seitennavigation"),
+  mode: z
+    .enum(["auto", "http", "browser"])
+    .optional()
+    .describe("Abrufmodus (auto, http oder browser)"),
   path: optional.describe("Suchpfad mit {q}, etwa /search?q={q}"),
   emptySelector: optional.describe(
     "CSS-Selektor für eine Meldung, die nur bei null Treffern erscheint",
@@ -46,8 +46,14 @@ export const config = {
   link: optional.describe("CSS-Selektor des Links"),
   term: optional.describe("Testbegriff"),
 };
-const shop = z.object({ id, name, url, ...config });
-export const group = z.object({ id, name, shops: z.array(shop).max(100) });
+const text = (max) => z.string().trim().max(max).optional();
+const shop = z.object({ id, name, url, summary: text(1000), ...config });
+export const group = z.object({
+  id,
+  name,
+  description: text(2000),
+  shops: z.array(shop).max(100),
+});
 const favorite = z.object({
   id: z.string(),
   name: z.string(),
@@ -60,9 +66,8 @@ const favorite = z.object({
   img: url.optional(),
 });
 const schema = z.object({
-  browserModes: z.record(id, z.enum(["http", "browser"])),
+  browserModes: z.record(id, z.enum(["auto", "http", "browser"])),
   disabledShopIds: z.array(id).max(20000),
-  demoRemoved: z.boolean().default(false),
   groups: z.array(group).max(200),
   fav: z.array(favorite).max(5000),
 });
@@ -75,7 +80,6 @@ export function openStore(file) {
     return {
       browserModes: {},
       disabledShopIds: [],
-      demoRemoved: false,
       ...JSON.parse(row.value),
       rev: row.rev,
     };
@@ -86,7 +90,6 @@ export function openStore(file) {
         ...data,
         browserModes: data.browserModes ?? current.browserModes,
         disabledShopIds: data.disabledShopIds ?? current.disabledShopIds,
-        demoRemoved: current.demoRemoved || data.demoRemoved,
       }),
       ids = [...v.groups, ...v.groups.flatMap((g) => g.shops)].map((i) => i.id);
     if (new Set(ids).size !== ids.length) throw Error("Doppelte ID");
@@ -97,7 +100,8 @@ export function openStore(file) {
     v.disabledShopIds = [...new Set(v.disabledShopIds)].filter((id) =>
       shopIds.has(id),
     );
-    if (v.demoRemoved) v.fav = v.fav.filter((f) => f.art == null);
+    // Gemerkte Artikel der früheren Demo-Gruppe haben keinen Shoplink.
+    v.fav = v.fav.filter((f) => f.art == null);
     let body = JSON.stringify(v);
     if (Buffer.byteLength(body) > 4000000)
       throw Error("Speicherlimit erreicht");

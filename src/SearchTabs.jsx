@@ -34,9 +34,9 @@ function restore() {
   return { tabs: [], history: [], active: "" };
 }
 
-export function useSearchTabs(ready, groups, demoRows, cancel) {
+export function useSearchTabs(ready, groups, cancel) {
   const [data, setData] = useState(restore);
-  const [draft, setDraft] = useState(() => empty("demo"));
+  const [draft, setDraft] = useState(() => empty(""));
   const [q, Q] = useState("");
   const [limited, setLimited] = useState(false);
   const live = useRef(new Set()),
@@ -56,17 +56,14 @@ export function useSearchTabs(ready, groups, demoRows, cancel) {
         tabs: d.tabs.map((t) => (t.id === id ? apply(t) : t)),
       }));
   };
-  function select(gid, initial = false, blank = false) {
-    const demo = gid === "demo" && !blank;
+  function select(gid, initial = false) {
     setDraft({
-      ...empty(gid, demo ? demoRows : [], {
-        allWords: current.facets.allWords,
-      }),
-      submitted: demo ? "Deck" : "",
+      ...empty(gid, [], { allWords: current.facets.allWords }),
+      submitted: "",
     });
     const saved = initial && tabs.find((t) => t.id === active && t.gid === gid);
     if (!saved) setData((d) => ({ ...d, active: "" }));
-    Q(saved ? saved.submitted : demo ? "Deck" : "");
+    Q(saved ? saved.submitted : "");
   }
   function activate(tab) {
     setData((d) => ({ ...d, active: tab.id }));
