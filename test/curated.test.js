@@ -374,3 +374,14 @@ test("doodah: vollständige Nulltreffer von Teiltreffern unterscheiden", async (
   assert.equal(found.items[0].price, "CHF 69.00");
   assert.match(found.items[0].url, /emerica-romero/);
 });
+
+test("Boardjunkies: nachgeladene Produktkarte auswerten", async () => {
+  const board = shop("boardjunkies.de");
+  assert.equal(board.lazySelector, ".ajax-article");
+  const html =
+    '<div class="ajax-article"><div class="OverviewContainer"><div class="OverviewImage"><a href="/index.php/de/detailansicht/etnies-schuh-marana__29379"><img src="/image.jpg" alt="Etnies Schuh Marana"></a></div><div class="OverviewArtikelName"><a class="ArtikelLink" href="/index.php/de/detailansicht/etnies-schuh-marana__29379">Etnies Schuh Marana</a></div><div class="PreisNormal">100,00 €</div></div></div>';
+  const r = await search(board, "Etnies Marana", fixture(html));
+  assert.equal(r.items.length, 1);
+  assert.equal(r.items[0].name, "Etnies Schuh Marana");
+  assert.equal(r.items[0].price, "100,00 €");
+});

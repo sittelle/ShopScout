@@ -1746,6 +1746,11 @@ export default function App() {
                           "Link zur nächsten Seite (CSS)",
                           'a[rel="next"]',
                         )}
+                        {field(
+                          "lazySelector",
+                          "Produktbereiche zum Nachladen (CSS, Browser)",
+                          ".ajax-article",
+                        )}
                         {field("card", "Produktkarte", ".product")}
                         {field(
                           "emptySelector",

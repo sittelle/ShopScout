@@ -47,6 +47,10 @@ Optionale Umgebungsvariablen am Container:
 | `SHOPSCOUT_HEADLESS=1` | Chromium ohne virtuellen Bildschirm starten |
 | `SHOPSCOUT_FIREFOX=1` | Zurückgenommene Firefox-Erweiterung wieder einblenden |
 
+## Verzögert geladene Produktkarten
+
+Unter **Shop bearbeiten → Manuelle Konfiguration** kann ein CSS-Selektor für Produktbereiche zum Nachladen angegeben werden. Chromium scrollt diese Bereiche nacheinander ins Sichtfeld und wartet auf die Nachladung. Pro Seite werden höchstens 40 Bereiche berücksichtigt; bei mehr Bereichen wird das Ergebnis als unvollständig markiert. Diese Option gilt für die Server-Browsersuche und benötigt den Suchmodus Automatisch oder Browser.
+
 ## Container-Voraussetzungen
 
 - Chromium startet mit Sandbox. Blockiert der Docker-Host sie, das [seccomp-Profil von Playwright](https://github.com/microsoft/playwright/blob/main/utils/docker/seccomp_profile.json) lokal speichern und per `security_opt: ["seccomp=./seccomp_profile.json"]` einbinden.

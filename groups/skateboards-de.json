@@ -87,7 +87,12 @@
           "mode": "browser",
           "path": "/index.php/de/artikelsuche?SEND%5Btype%5D=ProdSearch&ProdSearch=1&Search_free={q}",
           "pagination": "links",
-          "maxPages": 3
+          "maxPages": 3,
+          "lazySelector": ".ajax-article",
+          "card": ".OverviewContainer",
+          "title": ".OverviewArtikelName",
+          "price": ".PreisNormal",
+          "link": "a.ArtikelLink"
         },
         {
           "id": "de-boardshop-freiburg",
