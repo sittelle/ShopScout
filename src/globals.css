@@ -971,10 +971,11 @@ body:has(.shade, dialog[open]) {
   border: 0;
   border-radius: 18px;
   padding: 12px;
-  /* Bild im Format 4:3 (1024×768); Breite so wählen, dass es samt Bedienelementen in die Höhe passt. */
-  width: min(96vw, calc((100dvh - 350px) * 4 / 3 + 24px), 1100px);
-  min-width: min(340px, 96vw);
-  max-height: 98dvh;
+  box-sizing: border-box;
+  width: calc(100vw - 24px);
+  height: calc(100dvh - 24px);
+  max-width: none;
+  max-height: none;
   color: inherit;
   overscroll-behavior: contain;
 }
@@ -983,9 +984,10 @@ body:has(.shade, dialog[open]) {
 }
 .browserDialog img {
   display: block;
-  width: 100%;
+  /* Das Livebild bleibt unverzerrt und nutzt die verfügbare Höhe. */
+  width: min(100%, max(200px, calc((100dvh - 240px) * 4 / 3)));
   height: auto;
-  margin: 6px 0;
+  margin: 6px auto;
   border-radius: 6px;
   box-shadow: 0 0 0 1px #0002;
   touch-action: none;
