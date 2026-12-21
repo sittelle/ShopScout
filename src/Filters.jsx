@@ -1,3 +1,4 @@
+import { useDismiss } from "./useDismiss.js";
 import React, { useState } from "react";
 import { SlidersHorizontal, ChevronDown, Search, X } from "lucide-react";
 import { fields, options } from "../shared/filters.js";
@@ -13,6 +14,7 @@ export default function Filters({
   setHidden,
 }) {
   const [open, toggle] = useState(false);
+  const dismiss = useDismiss(open, toggle);
   const update = (patch) => set({ ...f, ...patch });
   const count =
     Object.entries(f).filter(
@@ -37,6 +39,7 @@ export default function Filters({
       <div className="filterline">
         <button
           className="control"
+          ref={dismiss.trigger}
           aria-expanded={open}
           aria-controls="attributes"
           onClick={() => toggle(!open)}
@@ -78,7 +81,7 @@ export default function Filters({
           </button>
         )}
       </div>
-      <div id="attributes" hidden={!open}>
+      <div id="attributes" ref={dismiss.panel} hidden={!open}>
         {open && (
           <>
             {shops.length > 1 && (

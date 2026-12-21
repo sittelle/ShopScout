@@ -1,3 +1,4 @@
+import { useDismiss } from "./useDismiss.js";
 import FirefoxPanel from "./FirefoxPanel.jsx";
 import {
   useSearchTabs,
@@ -404,6 +405,8 @@ export default function App() {
     [firefoxOn, setFirefox] = state(false),
     [ready, A] = state(false),
     trial = useRef(0);
+  const shopDismiss = useDismiss(picking, setPicking);
+  const recentDismiss = useDismiss(showRecent, setRecent);
   useEffect(() => {
     if (!ready) return;
     const refresh = async () => setPaired(await firefoxShops());
@@ -1075,7 +1078,7 @@ export default function App() {
                   </select>
                   <ChevronDown />
                 </div>
-                <div className="term">
+                <div className="term" ref={recentDismiss.trigger}>
                   <Search />
                   <input
                     required
@@ -1117,6 +1120,7 @@ export default function App() {
                 </button>
                 <Suggestions
                   model={model}
+                  containerRef={recentDismiss.panel}
                   show={showRecent}
                   pick={(term) => {
                     Q(term);
@@ -1131,6 +1135,7 @@ export default function App() {
                 <button
                   type="button"
                   className="control"
+                  ref={shopDismiss.trigger}
                   aria-expanded={picking}
                   aria-controls="shopPick"
                   onClick={() => setPicking(!picking)}
@@ -1141,7 +1146,7 @@ export default function App() {
                     : pickedCount + " von " + pickable.length + " Shops"}
                   <ChevronDown />
                 </button>
-                <div id="shopPick" hidden={!picking}>
+                <div id="shopPick" ref={shopDismiss.panel} hidden={!picking}>
                   <div className="values">
                     {pickable.map((s) => (
                       <button

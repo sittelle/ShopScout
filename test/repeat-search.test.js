@@ -110,12 +110,37 @@ test(
       });
     });
     await page.goto("https://app.example/");
+    const picker = page.locator(".shopPick > button");
+    await picker.tap();
+    assert.equal(await picker.getAttribute("aria-expanded"), "true");
+    await page
+      .locator("#shopPick")
+      .getByRole("button", { name: "one", exact: true })
+      .tap();
+    assert.equal(await picker.getAttribute("aria-expanded"), "true");
+    await page
+      .locator("#shopPick")
+      .getByRole("button", { name: "Alle auswählen" })
+      .tap();
+    assert.equal(await picker.getAttribute("aria-expanded"), "true");
+    await page.locator("h1").tap();
+    assert.equal(await picker.getAttribute("aria-expanded"), "false");
+    await picker.tap();
+    await page.keyboard.press("Escape");
+    assert.equal(await picker.getAttribute("aria-expanded"), "false");
     const input = page.locator(".term input"),
       button = page.locator("form.search button.primary");
     const row = (q) => page.locator("article").getByText(q, { exact: true });
     await input.fill("Spitfire");
     await button.tap();
     await row("Spitfire").first().waitFor();
+    const filters = page.getByRole("button", { name: /^Filter/ });
+    await filters.tap();
+    assert.equal(await filters.getAttribute("aria-expanded"), "true");
+    await page.locator("#attributes .hint").tap();
+    assert.equal(await filters.getAttribute("aria-expanded"), "true");
+    await page.locator("h1").tap();
+    assert.equal(await filters.getAttribute("aria-expanded"), "false");
     await secondRequest;
     const progress = page.getByLabel("Suchfortschritt");
     await progress.getByText("Wird durchsucht …").waitFor();
@@ -211,6 +236,19 @@ test(
     );
     await page.getByLabel("bones aus Verlauf entfernen").tap();
     await page.reload();
+    await input.tap();
+    assert.equal(await suggestions.locator("span").count(), 2);
+    await page.locator("h1").tap();
+    assert.equal(await suggestions.count(), 0);
+    await input.tap();
+    assert.equal(await suggestions.locator("span").count(), 2);
+    await suggestions.locator("button").first().focus();
+    await page.keyboard.press("Escape");
+    assert.equal(await suggestions.count(), 0);
+    assert.equal(
+      await input.evaluate((el) => document.activeElement === el),
+      true,
+    );
     await input.tap();
     assert.equal(await suggestions.locator("span").count(), 2);
     assert.equal(await page.locator(".searchTab").count(), 2);

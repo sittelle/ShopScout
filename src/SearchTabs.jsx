@@ -296,7 +296,7 @@ export function SearchTabs({ model, groups, add }) {
   );
 }
 
-export function Suggestions({ model, show, pick }) {
+export function Suggestions({ model, show, pick, containerRef }) {
   if (!show) return null;
   const term = normalized(model.q);
   const recent = model.history.filter(
@@ -307,7 +307,12 @@ export function Suggestions({ model, show, pick }) {
   );
   if (!recent.length) return null;
   return (
-    <div className="recentTerms" role="group" aria-label="Letzte Suchanfragen">
+    <div
+      ref={containerRef}
+      className="recentTerms"
+      role="group"
+      aria-label="Letzte Suchanfragen"
+    >
       {recent.map((v) => (
         <div key={v}>
           <button
