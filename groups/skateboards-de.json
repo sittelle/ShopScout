@@ -68,6 +68,20 @@
           "path": "/index.php/de/artikelsuche?SEND%5Btype%5D=ProdSearch&ProdSearch=1&Search_free={q}"
         },
         {
+          "id": "de-boardshop-freiburg",
+          "name": "Boardshop Freiburg",
+          "url": "https://www.boardshop.de/",
+          "term": "Spitfire",
+          "path": "/Suche/?q={q}",
+          "card": ".tab-pane.active .product-details",
+          "title": ".product-title",
+          "link": ".product-title a[href]",
+          "brand": ".product-manufacturer",
+          "price": ".product-price",
+          "emptySelector": ".tab-pane.active .cmsmessage.alert-danger",
+          "nextSelector": ".tab-pane.active .page-item:last-child a.page-link"
+        },
+        {
           "id": "de-bonkers-shop",
           "name": "BONKERS",
           "url": "https://bonkers-shop.com/",
@@ -108,6 +122,19 @@
           "url": "https://www.der-rollenshop.de/",
           "term": "Skateboard",
           "path": "/search/?qs={q}"
+        },
+        {
+          "id": "de-epoxy",
+          "name": "Epoxy",
+          "url": "https://www.epoxy-shop.de/",
+          "term": "Skateboard",
+          "path": "/search?query={q}",
+          "card": ".product-list .cmp-product-thumb",
+          "title": ".thumb-title",
+          "link": "a[href]",
+          "price": ".prices .price",
+          "emptySelector": "#page-body .content-page-wrap .category-title h1",
+          "nextSelector": "a.page-link[aria-label=\"Zur nächsten Seite\"]"
         },
         {
           "id": "de-feedmysoul",

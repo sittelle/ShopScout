@@ -207,3 +207,48 @@ test("SUBVERT und automatisch erkannte qs-Formulare verwenden den vollständigen
     assert.equal(urls.length, path ? 1 : 2);
   }
 });
+test("Epoxy ordnet Preis und Bild nur der verlinkten Variante zu", async () => {
+  const product = (id) =>
+    `<category-item item-data-ref="ref"><div class="cmp-product-thumb"><a class="thumb-title" href="/gx1000_12605143_${id}">GX1000 Skateboard Deck Birds</a></div></category-item>`;
+  const r = await search(
+    shop("epoxy-shop.de"),
+    "Skateboard",
+    fixture(`
+    <div class="product-list">${product(368466)}${product(368467)}</div>
+    <script type="application/json" id="ref">{"item":{"id":12605143},"variation":{"id":368466},"prices":{"default":{"price":{"formatted":"89,95 €"}}},"images":{"all":[{"urlPreview":"/deck.jpg"}]}}</script>`),
+  );
+  assert.equal(r.items.length, 2);
+  assert.equal(r.items[0].price, "89,95 €");
+  assert.equal(r.items[0].img, "https://www.epoxy-shop.de/deck.jpg");
+  assert.ok(!r.items[1].price);
+  const empty = await search(
+    shop("epoxy-shop.de"),
+    "qxzv98716432",
+    fixture(
+      '<div id="page-body"><div class="content-page-wrap"><div class="category-title"><h1>SORRY</h1></div></div></div>',
+    ),
+  );
+  assert.equal(empty.empty, true);
+});
+test("Boardshop Freiburg wertet nur die aktive Trefferliste aus", async () => {
+  const board = shop("boardshop.de");
+  const card =
+    '<div class="product-details"><div class="product-title"><a href="/rollen/">Spitfire Rollen</a></div><div class="product-price"><del>79,99 €</del><span class="retail-price">69,99 €</span></div></div>';
+  const r = await search(
+    board,
+    "Spitfire",
+    fixture(
+      `<div class="tab-pane active">${card}</div>${card.replace("/rollen/", "/andere/")}`,
+    ),
+  );
+  assert.equal(r.items.length, 1);
+  assert.equal(r.items[0].price, "69,99 €");
+  const empty = await search(
+    board,
+    "qxzv98716432",
+    fixture(
+      `<div class="tab-pane active"><div class="cmsmessage alert-danger">Es wurden keine Produkte gefunden</div></div>${card}`,
+    ),
+  );
+  assert.equal(empty.empty, true);
+});

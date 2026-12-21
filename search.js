@@ -357,7 +357,26 @@ function blackSheepPrices($) {
   }
   return values;
 }
+function epoxyData($) {
+  const data = new Map();
+  $('script[type="application/json"][id]').each((_, el) => {
+    try {
+      const v = JSON.parse($(el).text());
+      if (v?.variation?.id && v.item?.id) data.set($(el).attr("id"), v);
+    } catch {}
+  });
+  return (card, href) => {
+    const v = data.get(card.closest("category-item").attr("item-data-ref"));
+    if (
+      !v ||
+      !href?.split(/[?#]/)[0].endsWith(`_${v.item.id}_${v.variation.id}`)
+    )
+      return;
+    return v;
+  };
+}
 function parse($, s, u, q, path, analyze) {
+  const epoxy = host(u) === "epoxy-shop.de" ? epoxyData($) : null;
   let rows = [],
     json = [];
   const native =
@@ -417,6 +436,7 @@ function parse($, s, u, q, path, analyze) {
         if (!s.price && amounts.length) p = amounts.last();
         if (!s.price && !currencyText(c) && !p.length) return;
       }
+      const product = epoxy?.(c, a.attr("href"));
       rows.push({
         meta: {
           ...micro(c),
@@ -433,6 +453,7 @@ function parse($, s, u, q, path, analyze) {
         price:
           (p.length ? currencyText(p) : "") ||
           p.attr("content") ||
+          product?.prices?.default?.price?.formatted ||
           (s.price ? p.text() : currencyText(c) || p.text()),
         link: a.attr("href"),
         label: a.attr("title"),
@@ -442,7 +463,8 @@ function parse($, s, u, q, path, analyze) {
           img.attr("data-original") ||
           img.attr("data-lazy-src") ||
           img.attr("data-srcset")?.split(" ")[0] ||
-          img.attr("src"),
+          img.attr("src") ||
+          product?.images?.all?.[0]?.urlPreview,
         alt: img.attr("alt"),
       });
     });

@@ -1,6 +1,6 @@
 # Skateboards Europa 🛹
 
-66 Onlineshops aus zehn europäischen Ländern. Bei Skateshop Bremen ist das Skateboard-Sortiment noch unbestätigt. Die verlinkten Shopseiten sind auf Deutsch oder Englisch verfügbar. Die Auswahl umfasst spezialisierte Skateshops und Händler mit eigener Skateboard-Abteilung. Stand 20. Dezember 2026.
+68 Onlineshops aus zehn europäischen Ländern. Bei Skateshop Bremen ist das Skateboard-Sortiment noch unbestätigt. Die verlinkten Shopseiten sind auf Deutsch oder Englisch verfügbar. Die Auswahl umfasst spezialisierte Skateshops und Händler mit eigener Skateboard-Abteilung. Stand 21. Dezember 2026.
 
 ## Standardquelle
 
@@ -30,12 +30,14 @@ Der Import legt eine neue Gruppe an. Wer schon eine eigene Gruppe hat, kann dies
 | [Blackout](https://www.blackout-shop.de/) | [Schwabmünchen](https://www.blackout-shop.de/informationen-impressum) | [Komplettboards](https://www.blackout-shop.de/skateboard-komplettdecks) |
 | [Blowout Skateshop](https://blowoutshop.de/) | [Würzburg](https://blowoutshop.de/policies/legal-notice) | [Decks](https://blowoutshop.de/collections/skateboard-decks) |
 | [Boardjunkies](https://www.boardjunkies.de/) | [Braunschweig](https://www.boardjunkies.de/index.php/de/impressum) | [Komplettboards](https://www.boardjunkies.de/index.php/de/katalog/skateboarding/skateboard/skateboard-komplett) |
+| [Boardshop Freiburg](https://www.boardshop.de/) | [Freiburg](https://www.boardshop.de/Impressum/) | [Decks](https://www.boardshop.de/Produkte/Skateboard/Decks/) |
 | [BONKERS](https://bonkers-shop.com/) | [Frankfurt am Main](https://bonkers-shop.com/policies/legal-notice) | [Decks](https://bonkers-shop.com/products/edglrd-dmn-deck-8-5) |
 | [Bretterbude Skateshop](https://bretterbude-skateshop.de/) | [Erlangen](https://bretterbude-skateshop.de/policies/legal-notice) | [Decks](https://bretterbude-skateshop.de/collections/skateboard-deck) |
 | [Brettlhupfer Skateshop](https://www.brettlhupfer-skateshop.de/) | [Lohr am Main](https://www.brettlhupfer-skateshop.de/policies/legal-notice) | [Decks](https://www.brettlhupfer-skateshop.de/collections/skateboard-decks) |
 | [Brettwerk](https://www.brettwerk.com/) | [Frankfurt am Main](https://www.brettwerk.com/Impressum) | [Deck](https://www.brettwerk.com/MOB-Skateboards-Rise-Deck-80) |
 | [Concretewave](https://www.concretewave.de/) | [Köln](https://www.concretewave.de/Impressum) | [Komplettboards](https://www.concretewave.de/komplett-skateboards) |
 | [Der Rollenshop](https://www.der-rollenshop.de/) | [Bielefeld](https://www.der-rollenshop.de/Impressum) | [Komplettboards](https://www.der-rollenshop.de/Skateboards-Komplettboards?ed=1) |
+| [Epoxy](https://www.epoxy-shop.de/) | [Deggendorf](https://www.epoxy-shop.de/impressum) | [Decks](https://www.epoxy-shop.de/men/hardware/skateboard/skateboard-decks/decks) |
 | [Feed My Soul](https://feedmysoul.de/) | [Dresden](https://feedmysoul.de/Impressum/) | [Deck](https://feedmysoul.de/gelato-skateboards-deck-rainbow-8.125-8.125/) |
 | [First Skateshop](https://firstskateshop.com/) | [Berlin](https://firstskateshop.com/pages/impressum) | [Decks](https://firstskateshop.com/de-eu/collections/decks/products/fast-classics-deck) |
 | [HW-Shapes](https://www.hw-shapes.de/) | [Rostock](https://www.hw-shapes.de/Impressum) | [Decks](https://www.hw-shapes.de/Decks) |

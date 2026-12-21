@@ -4,6 +4,11 @@ ShopScout 1.7.1 konnte bei 58 von 69 Shops mindestens ein Angebot mit Namen, HTT
 
 Die Zahlen beziehen sich auf die mit der neuen Konfiguration erneut ausgewerteten Seiten, nicht auf den gesamten Bestand oder die Relevanz jedes Artikels. Pro Suchbegriff ist die Zahl der auswertbaren Angebote angegeben. „Leer“ bedeutet, dass der Shop eine Leermeldung lieferte. „0 erkannt“ bedeutet, dass weder Angebote noch eine eindeutige Leermeldung erkannt wurden. Der Browsertest verwendete teils längere Wartezeiten als die App. Weitere Browserprüfungen wurden wegen eines externen IP-Prüfdienstes gestoppt.
 
+## Nachtrag vom 21. Dezember 2026
+
+- Boardshop Freiburg zeigte im Browser für `Spitfire` 58 Treffer, davon 15 auf der ersten Seite. Bei `qxzv98716432` erschien die Leermeldung im aktiven Tab. Der direkte HTTP-Abruf lieferte bei der Prüfung Status 403.
+- Epoxy lieferte für `Skateboard` und `Deck` jeweils 20 auslesbare Angebote mit Preis auf der ersten Seite. ShopScout ordnet die eingebetteten Produktdaten über die Referenz der Produktkarte sowie Artikel- und Varianten-ID zu. Die Kontrollsuche `qxzv98716432` wurde als leer erkannt.
+
 ## Empfehlungen und echte Treffer
 
 - ARROW & BEAST meldete für `spitfire 97a 54mm` null Ergebnisse, zeigte aber 16 auslesbare Empfehlungen. Seitentitel und Leermeldung haben nun Vorrang. Für `UNLESS` meldete der Shop 33 Treffer, davon waren 22 auf der geladenen Seite auslesbar.
