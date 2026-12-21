@@ -243,12 +243,12 @@ export async function search(s, q, read = page, analyze = false) {
     )
       return { items: [], path, empty: true, explicitZero: true };
     const explicitNotice = $(
-      ".alert-info,.alert-warning,.Notification,.category-search.empty-list,.h3,h4,span,p,.mt-5",
+      ".alert-info,.alert-warning,.Notification,.category-search.empty-list,h1,.h3,h4,span,p,.mt-5",
     )
       .filter(visible)
       .toArray()
       .some((el) =>
-        /^(?:(?:x )?leider wurde zu (?:ihrem|deinem) suchbegriff nichts gefunden|(?:deine|ihre|die) suche (?:nach .{1,250} )?ergab (?:leider )?keine (?:genauen )?treffer|kein produkt entspricht deiner suche|kein ergebnis\s*:|your search did not return any products|your search request .{1,300} did not match any products\.|no products available yet|es gibt keine produkte\.|keine produkte gefunden$|keine ergebnisse[!.]?$)/i.test(
+        /^(?:(?:x )?leider wurde zu (?:ihrem|deinem) suchbegriff nichts gefunden|(?:deine|ihre|die) suche (?:nach .{1,250} )?ergab (?:leider )?keine (?:genauen )?treffer|kein produkt entspricht deiner suche|kein ergebnis\s*:|your search did not return any products|your search request .{1,300} did not match any products\.|no products available yet|es gibt keine produkte\.|keine produkte gefunden$|keine ergebnisse[!.]?$|0\s+artikel\s+mit\s+.{1,300}\s+gefunden[.!]?$)/i.test(
           $(el).text().trim().replace(/\s+/g, " "),
         ),
       );
