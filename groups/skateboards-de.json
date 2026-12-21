@@ -56,17 +56,6 @@
           "card": ".card-wrapper:has(a[href*=\"/products/\"]):has(.price)"
         },
         {
-          "id": "de-blackheavenshop",
-          "name": "Black Heaven Skateshop",
-          "url": "https://blackheavenshop.com/",
-          "summary": "Münster, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: keine Produktkarten erkannt, Selektoren fehlen, offen.",
-          "term": "Skateboard",
-          "mode": "http",
-          "path": "/search/?suchausdruck={q}",
-          "pagination": "links",
-          "maxPages": 3
-        },
-        {
           "id": "de-blackout-shop",
           "name": "Blackout",
           "url": "https://www.blackout-shop.de/",
@@ -451,17 +440,6 @@
           "price": "span.whitespace-nowrap:has(.uppercase)"
         },
         {
-          "id": "de-skatecorner",
-          "name": "Skatecorner",
-          "url": "https://skatecorner.de/",
-          "summary": "Mülheim an der Ruhr, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: Zugriff verweigert (HTTP 403), offen.",
-          "term": "Skateboard",
-          "mode": "browser",
-          "path": "/?post_type=product&s={q}",
-          "pagination": "links",
-          "maxPages": 3
-        },
-        {
           "id": "de-skatedeluxe",
           "name": "skatedeluxe",
           "url": "https://www.skatedeluxe.com/de",
@@ -766,19 +744,9 @@
           "maxPages": 3
         },
         {
-          "id": "gb-native",
-          "name": "Native Skate Store",
-          "url": "https://www.nativeskatestore.co.uk/",
-          "summary": "Newcastle upon Tyne, Vereinigtes Königreich. Sortiment: Skateboards. Shopversion: Englisch. Prüfung 21.12.2026: Sicherheitsprüfung, im Livebild lösbar. Suchpfad unbekannt, da die Startseite eine Sicherheitsprüfung zeigt.",
-          "term": "Skateboard",
-          "mode": "browser",
-          "pagination": "links",
-          "maxPages": 3
-        },
-        {
           "id": "gb-route-one",
           "name": "Route One",
-          "url": "https://www.routeone.co.uk/",
+          "url": "https://www.routeone.eu/",
           "summary": "Badminton, Vereinigtes Königreich. Sortiment: Skateboards. Shopversion: Englisch. Prüfung 21.12.2026: keine Produktkarten erkannt, Chromium leitet auf fremde Domain um, offen.",
           "term": "Skateboard",
           "mode": "http",
