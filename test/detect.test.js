@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { load } from "cheerio";
-import { search } from "./search.js";
-import { withRules } from "./rules.js";
+import { search } from "../server/search.js";
+import { withRules } from "../server/rules.js";
 const read = (html) => async (u) => [u, load(html)];
 const url = "https://shop.example/";
 const pro =

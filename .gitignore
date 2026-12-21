@@ -1,6 +1,34 @@
-node_modules
-dist
-.env
+# Dependencies and generated output
+node_modules/
+dist/
 *.log
 
+# Local configuration and application data
+.env
+.env.*
+!.env.example
+compose.override.yaml
+compose.override.yml
 data/
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+
+# Credentials and private keys
+*.pem
+*.key
+*.p12
+*.pfx
+.npmrc
+.envrc
+.aws/
+.ssh/
+token
+
+# Local editor and OS files
+.vscode/
+.idea/
+.DS_Store

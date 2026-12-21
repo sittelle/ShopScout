@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createPacer, traffic } from "./pacing.js";
-import { page } from "./search.js";
-import { detailCache } from "./details.js";
+import { createPacer, traffic } from "../server/pacing.js";
+import { page } from "../server/search.js";
+import { detailCache } from "../server/details.js";
 import { DatabaseSync } from "node:sqlite";
 import https from "node:https";
 import { PassThrough } from "node:stream";

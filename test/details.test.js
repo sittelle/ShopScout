@@ -2,13 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { load } from "cheerio";
-import { extract } from "./metadata.js";
-import { detailCache } from "./details.js";
-import { gtin, comparisons, enrich, amount } from "./offers.js";
-import { rank } from "./rank.js";
+import { extract } from "../server/metadata.js";
+import { detailCache } from "../server/details.js";
+import { gtin, comparisons, enrich, amount } from "../shared/offers.js";
+import { rank } from "../shared/rank.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { makeServer } from "./mcp.js";
+import { makeServer } from "../server/mcp.js";
 const url = new URL("https://shop.example/deck");
 const product = {
   "@type": "Product",

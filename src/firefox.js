@@ -1,4 +1,4 @@
-import { rank } from "../rank.js";
+import { rank } from "../shared/rank.js";
 
 const channel = "shopscout-request-1";
 function message(

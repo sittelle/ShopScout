@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
-import { rank } from "./rank.js";
+import { rank } from "../shared/rank.js";
 
 test(
   "Mobile: isolate in-flight searches, restore tabs and filters, deduplicate history",

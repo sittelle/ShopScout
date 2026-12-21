@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { load } from "cheerio";
-import { search } from "./search.js";
-import { advice } from "./advice.js";
+import { search } from "../server/search.js";
+import { advice } from "../server/advice.js";
 const shop = { url: "https://shop.example/", path: "/search?q={q}" };
 const card = (url, title = "Deck") =>
   '<div class="product"><a href="' +

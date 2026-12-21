@@ -8,8 +8,8 @@ import {
   packageName,
   version,
   release,
-} from "./firefox-package.js";
-import { localMode } from "./src/firefox.js";
+} from "../server/firefox-package.js";
+import { localMode } from "../src/firefox.js";
 const app = "https://app.example";
 const shop = {
   name: "Boards",

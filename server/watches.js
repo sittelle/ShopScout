@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { matches, fields, label } from "./filters.js";
-import { rank } from "./rank.js";
-import { amount, enrich } from "./offers.js";
+import { matches, fields, label } from "../shared/filters.js";
+import { rank } from "../shared/rank.js";
+import { amount, enrich } from "../shared/offers.js";
 import { check } from "./search.js";
 
 const text = z.string().trim().max(512);

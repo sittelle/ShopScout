@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openStore } from "./store.js";
-import { watches } from "./watches.js";
+import { openStore } from "../server/store.js";
+import { watches } from "../server/watches.js";
 function fixture(t) {
   const store = openStore(":memory:");
   t.after(() => store.close());
@@ -121,7 +121,7 @@ test("Deaktivierung überspringt nur diesen Eintrag und erhält den Vergleichsst
   assert.equal((await service.request({ action: "count" })).unread, 1);
 });
 test("Preisänderung auf Seite 2 wird genau einmal gemeldet", async (t) => {
-  const { search } = await import("./search.js"),
+  const { search } = await import("../server/search.js"),
     { load } = await import("cheerio");
   const { store } = fixture(t);
   let price = 39;

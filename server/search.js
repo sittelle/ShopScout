@@ -11,9 +11,9 @@ import {
   infer,
 } from "./detect.js";
 import { render } from "./render.js";
-import { amount } from "./offers.js";
+import { amount } from "../shared/offers.js";
 import { micro, product } from "./metadata.js";
-import { rank } from "./rank.js";
+import { rank } from "../shared/rank.js";
 import { load } from "cheerio";
 import https from "node:https";
 import { check, lookup, shopAgent } from "./network.js";

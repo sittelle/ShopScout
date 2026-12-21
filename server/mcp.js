@@ -1,7 +1,7 @@
 import { resolveName } from "./shopname.js";
-import { matches } from "./filters.js";
-import { comparisons, enrich } from "./offers.js";
-import { compare, rank } from "./rank.js";
+import { matches } from "../shared/filters.js";
+import { comparisons, enrich } from "../shared/offers.js";
+import { compare, rank } from "../shared/rank.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";

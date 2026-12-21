@@ -1,5 +1,5 @@
 import { check } from "./network.js";
-import { rank } from "./rank.js";
+import { rank } from "../shared/rank.js";
 
 const domain = (u) => u.hostname.replace(/^www\./, "");
 const selectors =

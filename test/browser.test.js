@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openStore } from "./store.js";
-import { browserService, firstParty, launch } from "./browser.js";
-import { resolveTarget, proxyConfig } from "./network.js";
+import { openStore } from "../server/store.js";
+import { browserService, firstParty, launch } from "../server/browser.js";
+import { resolveTarget, proxyConfig } from "../server/network.js";
 import { load } from "cheerio";
 import { existsSync } from "node:fs";
 
@@ -240,7 +240,7 @@ test("HTTP- und SOCKS5-Proxy erhalten nur geprüfte Ziel-IPs", async (t) => {
   const { default: http } = await import("node:http");
   const { default: net } = await import("node:net");
   const { once } = await import("node:events");
-  const { tunnel } = await import("./network.js");
+  const { tunnel } = await import("../server/network.js");
   const proxy = http.createServer();
   proxy.on("connect", (req, socket) => {
     assert.equal(req.url, "1.1.1.1:443");

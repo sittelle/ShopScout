@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { SlidersHorizontal, ChevronDown } from "lucide-react";
-import { fields, options } from "../filters.js";
-import { amount } from "../offers.js";
+import { fields, options } from "../shared/filters.js";
+import { amount } from "../shared/offers.js";
 
 export default function Filters({ rows, f, set, reset, shop }) {
   const [open, toggle] = useState(false);
