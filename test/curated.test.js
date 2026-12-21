@@ -385,3 +385,28 @@ test("Boardjunkies: nachgeladene Produktkarte auswerten", async () => {
   assert.equal(r.items[0].name, "Etnies Schuh Marana");
   assert.equal(r.items[0].price, "100,00 €");
 });
+
+test("Boardjunkies: leere Suche als Nulltreffer erkennen", async () => {
+  const board = shop("boardjunkies.de");
+  const notice =
+    '<div class="inner_content"><div class="alertbox searchnohit">Leider ergab die Suche kein Ergebnis</div></div>';
+  let calls = 0;
+  const empty = await search(board, "Etnies Marana", async (u) => {
+    calls++;
+    return [u, load(notice)];
+  });
+  assert.equal(calls, 1);
+  assert.equal(empty.empty, true);
+  assert.equal(empty.explicitZero, true);
+  assert.deepEqual(empty.items, []);
+  const card =
+    '<div class="OverviewContainer"><div class="OverviewArtikelName"><a class="ArtikelLink" href="/p">Etnies Schuh Marana</a></div><div class="PreisNormal">100,00 €</div></div>';
+  const hidden = notice.replace(
+    'class="alertbox searchnohit"',
+    'class="alertbox searchnohit" hidden',
+  );
+  const found = await search(board, "Etnies Marana", fixture(hidden + card));
+  assert.equal(found.empty, undefined);
+  assert.equal(found.items.length, 1);
+  assert.equal(found.items[0].name, "Etnies Schuh Marana");
+});
