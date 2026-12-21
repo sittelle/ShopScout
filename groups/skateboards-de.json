@@ -583,6 +583,7 @@
           "path": "/index.php?suche=1&ID=276&warenkorb_suche={q}",
           "pagination": "links",
           "maxPages": 3,
+          "emptySelector": "#tri_container #artikel.artikeluebersicht > .clearfix:only-child",
           "card": ".artikel_box",
           "title": "a.titel",
           "link": "a.titel"

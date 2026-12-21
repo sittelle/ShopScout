@@ -323,3 +323,32 @@ test("Keine Sonderlogik: kein Shop-Hostname aus den Listen im Code", async () =>
       }
   assert.deepEqual(found, []);
 });
+
+test("TX Sports: leeres Ergebnisraster als Nulltreffer erkennen", async () => {
+  const tx = shop("tx-sports.com");
+  const empty =
+    '<div id="tri_container"><div id="artikel" class="artikeluebersicht"><div class="clearfix"></div></div></div>';
+  let calls = 0;
+  const r = await search(tx, "Etnies Marana", async (u) => {
+    calls++;
+    return [u, load(empty)];
+  });
+  assert.equal(calls, 1);
+  assert.equal(r.empty, true);
+  assert.equal(r.explicitZero, true);
+  assert.deepEqual(r.items, []);
+  const results =
+    '<div id="tri_container"><div id="artikel" class="artikeluebersicht"><div class="artikel_box"><a class="titel" href="/Skate/Wheels/test"><h2>Spitfire Wheels</h2></a><span class="price">49,90 €</span></div><div class="clearfix"></div></div></div>';
+  const found = await search(tx, "spitfire", fixture(results));
+  assert.equal(found.empty, undefined);
+  assert.equal(found.items.length, 1);
+  assert.equal(found.items[0].name, "Spitfire Wheels");
+  const incomplete = await search(
+    tx,
+    "spitfire",
+    fixture(
+      '<div id="tri_container"><div id="artikel" class="artikeluebersicht"></div></div>',
+    ),
+  );
+  assert.notEqual(incomplete.empty, true);
+});
