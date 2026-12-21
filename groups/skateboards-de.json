@@ -89,6 +89,7 @@
           "pagination": "links",
           "maxPages": 3,
           "lazySelector": ".ajax-article",
+          "emptySelector": ".inner_content .alertbox.searchnohit",
           "card": ".OverviewContainer",
           "title": ".OverviewArtikelName",
           "price": ".PreisNormal",
