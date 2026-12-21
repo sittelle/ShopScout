@@ -6,6 +6,7 @@ import {
   firstParty,
   launch,
   inputEvents,
+  revealLazyProducts,
 } from "../server/browser.js";
 import { resolveTarget, proxyConfig } from "../server/network.js";
 import { load } from "cheerio";
@@ -33,6 +34,36 @@ test("Live input events are validated and scaled to the viewport", () => {
     "move",
   ])
     assert.throws(() => inputEvents(bad), /Ungültige/);
+});
+test("Sichtbarkeitsabhängige Produktbereiche werden begrenzt geladen", async () => {
+  const visited = [];
+  let verified = 0;
+  const tab = {
+    locator(selector) {
+      assert.equal(selector, ".ajax-article");
+      return {
+        count: async () => 42,
+        nth: (i) => ({
+          evaluate: async (fn) => fn({ scrollIntoView: () => visited.push(i) }),
+        }),
+      };
+    },
+    waitForLoadState: async () => {},
+  };
+  const partial = await revealLazyProducts(
+    tab,
+    ".ajax-article",
+    () => verified++,
+    async () => {},
+  );
+  assert.equal(partial, true);
+  assert.equal(visited.length, 40);
+  assert.deepEqual(
+    visited,
+    Array.from({ length: 40 }, (_, i) => i),
+  );
+  assert.equal(verified, 41);
+  assert.equal(await revealLazyProducts(tab, "", () => {}), false);
 });
 const shop = {
   id: "s",
@@ -162,6 +193,12 @@ test(
           const page = await newPage();
           await page.route("https://shop.example/**", async (route) => {
             visits++;
+            if (route.request().url().includes("q=Lazy")) {
+              return route.fulfill({
+                contentType: "text/html",
+                body: `<div style="height:1800px"></div><div id="lazy" style="height:40px"></div><script>new IntersectionObserver(es => { if(es[0].isIntersecting) document.querySelector('#lazy').innerHTML = '<div class="product"><a href="/lazy"><h2>Lazy Deck</h2></a></div>'; }).observe(document.querySelector('#lazy'))</script>`,
+              });
+            }
             if (route.request().url().includes("q=More")) {
               return route.fulfill({
                 contentType: "text/html",
@@ -242,6 +279,8 @@ test(
         "More",
       );
       assert.equal(extra.items.length, 2);
+      const lazy = await svc.query({ ...saved, lazySelector: "#lazy" }, "Lazy");
+      assert.equal(lazy.items[0].name, "Lazy Deck");
       verify = true;
       const err = await svc
         .query({ ...shop, interactive: true, mode: "browser" }, "Deck")

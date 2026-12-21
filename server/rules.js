@@ -13,6 +13,7 @@ export function withRules(db, run = search) {
       "path",
       "card",
       "emptySelector",
+      "lazySelector",
       "title",
       "price",
       "link",

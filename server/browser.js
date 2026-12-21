@@ -194,6 +194,28 @@ export async function launch() {
     );
   }
 }
+// Some shops only populate placeholders after they enter the viewport.
+export async function revealLazyProducts(tab, selector, verify, pause = delay) {
+  if (!selector?.trim()) return false;
+  const elements = tab.locator(selector);
+  const count = await elements.count();
+  for (let i = 0; i < Math.min(count, 40); i++) {
+    verify();
+    await elements
+      .nth(i)
+      .evaluate((element) =>
+        element.scrollIntoView({ block: "center", behavior: "instant" }),
+      );
+    await pause(350);
+  }
+  if (count) {
+    await tab
+      .waitForLoadState("networkidle", { timeout: 2100 })
+      .catch(() => {});
+    verify();
+  }
+  return count > 40;
+}
 export function browserService(store, start = launch) {
   const db = store.connection;
   db.exec(
@@ -339,6 +361,15 @@ export function browserService(store, start = launch) {
       }
       const read = async (url) => {
         await visit(url);
+        if (shop.lazySelector) {
+          checkAccess(load(await tab.content()));
+          const clipped = await revealLazyProducts(
+            tab,
+            shop.lazySelector,
+            verify,
+          );
+          read.lazyPartial = read.lazyPartial || clipped;
+        }
         const html = await tab.content();
         if (Buffer.byteLength(html) > 8000000)
           throw Error("Browserseite zu groß.");
@@ -371,6 +402,15 @@ export function browserService(store, start = launch) {
             .waitForLoadState("networkidle", { timeout: 2100 })
             .catch(() => {});
           verify();
+          if (shop.lazySelector) {
+            checkAccess(load(await tab.content()));
+            const clipped = await revealLazyProducts(
+              tab,
+              shop.lazySelector,
+              verify,
+            );
+            read.lazyPartial = read.lazyPartial || clipped;
+          }
           const html = await tab.content();
           if (Buffer.byteLength(html) > 8000000)
             throw Error("Browserseite zu groß.");
@@ -398,7 +438,14 @@ export function browserService(store, start = launch) {
     ).unref();
     let retained = false;
     try {
-      return { ...(await search(shop, q, job.read, analyze)), browser: true };
+      const result = await search(shop, q, job.read, analyze);
+      return {
+        ...result,
+        ...(job.read.lazyPartial && !result.partial
+          ? { partial: "Nur die ersten 40 Produktbereiche je Seite geladen" }
+          : {}),
+        browser: true,
+      };
     } catch (e) {
       if (e.verification && shop.interactive && !manual && shop.id) {
         const token = randomUUID();
@@ -452,7 +499,8 @@ export function browserService(store, start = launch) {
       ...shop,
       mode:
         mode === "auto" &&
-        (["button", "scroll"].includes(shop.pagination) ||
+        (shop.lazySelector ||
+          ["button", "scroll"].includes(shop.pagination) ||
           (shop.id && states.get(keyFor(shop))))
           ? "browser"
           : mode,

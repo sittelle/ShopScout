@@ -87,7 +87,12 @@
           "mode": "browser",
           "path": "/index.php/de/artikelsuche?SEND%5Btype%5D=ProdSearch&ProdSearch=1&Search_free={q}",
           "pagination": "links",
-          "maxPages": 3
+          "maxPages": 3,
+          "lazySelector": ".ajax-article",
+          "card": ".OverviewContainer",
+          "title": ".OverviewArtikelName",
+          "price": ".PreisNormal",
+          "link": "a.ArtikelLink"
         },
         {
           "id": "de-boardshop-freiburg",
@@ -583,6 +588,7 @@
           "path": "/index.php?suche=1&ID=276&warenkorb_suche={q}",
           "pagination": "links",
           "maxPages": 3,
+          "emptySelector": "#tri_container #artikel.artikeluebersicht > .clearfix:only-child",
           "card": ".artikel_box",
           "title": "a.titel",
           "link": "a.titel"
@@ -720,7 +726,12 @@
           "mode": "browser",
           "path": "/de/catalogsearch/result/?q={q}",
           "pagination": "links",
-          "maxPages": 3
+          "maxPages": 3,
+          "card": "form.product-item",
+          "title": "img.product-image-photo@alt",
+          "brand": ".product-item-link",
+          "price": ".price",
+          "link": "a.product-item-photo"
         },
         {
           "id": "ch-skate",
@@ -737,17 +748,6 @@
           "brand": ".ac-product-heading__brand",
           "price": ".ac-product-pricing__price",
           "link": "a.ac-product-box__link"
-        },
-        {
-          "id": "gb-route-one",
-          "name": "Route One",
-          "url": "https://www.routeone.eu/",
-          "summary": "Badminton, Vereinigtes Königreich. Sortiment: Skateboards. Shopversion: Englisch. Prüfung 21.12.2026: keine Produktkarten erkannt, Chromium leitet auf fremde Domain um, offen.",
-          "term": "Skateboard",
-          "mode": "http",
-          "path": "/search?q={q}",
-          "pagination": "links",
-          "maxPages": 3
         },
         {
           "id": "gb-skatewarehouse",

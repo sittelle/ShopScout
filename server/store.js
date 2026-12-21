@@ -26,6 +26,9 @@ export const config = {
     .optional()
     .describe("Seitenlimit je Suche (Standard 3)"),
   nextSelector: optional.describe("CSS-Selektor des Links zur nächsten Seite"),
+  lazySelector: optional.describe(
+    "CSS-Selektor für durch Scrollen zu ladende Produktbereiche (Chromium)",
+  ),
   pagination: z
     .enum(["links", "scroll", "button"])
     .optional()
