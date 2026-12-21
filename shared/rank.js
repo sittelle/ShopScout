@@ -1,3 +1,5 @@
+import { amount } from "./offers.js";
+
 // Treat decimal sizes as one term, including German decimal commas.
 function words(value) {
   return (
@@ -53,9 +55,27 @@ export function rank(items, q) {
     })
     .sort(compare);
 }
+// Use the same price formats as the offer comparison; amounts are not converted.
+function priceValue(item) {
+  const raw = String(item.price ?? "").trim();
+  const value = amount(raw)?.value ?? amount(raw + " EUR")?.value;
+  if (value !== undefined) return value;
+  // Free offers are valid prices, but offer comparison intentionally excludes them.
+  if (
+    /^(?:(?:EUR|USD|GBP|CHF|CAD|AUD|€|£)\s*)?0+(?:[.,]0{1,2})?\s*(?:(?:EUR|USD|GBP|CHF|CAD|AUD|€|£))?$/i.test(
+      raw,
+    )
+  )
+    return 0;
+}
 export function compare(a, b) {
-  return (
+  const relevance =
     b.relevance.matched - a.relevance.matched ||
-    b.relevance.inTitle.length - a.relevance.inTitle.length
-  );
+    b.relevance.inTitle.length - a.relevance.inTitle.length;
+  if (relevance) return relevance;
+  const first = priceValue(a),
+    second = priceValue(b);
+  if (first === undefined) return second === undefined ? 0 : 1;
+  if (second === undefined) return -1;
+  return first - second;
 }

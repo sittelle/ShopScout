@@ -28,6 +28,8 @@ volumes:
 
 Aktualisieren mit `git pull --ff-only && docker compose up -d --build`.
 
+Standardmäßig stehen die relevantesten Treffer oben. Bei gleicher Relevanz folgen günstigere Preise zuerst; Treffer ohne auswertbaren Preis stehen danach. Beträge werden ohne Währungsumrechnung verglichen.
+
 ## Konfiguration
 
 Port und Adresse in einer `.env` neben `compose.yaml` festlegen. Standardmäßig ist ShopScout nur auf dem Host erreichbar. Für Fernzugriff VPN oder einen Reverse Proxy mit TLS verwenden.

@@ -84,6 +84,34 @@ test("Abdeckung vor Titelanteil, Suchwörter zählen nur einmal", () => {
   assert.deepEqual(r[2].relevance.missing, ["8.25"]);
   assert.equal(rank([{ name: "Deck 8.25" }], "8")[0].relevance.matched, 0);
 });
+test("Gleiche Relevanz nach Preis aufsteigend, fehlende Preise zuletzt", () => {
+  const results = rank(
+    [
+      { name: "Deck blue", price: "nicht verfügbar" },
+      { name: "Deck blue", price: "1.200,50 €" },
+      { name: "Deck blue", price: "CHF 40.00" },
+      { name: "Deck blue", price: "19,99 €" },
+      { name: "Deck blue", price: "9.50" },
+      { name: "Deck blue", price: "0 €" },
+      { name: "Deck", price: "1 €" },
+      { name: "Deck", material: "blue", price: "2 €" },
+    ],
+    "Deck blue",
+  );
+  assert.deepEqual(
+    results.map((p) => p.price),
+    [
+      "0 €",
+      "9.50",
+      "19,99 €",
+      "CHF 40.00",
+      "1.200,50 €",
+      "nicht verfügbar",
+      "2 €",
+      "1 €",
+    ],
+  );
+});
 test("JSON-LD hat Vorrang vor Selektorwerten, ohne Preisverlust", async () => {
   const card = (id) =>
     `<div class="product"><a href="/${id}"><h2>Baker</h2></a><span class="brand">Falsch</span><span class="price">39 €</span></div>`;
