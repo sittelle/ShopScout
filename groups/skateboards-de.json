@@ -745,17 +745,6 @@
           "link": "a.ac-product-box__link"
         },
         {
-          "id": "gb-route-one",
-          "name": "Route One",
-          "url": "https://www.routeone.eu/",
-          "summary": "Badminton, Vereinigtes Königreich. Sortiment: Skateboards. Shopversion: Englisch. Prüfung 21.12.2026: keine Produktkarten erkannt, Chromium leitet auf fremde Domain um, offen.",
-          "term": "Skateboard",
-          "mode": "http",
-          "path": "/search?q={q}",
-          "pagination": "links",
-          "maxPages": 3
-        },
-        {
           "id": "gb-skatewarehouse",
           "name": "Skatewarehouse",
           "url": "https://www.skatewarehouse.co.uk/",
