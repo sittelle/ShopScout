@@ -410,3 +410,36 @@ test("Boardjunkies: leere Suche als Nulltreffer erkennen", async () => {
   assert.equal(found.items.length, 1);
   assert.equal(found.items[0].name, "Etnies Schuh Marana");
 });
+
+test("Plaze: Nulltreffer und vorhandene Produktkarten unterscheiden", async () => {
+  const plaze = shop("plaze-shop.de");
+  let calls = 0;
+  const empty = await search(plaze, "97A 54mm", async (u) => {
+    calls++;
+    return [
+      u,
+      load(
+        '<div class="ais-Stats-text">0 Artikel</div><p>Keine Ergebnisse!</p>',
+      ),
+    ];
+  });
+  assert.equal(empty.empty, true);
+  assert.equal(empty.explicitZero, true);
+  assert.equal(calls, 1);
+  const card =
+    '<li class="ais-Hits-item"><a href="products/spitfire"><img alt="Spitfire F4 54mm 97A" src="/image.jpg"><p class="font-medium">79,99 €</p></a></li>';
+  const found = await search(plaze, "97A 54mm", fixture(card));
+  assert.equal(found.items.length, 1);
+  assert.equal(found.items[0].name, "Spitfire F4 54mm 97A");
+  assert.equal(found.items[0].price, "79,99 €");
+  assert.equal(
+    found.items[0].url,
+    "https://www.plaze-shop.de/products/spitfire",
+  );
+  const hidden = await search(
+    plaze,
+    "97A 54mm",
+    fixture("<p hidden>Keine Ergebnisse!</p>" + card),
+  );
+  assert.equal(hidden.items.length, 1);
+});

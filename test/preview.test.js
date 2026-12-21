@@ -123,6 +123,10 @@ test(
     const dialog = page.getByRole("dialog", { name: "Shopprüfung" });
     await dialog.getByRole("alert").waitFor();
     assert.equal(
+      await dialog.getByLabel("Text an den Browser senden").count(),
+      0,
+    );
+    assert.equal(
       await dialog
         .getByRole("button", { name: "Suche fortsetzen" })
         .isDisabled(),

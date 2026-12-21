@@ -248,7 +248,7 @@ export async function search(s, q, read = page, analyze = false) {
       .filter(visible)
       .toArray()
       .some((el) =>
-        /^(?:(?:x )?leider wurde zu (?:ihrem|deinem) suchbegriff nichts gefunden|(?:deine|ihre|die) suche (?:nach .{1,250} )?ergab (?:leider )?keine (?:genauen )?treffer|kein produkt entspricht deiner suche|kein ergebnis\s*:|your search did not return any products|your search request .{1,300} did not match any products\.|no products available yet|es gibt keine produkte\.|keine produkte gefunden$)/i.test(
+        /^(?:(?:x )?leider wurde zu (?:ihrem|deinem) suchbegriff nichts gefunden|(?:deine|ihre|die) suche (?:nach .{1,250} )?ergab (?:leider )?keine (?:genauen )?treffer|kein produkt entspricht deiner suche|kein ergebnis\s*:|your search did not return any products|your search request .{1,300} did not match any products\.|no products available yet|es gibt keine produkte\.|keine produkte gefunden$|keine ergebnisse[!.]?$)/i.test(
           $(el).text().trim().replace(/\s+/g, " "),
         ),
       );
