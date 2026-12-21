@@ -243,7 +243,9 @@ async function query(shop, q, onProgress) {
 function safeSearchUrl(shop, value) {
   try {
     const url = new URL(value),
-      base = new URL(shop.url);
+      base = new URL(
+        /^https:\/\//i.test(shop.url) ? shop.url : "https://" + shop.url,
+      );
     const host = (u) => u.hostname.replace(/^www\./, "");
     return url.protocol === "https:" &&
       !url.username &&
@@ -1788,10 +1790,18 @@ export default function App() {
                         {field("price", "Preis", ".price")}
                         {field("link", "Link", "a[href]")}
                       </details>
+                      <h3>Suchtest und Kuratierung</h3>
+                      <p>
+                        Teste die aktuellen Eingaben vor dem Speichern. Die
+                        Treffer zeigen, welche Daten ShopScout aus der Suchseite
+                        liest und wie der Suchbegriff bewertet wird.
+                      </p>
                       <button
                         type="button"
                         className="control"
-                        disabled={!modal.url || !modal.term || test?.busy}
+                        disabled={
+                          !modal.url || !modal.term?.trim() || test?.busy
+                        }
                         onClick={async () => {
                           let n = ++trial.current,
                             m = modal;
@@ -1805,11 +1815,55 @@ export default function App() {
                             },
                             m.term,
                           );
-                          if (n == trial.current) T(d);
+                          if (n == trial.current)
+                            T({ ...d, source: "Server", term: m.term });
                         }}
                       >
-                        Shop prüfen
+                        {test?.busy ? "Suche läuft …" : "Auf dem Server testen"}
                       </button>
+                      {modal.id && localMode(paired, modal) !== "server" && (
+                        <>
+                          <button
+                            type="button"
+                            className="control"
+                            disabled={
+                              !modal.term?.trim() ||
+                              test?.busy ||
+                              localMode(paired, modal) === "outdated"
+                            }
+                            onClick={async () => {
+                              const n = ++trial.current,
+                                m = modal;
+                              T({ busy: true });
+                              const d = await firefoxSearch(
+                                m,
+                                m.term,
+                                () => n === trial.current,
+                                (progress) => {
+                                  if (n === trial.current)
+                                    T({ busy: true, progress });
+                                },
+                              );
+                              if (n === trial.current)
+                                T({ ...d, source: "Firefox", term: m.term });
+                            }}
+                          >
+                            In Firefox testen
+                          </button>
+                          <p>
+                            Firefox verwendet die zuletzt in der Erweiterung
+                            freigegebenen Regeln, nicht ungespeicherte Eingaben.
+                            Nach Änderungen den Shop speichern und im
+                            Erweiterungsmenü erneut freigeben.
+                          </p>
+                        </>
+                      )}
+                      {!modal.id && (
+                        <p>
+                          Für einen Firefox-Test den Shop zuerst speichern und
+                          im Erweiterungsmenü freigeben.
+                        </p>
+                      )}
                       {aiEnabled && test?.items?.length > 0 && (
                         <div>
                           <p>
@@ -1851,53 +1905,108 @@ export default function App() {
                         </div>
                       )}
                       {test && (
-                        <p>
-                          {test.busy
-                            ? "Prüfung läuft …"
-                            : test.error ||
-                              test.items.length + " Artikel erkannt"}{" "}
-                          {test.path}
-                          {test.pages > 0 && (
+                        <section className="curationResults" aria-live="polite">
+                          {test.busy ? (
+                            <p>{test.progress || "Prüfung läuft …"}</p>
+                          ) : (
                             <>
-                              <br />
-                              {test.pages}{" "}
-                              {test.pages === 1 ? "Seite" : "Seiten"}{" "}
-                              {test.partial ||
-                                (test.limited ? "· Limit erreicht" : "")}
+                              <p>
+                                <b>{test.source || "Prüfung"}</b> ·{" "}
+                                {test.error ||
+                                  (test.items?.length || 0) +
+                                    " Artikel erkannt"}
+                              </p>
+                              {test.searchUrl &&
+                                safeSearchUrl(modal, test.searchUrl) && (
+                                  <p>
+                                    Suchseite ·{" "}
+                                    <a
+                                      href={safeSearchUrl(
+                                        modal,
+                                        test.searchUrl,
+                                      )}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                    >
+                                      {test.searchUrl}
+                                    </a>
+                                  </p>
+                                )}
+                              {test.path && <p>Suchpfad · {test.path}</p>}
+                              {test.detectedCard && (
+                                <p>
+                                  Erkannte Produktkarte · {test.detectedCard}
+                                </p>
+                              )}
+                              {test.pages > 0 && (
+                                <p>
+                                  {test.pages}{" "}
+                                  {test.pages === 1 ? "Seite" : "Seiten"}{" "}
+                                  {test.partial ||
+                                    (test.limited ? "· Limit erreicht" : "")}
+                                </p>
+                              )}
+                              {test.expanded && (
+                                <p>
+                                  Die Suche wurde mit einem verkürzten
+                                  Suchbegriff erweitert.
+                                </p>
+                              )}
+                              {test.reused && (
+                                <p>Gespeicherte Erkennung verwendet.</p>
+                              )}
+                              {test.browser && <p>Mit Chromium ermittelt.</p>}
+                              {test.rendered && (
+                                <p>Mit JavaScript-Auswertung ermittelt.</p>
+                              )}
+                              {test.items?.map((p, index) => (
+                                <details
+                                  key={p.url || index}
+                                  className="curationItem"
+                                >
+                                  <summary>
+                                    {p.name} · {p.price || "Preis fehlt"}
+                                  </summary>
+                                  <p>
+                                    Marke · {p.brand || "Nicht erkannt"}
+                                    <br />
+                                    Preis · {p.price || "Nicht erkannt"}
+                                  </p>
+                                  <p>
+                                    Beschreibung ·{" "}
+                                    {p.description || "Nicht erkannt"}
+                                  </p>
+                                  {p.relevance && (
+                                    <p>
+                                      Suchbegriffe · {p.relevance.matched} von{" "}
+                                      {p.relevance.total} ({p.relevance.percent}
+                                      %)
+                                      <br />
+                                      Im Titel:{" "}
+                                      {p.relevance.inTitle.join(", ") || "–"}
+                                      <br />
+                                      In der Beschreibung:{" "}
+                                      {p.relevance.inDescription.join(", ") ||
+                                        "–"}
+                                      <br />
+                                      Nicht gefunden:{" "}
+                                      {p.relevance.missing.join(", ") || "–"}
+                                    </p>
+                                  )}
+                                  {safeSearchUrl(modal, p.url) && (
+                                    <a
+                                      href={safeSearchUrl(modal, p.url)}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                    >
+                                      Produkt öffnen
+                                    </a>
+                                  )}
+                                </details>
+                              ))}
                             </>
                           )}
-                          {test.detectedCard && (
-                            <>
-                              <br />
-                              Produktkarte · {test.detectedCard}
-                            </>
-                          )}
-                          {test.reused && (
-                            <>
-                              <br />
-                              Gespeicherte Erkennung verwendet
-                            </>
-                          )}
-                          {test.browser && (
-                            <>
-                              <br />
-                              Chromium
-                            </>
-                          )}
-                          {test.rendered && (
-                            <>
-                              <br />
-                              JavaScript-Auswertung
-                            </>
-                          )}
-                          <br />
-                          {test.items?.slice(0, 3).map((p) => (
-                            <span key={p.id}>
-                              {p.brand} {p.name} · {p.price || "Preis fehlt"}
-                              <br />
-                            </span>
-                          ))}
-                        </p>
+                        </section>
                       )}
                     </>
                   )}

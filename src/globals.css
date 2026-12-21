@@ -1218,5 +1218,29 @@ body:has(.shade, dialog[open]) {
   border-radius: 16px;
   line-height: 1.5;
 }
-.firefoxPanel summary { cursor:pointer; font-weight:600; }
-.firefoxPanel a { color:#a33c10; overflow-wrap:anywhere; }
+.firefoxPanel summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.firefoxPanel a {
+  color: #a33c10;
+  overflow-wrap: anywhere;
+}
+
+.curationResults {
+  margin: 16px 0;
+  padding: 12px;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+}
+.curationItem {
+  padding: 10px 0;
+  border-top: 1px solid #eee;
+  margin: 0;
+}
+.curationItem summary {
+  cursor: pointer;
+}
+.curationItem p {
+  line-height: 1.5;
+}

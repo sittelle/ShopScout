@@ -29,6 +29,7 @@ Danach erneut `docker compose up -d` ausführen und die eingestellte Adresse im 
 1. Unter **Shopgruppen** eine Gruppe erstellen und **Shop hinzufügen** auswählen.
 2. HTTPS-Adresse, optionalen Namen und einen im Shop vorkommenden Testbegriff eintragen. **Shop prüfen** zeigt eine Vorschau.
 3. Bei Bedarf unter **Manuelle Konfiguration** den Suchpfad eintragen, etwa `/suche?q={q}`. Der Platzhalter steht für den Suchbegriff. Beispiel für CSS-Selektoren einer Produktkarte mit Titel, Preis und Link ist `.product`, `h2`, `.price` und `a[href]`.
+4. Unter **Suchtest und Kuratierung** die aktuellen Eingaben auf dem Server testen. Die Suchadresse, erkannte Karten und Produktdaten sowie die Bewertung einzelner Suchwörter helfen bei der Prüfung. Die Produktzeilen lassen sich aufklappen. Ein Firefox-Test ist nach dem Speichern und Freigeben des Shops im Erweiterungsmenü verfügbar. Firefox verwendet die zuletzt dort freigegebenen Regeln; nach Änderungen den Shop speichern und erneut freigeben.
 4. Speichern und in der Gruppe **Suchen** auswählen.
 
 Die Skateshop-Demo ist fiktiv. Gruppen und Merkliste liegen gemeinsam in SQLite. Bisherige Daten können im ursprünglichen Browser unter derselben Adresse nach der Anmeldung importiert werden. Die lokale Kopie bleibt erhalten. Suchbegriffe gehen an die Shops, Produktbilder lädt der Browser direkt.
