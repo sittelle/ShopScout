@@ -721,7 +721,12 @@
           "mode": "browser",
           "path": "/de/catalogsearch/result/?q={q}",
           "pagination": "links",
-          "maxPages": 3
+          "maxPages": 3,
+          "card": "form.product-item",
+          "title": "img.product-image-photo@alt",
+          "brand": ".product-item-link",
+          "price": ".price",
+          "link": "a.product-item-photo"
         },
         {
           "id": "ch-skate",

@@ -352,3 +352,25 @@ test("TX Sports: leeres Ergebnisraster als Nulltreffer erkennen", async () => {
   );
   assert.notEqual(incomplete.empty, true);
 });
+
+test("doodah: vollständige Nulltreffer von Teiltreffern unterscheiden", async () => {
+  const doodah = shop("doodah.ch");
+  const notice =
+    "<p class=\"message notice\">Your search request <strong>'Etnies Marana'</strong> did not match any products.<br>Ergebnisse mit einigen Deiner Suchbegriffe</p>";
+  const card =
+    '<form class="product-item"><a class="product-item-photo" href="/de/emerica-romero.html"><img class="product-image-photo" alt="K The Romero Laced" src="/image.webp"></a><a class="product-item-link" href="/de/emerica-romero.html">Emerica</a><span class="price">CHF 69.00</span></form>';
+  let calls = 0;
+  const empty = await search(doodah, "Etnies Marana", async (u) => {
+    calls++;
+    return [u, load(notice + card)];
+  });
+  assert.equal(calls, 1);
+  assert.equal(empty.empty, true);
+  assert.deepEqual(empty.items, []);
+  const found = await search(doodah, "emerica", fixture(card));
+  assert.equal(found.items.length, 1);
+  assert.equal(found.items[0].name, "K The Romero Laced");
+  assert.equal(found.items[0].brand, "Emerica");
+  assert.equal(found.items[0].price, "CHF 69.00");
+  assert.match(found.items[0].url, /emerica-romero/);
+});
