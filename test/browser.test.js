@@ -99,6 +99,23 @@ test("Keep only same-shop cookies and local storage", () => {
   assert.equal(data.cookies.length, 1);
   assert.equal(data.origins.length, 1);
 });
+test("Lokale Moduswahl hat Vorrang vor der Vorgabe der Liste", async (t) => {
+  const store = setup(t);
+  store.write({ ...store.read(), browserModes: { s: "http" } });
+  let starts = 0;
+  const svc = browserService(store, async () => {
+    starts++;
+    throw Error("Chromium gestartet");
+  });
+  const read = async (u) => [u, load('<div id="app"></div>')];
+  await svc.query({ ...shop, mode: "browser" }, "Test", read);
+  assert.equal(starts, 0);
+  await assert.rejects(
+    svc.query({ ...shop, kind: "shop", mode: "browser" }, "Test", read),
+    /Chromium/,
+  );
+  assert.equal(starts, 1);
+});
 test("Explicit HTTP mode and access checks never launch Chromium", async (t) => {
   const store = setup(t);
   store.write({ ...store.read(), browserModes: { s: "http" } });

@@ -76,7 +76,7 @@ export default function FirefoxPanel({ api, paired }) {
         Server.
       </p>
       <a
-        href="https://github.com/sittelle/ShopScout#firefox-erweiterung"
+        href="https://github.com/sittelle/ShopScout/blob/firefox-v1.0.0/README.md#firefox-erweiterung"
         target="_blank"
         rel="noreferrer"
       >

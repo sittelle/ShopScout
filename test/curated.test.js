@@ -252,3 +252,27 @@ test("Boardshop Freiburg wertet nur die aktive Trefferliste aus", async () => {
   );
   assert.equal(empty.empty, true);
 });
+test("Kuratierte Listen: nur JSON, mit Beschreibungen und expliziter Konfiguration", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const dir = new URL("../groups/", import.meta.url);
+  const files = readdirSync(dir);
+  assert.deepEqual(
+    files.filter((f) => !f.endsWith(".json")),
+    [],
+    "groups/ enthält nur Listen, keine Readmes oder Berichte",
+  );
+  for (const file of files) {
+    for (const g of decode(JSON.parse(readFileSync(new URL(file, dir))))) {
+      assert.ok(g.description?.length > 40, g.name + ": Beschreibung fehlt");
+      for (const s of g.shops) {
+        assert.ok(s.summary?.length > 20, s.name + ": Beschreibung fehlt");
+        assert.ok(["http", "browser"].includes(s.mode), s.name + ": mode");
+        assert.ok(s.pagination && s.maxPages, s.name + ": Paginierung");
+        assert.ok(
+          s.path?.includes("{q}") || /Suchpfad unbekannt/.test(s.summary),
+          s.name + ": Suchpfad",
+        );
+      }
+    }
+  }
+});

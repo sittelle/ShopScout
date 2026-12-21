@@ -1,5 +1,5 @@
 import { traffic } from "./pacing.js";
-import { accessSync, constants, mkdirSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
@@ -158,13 +158,11 @@ export function firstParty(state, domain) {
 }
 export async function launch() {
   const server = await gateway();
-  try {
-    accessSync(tmpdir(), constants.W_OK);
-  } catch {
-    const temp = resolve(process.env.DATA_DIR || "./data", ".browser-tmp");
-    mkdirSync(temp, { recursive: true, mode: 0o700 });
-    process.env.TMPDIR = temp;
-  }
+  // Chromium-Profile gehören ins Datenverzeichnis, nicht nach /tmp: Dort liegt
+  // im Container nur ein kleines tmpfs für Xvfb.
+  const temp = resolve(process.env.DATA_DIR || "./data", ".browser-tmp");
+  mkdirSync(temp, { recursive: true, mode: 0o700 });
+  process.env.TMPDIR = temp;
   const screen = await display();
   try {
     return await chromium.launch({
@@ -448,7 +446,12 @@ export function browserService(store, start = launch) {
     cache.clear();
   }
   async function query(shop, q, read, analyze) {
-    const mode = shop.mode || store.read().browserModes?.[shop.id] || "auto";
+    // Shoptests aus dem Dialog nutzen den gewählten Modus. Sonst gilt die
+    // lokale Wahl vor dem Vorgabewert der (kuratierten) Liste.
+    const mode =
+      (shop.kind === "shop"
+        ? shop.mode
+        : store.read().browserModes?.[shop.id] || shop.mode) || "auto";
     const s = {
       ...shop,
       mode:

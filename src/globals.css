@@ -110,7 +110,7 @@ section {
   border-radius: 22px;
   overflow: hidden;
 }
-.board {
+.heroArt {
   position: absolute;
   width: 355px;
   right: 4%;
@@ -349,7 +349,7 @@ details {
   font-weight: 400;
 }
 @media (max-width: 850px) {
-  .board {
+  .heroArt {
     width: 245px;
     right: 0;
   }
@@ -392,7 +392,7 @@ details {
   nav button:last-child {
     margin: 0;
   }
-  .board {
+  .heroArt {
     display: none;
   }
   section {
@@ -661,6 +661,22 @@ details {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.shopEntry small {
+  display: block;
+  font: 400 13px/1.4 system-ui;
+  color: #676762;
+  margin-top: 4px;
+  white-space: normal;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+}
+.groupDescription {
+  padding: 0 24px 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #4d4d48;
 }
 .shopEntry sub,
 .pick sub {

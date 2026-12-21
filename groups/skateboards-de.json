@@ -10,15 +10,23 @@
           "id": "de-apollo-funsport",
           "name": "Apollo Funsport",
           "url": "https://apollo-funsport.com/",
+          "summary": "Bergisch Gladbach, Deutschland. Sortiment: Skateboards. Prüfung 21.12.2026: per HTTP 70 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/search?q={q}"
+          "mode": "http",
+          "path": "/search?q={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-arrowandbeast",
           "name": "ARROW & BEAST",
           "url": "https://arrowandbeast.com/de/",
+          "summary": "Stuttgart, Deutschland. Sortiment: Komplettboards. Prüfung 21.12.2026: per HTTP 22 Treffer für „Skateboard“.",
           "term": "Skateboard",
+          "mode": "http",
           "path": "/de/search?options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "emptySelector": "main .search-results__no-results",
           "card": "main results-list product-card:has(a.product-card__link[href*=\"/products/\"])",
           "title": "h3",
@@ -28,51 +36,80 @@
           "id": "de-beatnuts",
           "name": "Beatnuts",
           "url": "https://www.beatnuts.de/",
+          "summary": "Regensburg, Deutschland. Sortiment: Komplettboards. Prüfung 21.12.2026: per HTTP 30 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/?qs={q}"
+          "mode": "http",
+          "path": "/?qs={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-belowskateboards",
           "name": "Below Skateboards",
           "url": "https://belowskateboards.com/",
+          "summary": "Berlin, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 16 Treffer für „Deck“.",
           "term": "Deck",
+          "mode": "http",
           "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "card": ".card-wrapper:has(a[href*=\"/products/\"]):has(.price)"
         },
         {
           "id": "de-blackheavenshop",
           "name": "Black Heaven Skateshop",
           "url": "https://blackheavenshop.com/",
-          "term": "Skateboard"
+          "summary": "Münster, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: keine Produktkarten erkannt, Selektoren fehlen, offen.",
+          "term": "Skateboard",
+          "mode": "http",
+          "path": "/search/?suchausdruck={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-blackout-shop",
           "name": "Blackout",
           "url": "https://www.blackout-shop.de/",
+          "summary": "Schwabmünchen, Deutschland. Sortiment: Komplettboards. Prüfung 21.12.2026: per HTTP 24 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/search?search={q}"
+          "mode": "http",
+          "path": "/search?search={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-blowoutshop",
           "name": "Blowout Skateshop",
           "url": "https://blowoutshop.de/",
+          "summary": "Würzburg, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 12 Treffer für „Skateboard“.",
           "term": "Skateboard",
+          "mode": "http",
           "path": "/search?type=product&options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "title": "a.card-information__text"
         },
         {
           "id": "de-boardjunkies",
           "name": "Boardjunkies",
           "url": "https://www.boardjunkies.de/",
+          "summary": "Braunschweig, Deutschland. Sortiment: Komplettboards. Prüfung 21.12.2026: nur mit Chromium 6 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/index.php/de/artikelsuche?SEND%5Btype%5D=ProdSearch&ProdSearch=1&Search_free={q}"
+          "mode": "browser",
+          "path": "/index.php/de/artikelsuche?SEND%5Btype%5D=ProdSearch&ProdSearch=1&Search_free={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-boardshop-freiburg",
           "name": "Boardshop Freiburg",
           "url": "https://www.boardshop.de/",
+          "summary": "Freiburg, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 45 Treffer für „Spitfire“.",
           "term": "Spitfire",
+          "mode": "http",
           "path": "/Suche/?q={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "card": ".tab-pane.active .product-details",
           "title": ".product-title",
           "link": ".product-title a[href]",
@@ -85,50 +122,79 @@
           "id": "de-bonkers-shop",
           "name": "BONKERS",
           "url": "https://bonkers-shop.com/",
+          "summary": "Frankfurt am Main, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 72 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/search?q={q}"
+          "mode": "http",
+          "path": "/search?q={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-bretterbude-skateshop",
           "name": "Bretterbude Skateshop",
           "url": "https://bretterbude-skateshop.de/",
+          "summary": "Erlangen, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 24 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/search?options%5Bprefix%5D=last&q={q}"
+          "mode": "http",
+          "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-brettlhupfer-skateshop",
           "name": "Brettlhupfer Skateshop",
           "url": "https://www.brettlhupfer-skateshop.de/",
+          "summary": "Lohr am Main, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 22 Treffer für „Skateboard“.",
           "term": "Skateboard",
+          "mode": "http",
           "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "card": ".card-wrapper:has(a[href*=\"/products/\"])"
         },
         {
           "id": "de-brettwerk",
           "name": "Brettwerk",
           "url": "https://www.brettwerk.com/",
+          "summary": "Frankfurt am Main, Deutschland. Sortiment: Deck. Prüfung 21.12.2026: per HTTP 120 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/?qs={q}"
+          "mode": "http",
+          "path": "/?qs={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-concretewave",
           "name": "Concretewave",
           "url": "https://www.concretewave.de/",
-          "term": "Skateboard"
+          "summary": "Köln, Deutschland. Sortiment: Komplettboards. Prüfung 21.12.2026: Sicherheitsprüfung, im Livebild lösbar.",
+          "term": "Skateboard",
+          "mode": "browser",
+          "path": "/?qs={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-der-rollenshop",
           "name": "Der Rollenshop",
           "url": "https://www.der-rollenshop.de/",
+          "summary": "Bielefeld, Deutschland. Sortiment: Komplettboards. Prüfung 21.12.2026: per HTTP 19 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/search/?qs={q}"
+          "mode": "http",
+          "path": "/search/?qs={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-epoxy",
           "name": "Epoxy",
           "url": "https://www.epoxy-shop.de/",
+          "summary": "Deggendorf, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 47 Treffer für „Skateboard“.",
           "term": "Skateboard",
+          "mode": "http",
           "path": "/search?query={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "card": ".product-list .cmp-product-thumb",
           "title": ".thumb-title",
           "link": "a[href]",
@@ -140,66 +206,102 @@
           "id": "de-feedmysoul",
           "name": "Feed My Soul",
           "url": "https://feedmysoul.de/",
+          "summary": "Dresden, Deutschland. Sortiment: Deck. Prüfung 21.12.2026: per HTTP 24 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/search?search={q}"
+          "mode": "http",
+          "path": "/search?search={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-firstskateshop",
           "name": "First Skateshop",
           "url": "https://firstskateshop.com/",
+          "summary": "Berlin, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 32 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/search?type=product&options%5Bprefix%5D=last&q={q}"
+          "mode": "http",
+          "path": "/search?type=product&options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-hw-shapes",
           "name": "HW-Shapes",
           "url": "https://www.hw-shapes.de/",
+          "summary": "Rostock, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 60 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/index.php?qs={q}"
+          "mode": "http",
+          "path": "/index.php?qs={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-langbrett",
           "name": "LANGBRETT",
           "url": "https://langbrett.com/",
+          "summary": "Berlin, Deutschland. Sortiment: Longboard. Prüfung 21.12.2026: per HTTP 19 Treffer für „Longboard“.",
           "term": "Longboard",
-          "path": "/search?options%5Bprefix%5D=last&q={q}"
+          "mode": "http",
+          "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-layback-skateshop",
           "name": "Layback Skateshop",
           "url": "https://layback-skateshop.de/",
+          "summary": "Freiburg im Breisgau, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 18 Treffer für „Skateboard“.",
           "term": "Skateboard",
+          "mode": "http",
           "path": "/search?q={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "card": ".product-card--root:has(a[href*=\"/products/\"])"
         },
         {
           "id": "de-lobby",
           "name": "LOBBY",
           "url": "https://www.lobby-skateshop.de/",
+          "summary": "Hamburg, Deutschland. Sortiment: Skateboards. Prüfung 21.12.2026: per HTTP 37 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/?s={q}&post_type=product"
+          "mode": "http",
+          "path": "/?s={q}&post_type=product",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-mantisshop",
           "name": "Mantis Skateshop",
           "url": "https://mantisshop.de/",
+          "summary": "Hamburg, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 22 Treffer für „Skateboard“.",
           "term": "Skateboard",
+          "mode": "http",
           "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "card": ".card-wrapper:has(a[href*=\"/products/\"])"
         },
         {
           "id": "de-mullus",
           "name": "Mullus",
           "url": "https://mullus.de/",
+          "summary": "Augsburg, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 24 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/shop/results,1-24.html?search=true&option=com_virtuemart&view=category&limitstart=0&virtuemart_category_id=0&Itemid=729&keyword={q}"
+          "mode": "http",
+          "path": "/shop/results,1-24.html?search=true&option=com_virtuemart&view=category&limitstart=0&virtuemart_category_id=0&Itemid=729&keyword={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-no-comply",
           "name": "NO COMPLY",
           "url": "https://no-comply.eu/",
+          "summary": "Arnsberg, Deutschland. Sortiment: Komplettboards. Prüfung 21.12.2026: per HTTP 28 Treffer für „Skateboard“.",
           "term": "Skateboard",
+          "mode": "http",
           "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "card": ".grid-product:has(a.grid-product__link)",
           "title": ".grid-product__title",
           "brand": ".grid-product__vendor",
@@ -209,15 +311,23 @@
           "id": "de-ogskateshop",
           "name": "OG Skateshop",
           "url": "https://www.ogskateshop.de/",
+          "summary": "Aachen, Deutschland. Sortiment: Komplettboards. Prüfung 21.12.2026: per HTTP 2 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/search?search={q}"
+          "mode": "http",
+          "path": "/search?search={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-ojskate",
           "name": "OJ Skate",
           "url": "https://www.ojskate.com/",
+          "summary": "Erfurt, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 21 Treffer für „Skateboard“.",
           "term": "Skateboard",
+          "mode": "http",
           "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "card": ".grid-product:has(a.grid-product__link)",
           "title": ".grid-product__title",
           "brand": ".grid-product__vendor",
@@ -227,75 +337,115 @@
           "id": "de-pivot-skateshop",
           "name": "Pivot Skateshop",
           "url": "https://www.pivot-skateshop.de/",
+          "summary": "Köln, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 71 Treffer für „Deck“.",
           "term": "Deck",
+          "mode": "http",
           "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "card": ".card-wrapper:has(a[href*=\"/products/\"])"
         },
         {
           "id": "de-plaze-shop",
           "name": "Plaze Shop",
           "url": "https://www.plaze-shop.de/",
+          "summary": "Chemnitz, Deutschland. Sortiment: Deck. Prüfung 21.12.2026: nur mit Chromium 12 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/search?q={q}"
+          "mode": "browser",
+          "path": "/search?q={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-portwax",
           "name": "Portwax",
           "url": "https://www.portwax.com/",
+          "summary": "Lampertheim, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 5 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/search/?qs={q}"
+          "mode": "http",
+          "path": "/search/?qs={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-premium-longboards",
           "name": "Premium Longboards",
           "url": "https://premiumlongboards.de/",
+          "summary": "Berlin, Deutschland. Sortiment: Skateboards. Prüfung 21.12.2026: per HTTP 24 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/search?options%5Bprefix%5D=last&q={q}"
+          "mode": "http",
+          "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-radioskateboards",
           "name": "Radio Skateboards",
           "url": "https://www.radioskateboards.com/",
+          "summary": "Berlin, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 41 Treffer für „Skateboard“.",
           "term": "Skateboard",
+          "mode": "http",
           "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "card": ".card-wrapper:has(a[href*=\"/products/\"])"
         },
         {
           "id": "de-rebelrockers",
           "name": "Rebel Rockers",
           "url": "https://www.rebelrockers.com/",
+          "summary": "Düsseldorf, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 15 Treffer für „Cruiser“.",
           "term": "Cruiser",
+          "mode": "http",
           "path": "/?post_type=product&s={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "emptySelector": "body.search-no-results, .woocommerce-no-products-found"
         },
         {
           "id": "de-rollbrett-mission",
           "name": "Rollbrett Mission",
           "url": "https://www.rollbrett-mission.de/",
+          "summary": "Riegel, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 22 Treffer für „Skateboard“.",
           "term": "Skateboard",
+          "mode": "http",
           "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "card": ".card-wrapper:has(a[href*=\"/products/\"])"
         },
         {
           "id": "de-santoloco",
           "name": "SantoLoco",
           "url": "https://santoloco.com/de/",
+          "summary": "München, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 24 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/de/search?options%5Bprefix%5D=last&q={q}"
+          "mode": "http",
+          "path": "/de/search?options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-shredderei",
           "name": "Shredderei",
           "url": "https://www.shredderei.com/",
+          "summary": "Leipzig, Deutschland. Sortiment: Komplettboard. Prüfung 21.12.2026: per HTTP 28 Treffer für „Deck“.",
           "term": "Deck",
-          "path": "/search?options%5Bprefix%5D=last&q={q}"
+          "mode": "http",
+          "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-soohotrightnow",
           "name": "SHRN – So Hot Right Now",
           "url": "https://soohotrightnow.com/",
+          "summary": "München, Deutschland. Sortiment: Skateboards. Prüfung 21.12.2026: per HTTP 60 Treffer für „Skateboard“.",
           "term": "Skateboard",
+          "mode": "http",
           "path": "/search?q={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "card": ".product-grid a[href*=\"/products/\"]",
           "title": "h3",
           "price": "span.whitespace-nowrap:has(.uppercase)"
@@ -304,22 +454,36 @@
           "id": "de-skatecorner",
           "name": "Skatecorner",
           "url": "https://skatecorner.de/",
+          "summary": "Mülheim an der Ruhr, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: Zugriff verweigert (HTTP 403), offen.",
           "term": "Skateboard",
-          "path": "/?post_type=product&s={q}"
+          "mode": "browser",
+          "path": "/?post_type=product&s={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-skatedeluxe",
           "name": "skatedeluxe",
           "url": "https://www.skatedeluxe.com/de",
+          "summary": "Schimberg, Deutschland. Sortiment: Komplettboards. Prüfung 21.12.2026: nur mit Chromium 60 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/de/search?q={q}"
+          "mode": "browser",
+          "path": "/de/search?q={q}",
+          "pagination": "links",
+          "maxPages": 3,
+          "card": ".listing-product",
+          "link": "a[href*=\"/p/\"]"
         },
         {
           "id": "de-skateshop247",
           "name": "Skateshop 24/7",
           "url": "https://www.skateshop247.com/",
+          "summary": "Flensburg, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 9 Treffer für „Skateboard“.",
           "term": "Skateboard",
+          "mode": "http",
           "path": "/advanced_search_result.php?inc_subcat=1&keywords={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "card": ".listingbox",
           "title": ".lb_title",
           "link": ".lb_title a",
@@ -329,65 +493,101 @@
           "id": "de-skateshop-bremen",
           "name": "Skateshop Bremen",
           "url": "https://skateshop-bremen.de/",
+          "summary": "Bremen, Deutschland. Sortiment: Inliner und Schlittschuhe. Prüfung 21.12.2026: per HTTP 83 Treffer für „Inliner“.",
           "term": "Inliner",
-          "path": "/search?type=product&options%5Bunavailable_products%5D=last&options%5Bprefix%5D=last&q={q}"
+          "mode": "http",
+          "path": "/search?type=product&options%5Bunavailable_products%5D=last&options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-skateshop",
           "name": "Skateshop.de",
           "url": "https://skateshop.de/",
+          "summary": "Seeheim-Jugenheim, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 36 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/?post_type=product&s={q}"
+          "mode": "http",
+          "path": "/?post_type=product&s={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-skateshop24",
           "name": "Skateshop24",
           "url": "https://www.skateshop24.de/",
+          "summary": "Berlin, Deutschland. Sortiment: Skateboards. Prüfung 21.12.2026: per HTTP 32 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/search?search={q}"
+          "mode": "http",
+          "path": "/search?search={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-skatewerkstatt",
           "name": "Skatewerkstatt",
           "url": "https://skatewerkstatt.de/",
+          "summary": "Delmenhorst, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 26 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/search?options%5Bprefix%5D=last&q={q}"
+          "mode": "http",
+          "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-slappyslocalskateshop",
           "name": "Slappys Local Skateshop",
           "url": "https://slappyslocalskateshop.de/",
+          "summary": "St. Wendel, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 24 Treffer für „Deck“.",
           "term": "Deck",
-          "path": "/search?options%5Bprefix%5D=last&q={q}"
+          "mode": "http",
+          "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-sportboerse",
           "name": "Sportbörse",
           "url": "https://www.sportboerse-shop.de/",
+          "summary": "Aalen, Deutschland. Sortiment: Komplettboards. Prüfung 21.12.2026: per HTTP 1 Treffer für „Spitfire“.",
           "term": "Spitfire",
-          "path": "/search?search={q}"
+          "mode": "http",
+          "path": "/search?search={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-studio-longboard",
           "name": "Studio Longboard",
           "url": "https://www.studiolongboard.com/",
+          "summary": "Hamburg, Deutschland. Sortiment: Komplettboards. Prüfung 21.12.2026: per HTTP 108 Treffer für „Skateboard“.",
           "term": "Skateboard",
+          "mode": "http",
           "path": "/?post_type=product&s={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "emptySelector": "body.search-no-results, .woocommerce-no-products-found"
         },
         {
           "id": "de-subvert",
           "name": "SUBVERT",
           "url": "https://www.subvert.de/",
+          "summary": "Hamburg, Deutschland. Sortiment: Komplettboards. Prüfung 21.12.2026: Sicherheitsprüfung, im Livebild lösbar.",
           "term": "Skateboard",
-          "path": "/?qs={q}"
+          "mode": "browser",
+          "path": "/?qs={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-titus",
           "name": "TITUS",
           "url": "https://www.titus.de/",
+          "summary": "Münster, Deutschland. Sortiment: Komplettboards. Prüfung 21.12.2026: per HTTP 50 Treffer für „Skateboard“.",
           "term": "Skateboard",
+          "mode": "http",
           "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "card": "product-card:has(a[href*=\"/products/\"])",
           "title": ".card__title",
           "link": "a[href*=\"/products/\"]"
@@ -396,8 +596,12 @@
           "id": "de-tx-sports",
           "name": "TX Sports",
           "url": "https://www.tx-sports.com/",
+          "summary": "Kammerstein, Deutschland. Sortiment: Komplettboard. Prüfung 21.12.2026: per HTTP 24 Treffer für „Skateboard“.",
           "term": "Skateboard",
+          "mode": "http",
           "path": "/index.php?suche=1&ID=276&warenkorb_suche={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "card": ".artikel_box",
           "title": "a.titel",
           "link": "a.titel"
@@ -406,15 +610,23 @@
           "id": "de-warehouse-one",
           "name": "Warehouse One",
           "url": "https://www.warehouse-one.de/",
+          "summary": "Düsseldorf, Deutschland. Sortiment: Skateboards. Prüfung 21.12.2026: nur mit Chromium 22 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/index.php?lang=0&cl=search&searchparam={q}"
+          "mode": "browser",
+          "path": "/index.php?lang=0&cl=search&searchparam={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "de-x-world-skateshop",
           "name": "X-World Skateshop",
           "url": "https://x-world-skateshop.com/",
+          "summary": "Herzogenaurach, Deutschland. Sortiment: Decks. Prüfung 21.12.2026: per HTTP 26 Treffer für „Skateboard“.",
           "term": "Skateboard",
+          "mode": "http",
           "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "card": ".grid-product:has(a.grid-product__link)",
           "title": ".grid-product__title",
           "brand": ".grid-product__vendor",
@@ -424,50 +636,80 @@
           "id": "dk-skatepro",
           "name": "SkatePro",
           "url": "https://www.skatepro.de/",
+          "summary": "Hinnerup, Dänemark. Sortiment: Skateboards. Shopversion: Deutsch. Prüfung 21.12.2026: per HTTP 49 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/catalog/search.php?keywords={q}"
+          "mode": "http",
+          "path": "/catalog/search.php?keywords={q}",
+          "pagination": "links",
+          "maxPages": 3,
+          "card": "a.product_card"
         },
         {
           "id": "fi-beyond",
           "name": "Beyond",
           "url": "https://en.beyondstore.fi/home",
+          "summary": "Jyväskylä, Finnland. Sortiment: Skateboards. Shopversion: Englisch. Prüfung 21.12.2026: per HTTP 11 Treffer für „Deck“.",
           "term": "Deck",
-          "path": "/search/?q={q}"
+          "mode": "http",
+          "path": "/search/?q={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "fr-fulkit",
           "name": "Fulkit",
           "url": "https://fulkit-skateboards.com/de/",
-          "term": "Skateboard"
+          "summary": "Fontanil-Cornillon, Frankreich. Sortiment: Skateboards. Shopversion: Deutsch. Prüfung 21.12.2026: Sicherheitsprüfung, im Livebild lösbar.",
+          "term": "Skateboard",
+          "mode": "browser",
+          "path": "/de/jolisearch?s={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "fr-nomadeshop",
           "name": "Nomadeshop",
           "url": "https://www.nomadeshop.com/de/",
+          "summary": "Paris, Frankreich. Sortiment: Skateboards. Shopversion: Deutsch. Prüfung 21.12.2026: per HTTP 50 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/de/suche?controller=search&s={q}"
+          "mode": "http",
+          "path": "/de/suche?controller=search&s={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "ie-high-rollers",
           "name": "High Rollers",
           "url": "https://highrollersdublin.com/",
+          "summary": "Dublin, Irland. Sortiment: Skateboards. Shopversion: Englisch. Prüfung 21.12.2026: per HTTP 70 Treffer für „Skateboard“.",
           "term": "Skateboard",
+          "mode": "http",
           "path": "/search?options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "card": ".card-wrapper:has(a[href*=\"/products/\"])"
         },
         {
           "id": "nl-sickboards",
           "name": "Sickboards",
           "url": "https://www.sickboards.nl/de/",
+          "summary": "Den Haag, Niederlande. Sortiment: Skateboards. Shopversion: Deutsch. Prüfung 21.12.2026: per HTTP 24 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/de/suche?s={q}"
+          "mode": "http",
+          "path": "/de/suche?s={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "nl-skatestore",
           "name": "Skatestore",
           "url": "https://www.skatestore.com/",
+          "summary": "Zoetermeer, Niederlande. Sortiment: Skateboards. Shopversion: Englisch. Prüfung 21.12.2026: per HTTP 52 Treffer für „Skateboard“.",
           "term": "Skateboard",
+          "mode": "http",
           "path": "/search?search={q}",
+          "pagination": "links",
+          "maxPages": 3,
           "card": ".product-box",
           "title": "a.product-name",
           "link": "a.product-name"
@@ -476,65 +718,109 @@
           "id": "at-blue-tomato",
           "name": "Blue Tomato",
           "url": "https://www.blue-tomato.com/de-DE/",
+          "summary": "Schladming, Österreich. Sortiment: Skateboards. Shopversion: Deutsch. Prüfung 21.12.2026: per HTTP 60 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/de-DE/products/?q={q}"
+          "mode": "http",
+          "path": "/de-DE/products/?q={q}",
+          "pagination": "links",
+          "maxPages": 3,
+          "card": "a[href*=\"/product/\"]"
         },
         {
           "id": "ch-doodah",
           "name": "doodah",
           "url": "https://doodah.ch/de/catalog/skate.html",
+          "summary": "Baar, Schweiz. Sortiment: Skateboards. Shopversion: Deutsch. Prüfung 21.12.2026: nur mit Chromium 20 Treffer für „Skateboard“.",
+          "term": "Skateboard",
+          "mode": "browser",
           "path": "/de/catalogsearch/result/?q={q}",
-          "term": "Skateboard"
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "ch-skate",
           "name": "SKATE.CH",
           "url": "https://skate.ch/",
+          "summary": "Aadorf, Schweiz. Sortiment: Skateboards. Shopversion: Deutsch. Prüfung 21.12.2026: per HTTP 24 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/suche?q={q}"
+          "mode": "http",
+          "path": "/suche?q={q}",
+          "pagination": "links",
+          "maxPages": 3,
+          "card": ".ac-product-box",
+          "title": ".ac-product-heading__description",
+          "brand": ".ac-product-heading__brand",
+          "price": ".ac-product-pricing__price",
+          "link": "a.ac-product-box__link",
+          "description": ".ac-product-box__properties"
         },
         {
           "id": "gb-black-sheep",
           "name": "Black Sheep",
           "url": "https://blacksheepstore.co.uk/",
+          "summary": "Manchester, Vereinigtes Königreich. Sortiment: Skateboards. Shopversion: Englisch. Prüfung 21.12.2026: nur mit Chromium 24 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/search?options%5Bprefix%5D=last&q={q}&country=DE"
+          "mode": "browser",
+          "path": "/search?options%5Bprefix%5D=last&q={q}&country=DE",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "gb-native",
           "name": "Native Skate Store",
           "url": "https://www.nativeskatestore.co.uk/",
-          "term": "Skateboard"
+          "summary": "Newcastle upon Tyne, Vereinigtes Königreich. Sortiment: Skateboards. Shopversion: Englisch. Prüfung 21.12.2026: Sicherheitsprüfung, im Livebild lösbar. Suchpfad unbekannt, da die Startseite eine Sicherheitsprüfung zeigt.",
+          "term": "Skateboard",
+          "mode": "browser",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "gb-route-one",
           "name": "Route One",
           "url": "https://www.routeone.co.uk/",
+          "summary": "Badminton, Vereinigtes Königreich. Sortiment: Skateboards. Shopversion: Englisch. Prüfung 21.12.2026: keine Produktkarten erkannt, Chromium leitet auf fremde Domain um, offen.",
           "term": "Skateboard",
-          "path": "/search?q={q}"
+          "mode": "http",
+          "path": "/search?q={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "gb-skatewarehouse",
           "name": "Skatewarehouse",
           "url": "https://www.skatewarehouse.co.uk/",
+          "summary": "Devon, Vereinigtes Königreich. Sortiment: Skateboards. Shopversion: Englisch. Prüfung 21.12.2026: per HTTP 156 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/search?type=product&options%5Bprefix%5D=last&q={q}"
+          "mode": "http",
+          "path": "/search?type=product&options%5Bprefix%5D=last&q={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "es-backinblack",
           "name": "Back in Black Snowboards",
           "url": "https://www.backinblack.es/bbsm/de/",
+          "summary": "Madrid, Spanien. Sortiment: Decks. Shopversion: Deutsch. Prüfung 21.12.2026: per HTTP 24 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/bbsm/de/module/iqitsearch/searchiqit?s={q}"
+          "mode": "http",
+          "path": "/bbsm/de/module/iqitsearch/searchiqit?s={q}",
+          "pagination": "links",
+          "maxPages": 3
         },
         {
           "id": "fr-outside-shop",
           "name": "OUTSIDE Skateshop",
           "url": "https://www.outside-shop.com/de/",
+          "summary": "Le Tholonet, Frankreich. Sortiment: Decks. Shopversion: Deutsch. Prüfung 21.12.2026: per HTTP 180 Treffer für „Skateboard“.",
           "term": "Skateboard",
-          "path": "/de/suche?controller=search&s={q}"
+          "mode": "http",
+          "path": "/de/suche?controller=search&s={q}",
+          "pagination": "links",
+          "maxPages": 3
         }
-      ]
+      ],
+      "description": "Onlineshops mit Skateboard-Sortiment aus zehn europäischen Ländern, auf Deutsch oder Englisch. Suchpfad, Abrufmodus und Seitenlimit sind für jeden Shop festgelegt. Geprüft am 21.12.2026 mit ShopScout 1.10.0, zuerst per HTTP, bei Bedarf mit Chromium. Versand, Kosten und Einfuhrabgaben bitte beim Händler prüfen."
     }
   ]
 }

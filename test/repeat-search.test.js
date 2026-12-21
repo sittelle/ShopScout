@@ -53,7 +53,6 @@ test(
               { id: "h", name: "Andere", shops: shops.slice(0, 1) },
             ],
             fav: [],
-            demoRemoved: true,
           },
         });
       if (path === "/api/search") {

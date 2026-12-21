@@ -207,7 +207,7 @@ createServer(async (req, res) => {
       return res.end(await readFile("dist/shopscout-firefox.zip"));
     }
     let path = req.url === "/" ? "/index.html" : req.url;
-    if (!/^\/(index\.html|board\.svg|assets\/[\w.-]+\.(js|css))$/.test(path))
+    if (!/^\/(index\.html|hero\.svg|assets\/[\w.-]+\.(js|css))$/.test(path))
       return res.writeHead(404).end();
     let content = await readFile("dist" + path);
     res.setHeader(

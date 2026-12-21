@@ -75,7 +75,12 @@ export function transfers(store, fetchFile = fetchGroupFile) {
       id: link.ids.find(([id]) => id === s.id)?.[1] || randomUUID(),
     }));
     link.ids = shops.map((s, i) => [remote.shops[i].id, s.id]);
-    const g = { id: link.local, name: remote.name, shops };
+    const g = {
+      id: link.local,
+      name: remote.name,
+      ...(remote.description ? { description: remote.description } : {}),
+      shops,
+    };
     link.name = g.name;
     link.hash = digest(g);
     return g;
