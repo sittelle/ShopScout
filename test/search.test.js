@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { load } from "cheerio";
-import { external, search } from "../server/search.js";
+import { external, search, needsVerification } from "../server/search.js";
 const url = "https://shop.example";
 const fixture = (html) => async (u) => [u, load(html)];
 test("Suchformular, relative Links, Preise und Duplikate", async () => {
@@ -154,4 +154,26 @@ test("Suchlink berücksichtigt den erweiterten Suchbegriff", async () => {
   );
   assert.equal(result.searchUrl, "https://shop.example/?q=Deck");
   assert.equal(result.expanded, true);
+});
+test("JTL-Sicherheitscheck wird als manuelle Prüfung erkannt", () => {
+  assert.ok(
+    needsVerification(
+      load(
+        "<title>Sicherheitscheck - shop.example</title><h1>shop.example</h1><h2>Sicherheitscheck</h2><p>Bitte beweise, dass du ein Mensch bist</p>",
+      ),
+    ),
+  );
+  assert.ok(
+    needsVerification(
+      load(
+        "<title>Shop</title><h1>Bitte beweise, dass du ein Mensch bist</h1>",
+      ),
+    ),
+  );
+  assert.equal(
+    needsVerification(
+      load("<title>Sicherheit im Skatepark</title><h1>Helme</h1>"),
+    ),
+    false,
+  );
 });

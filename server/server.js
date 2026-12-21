@@ -14,6 +14,9 @@ console.log("ShopScout startet (Node " + process.version + ").");
 const dir = process.env.DATA_DIR || "./data";
 console.log("Datenverzeichnis: " + dir);
 mkdirSync(dir, { recursive: true });
+// Firefox-Erweiterung vorerst zurückgenommen. Der Code bleibt erhalten,
+// SHOPSCOUT_FIREFOX=1 schaltet sie wieder ein.
+const firefoxEnabled = process.env.SHOPSCOUT_FIREFOX === "1";
 const firefoxPackage = extensionStore(dir);
 const file = dir + "/token";
 if (!process.env.SHOPSCOUT_TOKEN && !existsSync(file))
@@ -71,7 +74,11 @@ createServer(async (req, res) => {
         return res.writeHead(403).end();
       if (route === "/api/state" && req.method === "GET")
         return res.end(
-          JSON.stringify({ ...db.read(), aiEnabled: aiEnabled() }),
+          JSON.stringify({
+            ...db.read(),
+            aiEnabled: aiEnabled(),
+            firefoxEnabled,
+          }),
         );
       if (req.method !== "POST")
         return res.writeHead(405, { Allow: "POST" }).end();
@@ -90,6 +97,8 @@ createServer(async (req, res) => {
           return res.writeHead(413).end();
       }
       const data = JSON.parse(body);
+      if (route === "/api/firefox" && !firefoxEnabled)
+        return res.writeHead(404).end("{}");
       if (route === "/api/firefox") {
         try {
           return res.end(
@@ -166,6 +175,8 @@ createServer(async (req, res) => {
       }
       return res.writeHead(404).end();
     }
+    if (!firefoxEnabled && req.url.startsWith("/shopscout-firefox."))
+      return res.writeHead(404).end();
     if (
       req.method === "GET" &&
       ["/shopscout-firefox.xpi", "/shopscout-firefox.xpi?download=1"].includes(

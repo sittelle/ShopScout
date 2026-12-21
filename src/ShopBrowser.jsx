@@ -9,9 +9,13 @@ export default function ShopBrowser({
   remaining,
 }) {
   const dialog = useRef(null),
-    start = useRef(null),
+    view = useRef(null),
+    queue = useRef([]),
+    sending = useRef(false),
+    last = useRef({ at: 0, x: 0, y: 0 }),
     session = useRef(verification?.session),
     mounted = useRef(false);
+  const [typed, setTyped] = useState("");
   const [screen, setScreen] = useState(null),
     [busy, wait] = useState(false),
     [message, notify] = useState(""),
@@ -35,18 +39,27 @@ export default function ShopBrowser({
     };
   }, [shop.id]);
   const [live, setLive] = useState(true);
+  // Livebild: Der Server antwortet, sobald ein neueres Bild vorliegt. Die
+  // nächste Anfrage folgt erst danach, so passt sich die Bildrate der Leitung an.
   useEffect(() => {
-    if (!live || busy || imageError || !screen || !session.current) return;
+    if (!live || imageError || !screen || !session.current) return;
     let stopped = false,
-      timer;
-    async function frame() {
-      if (stopped) return;
-      if (!document.hidden && !start.current) {
+      after = 0;
+    const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+    (async () => {
+      while (!stopped) {
+        if (document.hidden) {
+          await pause(500);
+          continue;
+        }
         try {
-          const data = await send("frame");
-          if (!stopped && !start.current && data.image) {
+          const data = await send("frame", { after });
+          if (stopped) return;
+          if (data.image)
             setScreen((prev) => (prev ? { ...prev, image: data.image } : prev));
-          }
+          if (Number.isSafeInteger(data.seq) && data.seq > after)
+            after = data.seq;
+          else await pause(400);
         } catch (e) {
           if (!stopped) {
             setLive(false);
@@ -55,14 +68,56 @@ export default function ShopBrowser({
           return;
         }
       }
-      if (!stopped) timer = setTimeout(frame, 650);
-    }
-    timer = setTimeout(frame, 650);
+    })();
     return () => {
       stopped = true;
-      clearTimeout(timer);
     };
-  }, [live, busy, imageError, !!screen, shop.id]);
+  }, [live, imageError, !!screen, shop.id]);
+  // Eingaben gehen gesammelt und in Reihenfolge an den Server. `d` ist der
+  // Abstand zum vorherigen Ereignis, damit Bewegungen ihren Zeitverlauf behalten.
+  function input(event) {
+    if (!session.current) return;
+    const now = performance.now();
+    queue.current.push({
+      ...event,
+      d: Math.min(100, Math.round(now - last.current.at)),
+    });
+    last.current.at = now;
+    if (sending.current) return;
+    sending.current = true;
+    void (async () => {
+      try {
+        while (queue.current.length)
+          await send("input", { events: queue.current.splice(0, 200) });
+      } catch (e) {
+        queue.current = [];
+        notify(e.message);
+      } finally {
+        sending.current = false;
+      }
+    })();
+  }
+  const position = (e) => {
+    const r = view.current.getBoundingClientRect();
+    const clamp = (v) => Math.min(1, Math.max(0, v));
+    const point = {
+      x: clamp((e.clientX - r.left) / r.width),
+      y: clamp((e.clientY - r.top) / r.height),
+    };
+    last.current.x = point.x;
+    last.current.y = point.y;
+    return point;
+  };
+  useEffect(() => {
+    const image = view.current;
+    if (!image) return;
+    const wheel = (e) => {
+      e.preventDefault();
+      input({ t: "wheel", dx: e.deltaX, dy: e.deltaY, ...position(e) });
+    };
+    image.addEventListener("wheel", wheel, { passive: false });
+    return () => image.removeEventListener("wheel", wheel);
+  }, [!!screen, imageVersion]);
   const close = () => run(verification ? "cancel" : "close");
   async function run(action, extras) {
     if (busy) return;
@@ -105,25 +160,6 @@ export default function ShopBrowser({
       wait(false);
     }
   }
-  const point = (e) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    return {
-      x: Math.min(
-        screen.viewport.width - 1,
-        Math.max(
-          0,
-          Math.round(((e.clientX - r.left) * screen.viewport.width) / r.width),
-        ),
-      ),
-      y: Math.min(
-        screen.viewport.height - 1,
-        Math.max(
-          0,
-          Math.round(((e.clientY - r.top) * screen.viewport.height) / r.height),
-        ),
-      ),
-    };
-  };
   return (
     <div className="shopBrowser">
       {verification ? (
@@ -238,9 +274,9 @@ export default function ShopBrowser({
               </p>
             )}
             <p>
-              Geteilte Sitzung. Keine Zugangsdaten eingeben. Tippen oder ziehen,
-              um die Seite zu bedienen. Nach 3 Minuten ohne Eingabe verfällt die
-              Sitzung.
+              Geteilte Sitzung. Keine Zugangsdaten eingeben. Maus, Touch und
+              Tastatur steuern den Browser direkt. Nach 3 Minuten ohne Eingabe
+              verfällt die Sitzung.
             </p>
             <button
               type="button"
@@ -263,20 +299,85 @@ export default function ShopBrowser({
               onError={() => setImageError(true)}
               alt="Aktuelle Shopseite im Server-Browser"
               src={"data:image/jpeg;base64," + screen.image}
+              ref={view}
+              tabIndex={0}
               draggable={false}
+              onContextMenu={(e) => e.preventDefault()}
               onPointerDown={(e) => {
-                if (!busy) {
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  start.current = point(e);
-                }
+                if (busy) return;
+                e.preventDefault();
+                e.currentTarget.focus({ preventScroll: true });
+                e.currentTarget.setPointerCapture(e.pointerId);
+                input({
+                  t: "down",
+                  b: e.button,
+                  c: e.detail || 1,
+                  ...position(e),
+                });
               }}
-              onPointerCancel={() => (start.current = null)}
+              onPointerMove={(e) => {
+                if (busy || performance.now() - last.current.at < 16) return;
+                input({ t: "move", ...position(e) });
+              }}
               onPointerUp={(e) => {
-                if (start.current)
-                  run("pointer", { from: start.current, to: point(e) });
-                start.current = null;
+                if (!busy)
+                  input({
+                    t: "up",
+                    b: e.button,
+                    c: e.detail || 1,
+                    ...position(e),
+                  });
+              }}
+              onPointerCancel={() =>
+                input({ t: "up", b: 0, x: last.current.x, y: last.current.y })
+              }
+              onKeyDown={(e) => {
+                if (busy || e.key === "Escape") return;
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v")
+                  return;
+                e.preventDefault();
+                input({
+                  t: "key",
+                  key: e.key,
+                  code: e.code,
+                  shift: e.shiftKey,
+                  ctrl: e.ctrlKey,
+                  alt: e.altKey,
+                  meta: e.metaKey,
+                });
+              }}
+              onPaste={(e) => {
+                const text = e.clipboardData.getData("text");
+                if (text && !busy) input({ t: "text", text });
               }}
             />
+            <form
+              className="browserText"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (typed) input({ t: "text", text: typed });
+                setTyped("");
+              }}
+            >
+              <input
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                placeholder="Text in das gewählte Feld eingeben"
+                aria-label="Text an den Browser senden"
+                maxLength={500}
+                disabled={busy}
+              />
+              <button type="submit" disabled={busy || !typed}>
+                Senden
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => input({ t: "key", key: "Enter", code: "Enter" })}
+              >
+                Enter
+              </button>
+            </form>
             <div className="browserActions">
               <button
                 type="button"

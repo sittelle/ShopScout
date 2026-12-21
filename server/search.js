@@ -156,7 +156,7 @@ const host = (u) => u.hostname.replace(/^www\./, "");
 export function needsVerification($) {
   const heading = $("title,h1").text().trim();
   if (
-    /^(?:captcha|just a moment|security check|sicherheitsüberprüfung|sicherheitsprüfung|checking your browser)/i.test(
+    /^(?:captcha|just a moment|security check|sicherheitsüberprüfung|sicherheitsprüfung|sicherheitscheck|checking your browser)/i.test(
       heading,
     )
   )
@@ -166,7 +166,7 @@ export function needsVerification($) {
     .text()
     .slice(0, 1400);
   if (
-    /verify (?:that )?you(?: are|'re) (?:a )?human|prove you(?: are|'re) human|bestätigen Sie, dass Sie ein Mensch|checking your browser|please complete the (?:security check|captcha)/i.test(
+    /verify (?:that )?you(?: are|'re) (?:a )?human|prove you(?: are|'re) human|bestätigen Sie, dass Sie ein Mensch|beweise, dass du ein Mensch|bestätige, dass du ein Mensch|checking your browser|please complete the (?:security check|captcha)/i.test(
       heading + " " + prompt,
     )
   )

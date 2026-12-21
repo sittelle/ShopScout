@@ -29,7 +29,7 @@ function inspectShop(shop, discover) {
   if (/too many requests|429 |zu viele anfragen/i.test(heading))
     return { error: "Zu viele Anfragen (HTTP 429).", paused: true };
   if (
-    /just a moment|einen moment bitte|checking your browser|verify (that )?you are human|sicherheitsüberprüfung|security check$|captcha/i.test(
+    /just a moment|einen moment bitte|checking your browser|verify (that )?you are human|sicherheitsüberprüfung|sicherheitscheck|beweise, dass du ein mensch|security check$|captcha/i.test(
       heading.trim(),
     ) ||
     all(
