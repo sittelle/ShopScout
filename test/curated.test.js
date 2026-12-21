@@ -443,3 +443,37 @@ test("Plaze: Nulltreffer und vorhandene Produktkarten unterscheiden", async () =
   );
   assert.equal(hidden.items.length, 1);
 });
+
+test("SKATE.CH: explizite Nulltreffer und vorhandene Karten unterscheiden", async () => {
+  const skate = shop("skate.ch");
+  const card =
+    '<div class="ac-product-box"><a class="ac-product-box__link" href="/produkt/rollen"><span class="ac-product-heading__brand">Spitfire</span><span class="ac-product-heading__description">F4 97A</span></a><span class="ac-product-pricing__price">CHF69.90</span></div>';
+  let calls = 0;
+  const empty = await search(skate, "Spitfire 97A", async (u) => {
+    calls++;
+    return [
+      u,
+      load(
+        '<h1 class="ac-page-search__heading">0 Artikel mit <strong>«Spitfire 97A»</strong> gefunden</h1>' +
+          card,
+      ),
+    ];
+  });
+  assert.equal(empty.empty, true);
+  assert.equal(empty.explicitZero, true);
+  assert.equal(calls, 1);
+  assert.deepEqual(empty.items, []);
+  const found = await search(
+    skate,
+    "Spitfire 97A",
+    fixture("<h1>10 Artikel mit «Spitfire 97A» gefunden</h1>" + card),
+  );
+  assert.equal(found.items.length, 1);
+  assert.equal(found.items[0].brand, "Spitfire");
+  const hidden = await search(
+    skate,
+    "Spitfire 97A",
+    fixture("<h1 hidden>0 Artikel mit «Spitfire 97A» gefunden</h1>" + card),
+  );
+  assert.equal(hidden.items.length, 1);
+});
