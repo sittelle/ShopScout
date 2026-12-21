@@ -10,9 +10,130 @@ import { preset, formPath } from "./detect.js";
 import { search, checkAccess, needsVerification } from "./search.js";
 import { withRules } from "./rules.js";
 import { setTimeout as delay } from "node:timers/promises";
+import { display } from "./display.js";
 
 const host = (url) => check(url).hostname.replace(/^www\./, "");
-const viewport = { width: 800, height: 900 };
+const viewport = { width: 1024, height: 768 };
+const buttons = ["left", "middle", "right"];
+const keyCodes = {
+  Backspace: 8,
+  Tab: 9,
+  Enter: 13,
+  Escape: 27,
+  " ": 32,
+  PageUp: 33,
+  PageDown: 34,
+  End: 35,
+  Home: 36,
+  ArrowLeft: 37,
+  ArrowUp: 38,
+  ArrowRight: 39,
+  ArrowDown: 40,
+  Delete: 46,
+};
+const share = (v) => Number.isFinite(v) && v >= 0 && v <= 1;
+// Eingaben aus dem Livebild: Koordinaten als Anteil (0–1) der Bildfläche.
+export function inputEvents(list) {
+  if (!Array.isArray(list) || list.length > 200)
+    throw Error("Ungültige Eingabe.");
+  return list.map((raw) => {
+    const e = inputEvent(raw);
+    e.d = Math.max(0, Math.min(100, Math.trunc(Number(raw.d)) || 0));
+    return e;
+  });
+}
+function inputEvent(e) {
+  if (["move", "down", "up", "wheel"].includes(e?.t)) {
+    if (!share(e.x) || !share(e.y)) throw Error("Ungültige Position.");
+    const event = {
+      t: e.t,
+      x: Math.min(viewport.width - 1, e.x * viewport.width),
+      y: Math.min(viewport.height - 1, e.y * viewport.height),
+    };
+    if (e.t === "wheel") {
+      event.dx = Math.max(-2000, Math.min(2000, Number(e.dx) || 0));
+      event.dy = Math.max(-2000, Math.min(2000, Number(e.dy) || 0));
+    } else if (e.t !== "move") {
+      event.button = buttons[e.b] || "left";
+      event.clicks = Math.max(1, Math.min(3, Math.trunc(e.c) || 1));
+    }
+    return event;
+  }
+  if (e?.t === "key" && typeof e.key === "string" && e.key.length <= 24)
+    return {
+      t: "key",
+      key: e.key,
+      code: typeof e.code === "string" ? e.code.slice(0, 32) : "",
+      modifiers:
+        (e.alt ? 1 : 0) |
+        (e.ctrl ? 2 : 0) |
+        (e.meta ? 4 : 0) |
+        (e.shift ? 8 : 0),
+    };
+  if (e?.t === "text" && typeof e.text === "string")
+    return { t: "text", text: e.text.slice(0, 500) };
+  throw Error("Ungültige Eingabe.");
+}
+async function dispatch(cdp, events, state) {
+  for (const e of events) {
+    if (e.d > 1) await delay(e.d);
+    if (e.t === "move")
+      await cdp.send("Input.dispatchMouseEvent", {
+        type: "mouseMoved",
+        x: e.x,
+        y: e.y,
+        button: state.pressed || "none",
+        buttons: state.pressed ? 1 : 0,
+      });
+    else if (e.t === "down") {
+      state.pressed = e.button;
+      await cdp.send("Input.dispatchMouseEvent", {
+        type: "mousePressed",
+        x: e.x,
+        y: e.y,
+        button: e.button,
+        buttons: 1,
+        clickCount: e.clicks,
+      });
+    } else if (e.t === "up") {
+      state.pressed = null;
+      await cdp.send("Input.dispatchMouseEvent", {
+        type: "mouseReleased",
+        x: e.x,
+        y: e.y,
+        button: e.button,
+        buttons: 0,
+        clickCount: e.clicks,
+      });
+    } else if (e.t === "wheel")
+      await cdp.send("Input.dispatchMouseEvent", {
+        type: "mouseWheel",
+        x: e.x,
+        y: e.y,
+        deltaX: e.dx,
+        deltaY: e.dy,
+      });
+    else if (e.t === "text")
+      await cdp.send("Input.insertText", { text: e.text });
+    else if (e.t === "key") {
+      const printable = [...e.key].length === 1 && !(e.modifiers & 6);
+      const base = {
+        key: e.key,
+        code: e.code,
+        modifiers: e.modifiers,
+        windowsVirtualKeyCode:
+          keyCodes[e.key] ??
+          (printable ? e.key.toUpperCase().charCodeAt(0) : 0),
+      };
+      await cdp.send("Input.dispatchKeyEvent", {
+        ...base,
+        type: printable ? "keyDown" : "rawKeyDown",
+        text: printable ? e.key : e.key === "Enter" ? "\r" : undefined,
+      });
+      await cdp.send("Input.dispatchKeyEvent", { ...base, type: "keyUp" });
+    }
+  }
+}
 const keyFor = (s) => JSON.stringify([s.id || null, host(s.url)]);
 const valid = (point) =>
   Number.isFinite(point?.x) &&
@@ -44,16 +165,18 @@ export async function launch() {
     mkdirSync(temp, { recursive: true, mode: 0o700 });
     process.env.TMPDIR = temp;
   }
+  const screen = await display();
   try {
     return await chromium.launch({
       executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
       chromiumSandbox: true,
-      headless: true,
+      headless: !screen,
       env: {
         PATH: process.env.PATH,
         LANG: "C.UTF-8",
         HOME: tmpdir(),
         TMPDIR: tmpdir(),
+        ...(screen ? { DISPLAY: screen } : {}),
       },
       proxy: { server, bypass: "<-loopback>" },
       args: [
@@ -61,6 +184,9 @@ export async function launch() {
         "--disable-dev-shm-usage",
         "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
         "--disable-background-networking",
+        ...(screen
+          ? [`--window-size=${viewport.width},${viewport.height + 140}`]
+          : []),
       ],
     });
   } catch (error) {
@@ -357,11 +483,52 @@ export function browserService(store, start = launch) {
       pending.delete(key);
     }
   }
+  // Livebild über den CDP-Screencast: Chromium liefert nur bei Änderungen neue Bilder.
+  function screencast(current) {
+    current.waiters ??= new Set();
+    current.seq ??= 0;
+    current.cdp ??= (async () => {
+      const { tab } = current.job;
+      const cdp = await tab.context().newCDPSession(tab);
+      cdp.on("Page.screencastFrame", ({ data, sessionId }) => {
+        current.seq++;
+        current.frame = data;
+        for (const wake of [...current.waiters]) wake();
+        cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
+      });
+      await cdp.send("Page.startScreencast", {
+        format: "jpeg",
+        quality: 70,
+        maxWidth: viewport.width,
+        maxHeight: viewport.height,
+        everyNthFrame: 2,
+      });
+      // Statische Seiten zeichnen nicht neu, daher ein Startbild per Screenshot.
+      if (!current.seq) {
+        const image = await tab.screenshot({
+          type: "jpeg",
+          quality: 70,
+          timeout: 5000,
+        });
+        if (!current.seq) {
+          current.seq = 1;
+          current.frame = image.toString("base64");
+          for (const wake of [...current.waiters]) wake();
+        }
+      }
+      return cdp;
+    })().catch((e) => {
+      current.cdp = null;
+      throw e;
+    });
+    return current.cdp;
+  }
   async function finish(save) {
     const current = manual;
     if (!current) return;
     clearTimeout(current.timer);
     manual = null;
+    for (const wake of [...(current.waiters || [])]) wake();
     await current.job?.close(save);
     invalidate();
   }
@@ -394,24 +561,39 @@ export function browserService(store, start = launch) {
       throw Error("Sitzung abgelaufen. Bitte erneut öffnen.");
     const current = manual;
     // Passive frames must never extend the manual lease or block input.
+    // Long-Poll: antwortet, sobald ein Bild neuer als `after` vorliegt (max. 8 s).
     if (data.action === "frame") {
-      if (current.busy || current.streaming || !current.job)
-        return { skip: true };
-      current.streaming = true;
-      try {
-        const { tab, verify } = current.job;
-        verify();
-        const image = await tab.screenshot({
-          type: "jpeg",
-          quality: 65,
-          timeout: 2200,
+      if (!current.job) return { skip: true };
+      current.job.verify();
+      await screencast(current);
+      const after = Number.isSafeInteger(data.after) ? data.after : 0;
+      if (current.seq <= after)
+        await new Promise((resolve) => {
+          const done = () => {
+            clearTimeout(timer);
+            current.waiters.delete(done);
+            resolve();
+          };
+          const timer = setTimeout(done, 8000);
+          current.waiters.add(done);
         });
-        verify();
-        if (manual !== current || current.busy) return { skip: true };
-        return { image: image.toString("base64") };
-      } finally {
-        current.streaming = false;
+      if (manual !== current || !current.frame) return { skip: true };
+      return { seq: current.seq, image: current.frame };
+    }
+    if (data.action === "input") {
+      if (!current.job || current.busy) return { skip: true };
+      const events = inputEvents(data.events);
+      current.job.verify();
+      const cdp = await screencast(current);
+      await dispatch(cdp, events, (current.pointer ??= {}));
+      if (manual === current && !current.busy) {
+        clearTimeout(current.timer);
+        current.timer = setTimeout(
+          () => finish(false).catch(() => {}),
+          180000,
+        ).unref();
       }
+      return { ok: true };
     }
     if (current.busy) throw Error("Browser ist beschäftigt.");
     current.busy = true;

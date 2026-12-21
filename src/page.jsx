@@ -5,7 +5,12 @@ import {
   Suggestions,
   normalized,
 } from "./SearchTabs.jsx";
-import { firefoxShops, firefoxSearch, localMode } from "./firefox.js";
+import {
+  firefoxShops,
+  firefoxSearch,
+  localMode,
+  enableFirefox,
+} from "./firefox.js";
 import ShopBrowser from "./ShopBrowser.jsx";
 import Watches from "./Watches.jsx";
 import Transfer from "./Transfer.jsx";
@@ -479,6 +484,7 @@ export default function App() {
     [modal, M] = state(null),
     [test, T] = state(null),
     [aiEnabled, setAI] = state(false),
+    [firefoxOn, setFirefox] = state(false),
     [ready, A] = state(false),
     trial = useRef(0);
   useEffect(() => {
@@ -544,6 +550,8 @@ export default function App() {
       const data = await api("/api/state");
       if (pending.current || rev.current >= data.rev) return;
       setAI(!!data.aiEnabled);
+      enableFirefox(data.firefoxEnabled);
+      setFirefox(!!data.firefoxEnabled);
       rev.current = data.rev;
       const visible = data.demoRemoved ? data.groups : [demo, ...data.groups];
       const off = new Set(data.disabledShopIds || []);
@@ -1194,7 +1202,7 @@ export default function App() {
             go={() => P(3)}
           />
         )}
-        {ready && (
+        {ready && firefoxOn && (
           <span hidden id="shopscout-firefox">
             {JSON.stringify(
               groups
@@ -1242,7 +1250,7 @@ export default function App() {
               <h2>Shopgruppen</h2>
               {add}
             </div>
-            <FirefoxPanel api={api} paired={paired} />
+            {firefoxOn && <FirefoxPanel api={api} paired={paired} />}
             <Transfer
               groups={groups.filter((g) => g.id !== "demo")}
               request={transfer}
@@ -1693,20 +1701,22 @@ export default function App() {
                         "Automatisch aus Website oder Domain",
                       )}
                       {field("term", "Testbegriff", "z. B. Schuhe")}
-                      {modal.id && localMode(paired, modal) !== "server" && (
-                        <p>
-                          Firefox-Erweiterung ·{" "}
-                          {
+                      {firefoxOn &&
+                        modal.id &&
+                        localMode(paired, modal) !== "server" && (
+                          <p>
+                            Firefox-Erweiterung ·{" "}
                             {
-                              client: "Lokale Suche",
-                              auto: "Automatischer Wechsel",
-                              outdated: "Freigabe erneuern",
-                            }[localMode(paired, modal)]
-                          }
-                          . Änderungen im Firefox-Erweiterungsmenü. Die
-                          folgenden Einstellungen gelten für den Server.
-                        </p>
-                      )}
+                              {
+                                client: "Lokale Suche",
+                                auto: "Automatischer Wechsel",
+                                outdated: "Freigabe erneuern",
+                              }[localMode(paired, modal)]
+                            }
+                            . Änderungen im Firefox-Erweiterungsmenü. Die
+                            folgenden Einstellungen gelten für den Server.
+                          </p>
+                        )}
                       <ShopBrowser
                         shop={modal}
                         api={api}

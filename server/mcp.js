@@ -9,7 +9,7 @@ import { search } from "./search.js";
 import { id, name, url, config } from "./store.js";
 const q = z.string().trim().min(1).max(300);
 export function makeServer(db, run = db.search || search) {
-  const server = new McpServer({ name: "shopscout", version: "1.9.0" });
+  const server = new McpServer({ name: "shopscout", version: "1.10.0" });
   function tool(key, description, inputSchema, fn, write = false) {
     server.registerTool(
       key,

@@ -48,8 +48,13 @@ function message(
     send(type);
   });
 }
+let enabled = false;
+export function enableFirefox(value) {
+  enabled = !!value;
+}
 export async function firefoxShops() {
   if (
+    !enabled ||
     !window.isSecureContext ||
     !crypto.randomUUID ||
     !navigator.userAgent.includes("Firefox/")

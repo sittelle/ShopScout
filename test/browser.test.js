@@ -1,11 +1,39 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openStore } from "../server/store.js";
-import { browserService, firstParty, launch } from "../server/browser.js";
+import {
+  browserService,
+  firstParty,
+  launch,
+  inputEvents,
+} from "../server/browser.js";
 import { resolveTarget, proxyConfig } from "../server/network.js";
 import { load } from "cheerio";
 import { existsSync } from "node:fs";
 
+test("Live input events are validated and scaled to the viewport", () => {
+  assert.deepEqual(
+    inputEvents([{ t: "down", x: 0.5, y: 1, b: 2, c: 9, d: 500 }]),
+    [{ t: "down", x: 512, y: 767, button: "right", clicks: 3, d: 100 }],
+  );
+  assert.deepEqual(
+    inputEvents([{ t: "key", key: "a", code: "KeyA", shift: true }]),
+    [{ t: "key", key: "a", code: "KeyA", modifiers: 8, d: 0 }],
+  );
+  assert.equal(
+    inputEvents([{ t: "text", text: "x".repeat(900) }])[0].text.length,
+    500,
+  );
+  for (const bad of [
+    [{ t: "move", x: 1.5, y: 0 }],
+    [{ t: "move", x: "0.1", y: 0 }],
+    [{ t: "key", key: "x".repeat(30) }],
+    [{ t: "eval", code: "1" }],
+    Array(201).fill({ t: "move", x: 0, y: 0 }),
+    "move",
+  ])
+    assert.throws(() => inputEvents(bad), /Ungültige/);
+});
 const shop = {
   id: "s",
   name: "Test",
@@ -210,12 +238,31 @@ test(
         (await svc.request({ ...live, action: "resume" })).waiting,
         true,
       );
-      await svc.request({
+      const shown = await svc.request({ ...live, action: "frame" });
+      assert.ok(shown.seq > 0 && shown.image.length > 300);
+      const at = { x: 50 / 1024, y: 105 / 768 };
+      assert.deepEqual(
+        await svc.request({
+          ...live,
+          action: "input",
+          events: [
+            { t: "move", ...at },
+            { t: "down", ...at },
+            { t: "up", ...at, d: 30 },
+          ],
+        }),
+        { ok: true },
+      );
+      const after = await svc.request({
         ...live,
-        action: "pointer",
-        from: { x: 50, y: 105 },
-        to: { x: 50, y: 105 },
+        action: "frame",
+        after: shown.seq,
       });
+      assert.ok(after.seq > shown.seq);
+      await assert.rejects(
+        svc.request({ ...live, action: "input", events: [{ t: "eval" }] }),
+        /Ungültige/,
+      );
       const result = await svc.request({ ...live, action: "resume" });
       assert.equal(result.result.items[0].name, "Deck OK");
       assert.equal(visits, count);
