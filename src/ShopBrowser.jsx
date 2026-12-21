@@ -351,33 +351,37 @@ export default function ShopBrowser({
                 if (text && !busy) input({ t: "text", text });
               }}
             />
-            <form
-              className="browserText"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (typed) input({ t: "text", text: typed });
-                setTyped("");
-              }}
-            >
-              <input
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                placeholder="Text in das gewählte Feld eingeben"
-                aria-label="Text an den Browser senden"
-                maxLength={500}
-                disabled={busy}
-              />
-              <button type="submit" disabled={busy || !typed}>
-                Senden
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => input({ t: "key", key: "Enter", code: "Enter" })}
+            {!verification && (
+              <form
+                className="browserText"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (typed) input({ t: "text", text: typed });
+                  setTyped("");
+                }}
               >
-                Enter
-              </button>
-            </form>
+                <input
+                  value={typed}
+                  onChange={(e) => setTyped(e.target.value)}
+                  placeholder="Text in das gewählte Feld eingeben"
+                  aria-label="Text an den Browser senden"
+                  maxLength={500}
+                  disabled={busy}
+                />
+                <button type="submit" disabled={busy || !typed}>
+                  Senden
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    input({ t: "key", key: "Enter", code: "Enter" })
+                  }
+                >
+                  Enter
+                </button>
+              </form>
+            )}
             <div className="browserActions">
               <button
                 type="button"

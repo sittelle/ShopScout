@@ -352,7 +352,11 @@
           "mode": "browser",
           "path": "/search?q={q}",
           "pagination": "links",
-          "maxPages": 3
+          "maxPages": 3,
+          "card": ".ais-Hits-item",
+          "title": "img@alt",
+          "price": "p.font-medium",
+          "link": "a[href^=\"products/\"]"
         },
         {
           "id": "de-portwax",
