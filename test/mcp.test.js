@@ -20,7 +20,7 @@ test(
       };
     let child;
     async function start() {
-      child = spawn(process.execPath, ["server.js"], {
+      child = spawn(process.execPath, ["server/server.js"], {
         env: {
           ...process.env,
           PORT: "18729",

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { load } from "cheerio";
-import { external, search } from "./search.js";
+import { external, search } from "../server/search.js";
 const url = "https://shop.example";
 const fixture = (html) => async (u) => [u, load(html)];
 test("Suchformular, relative Links, Preise und Duplikate", async () => {
@@ -65,7 +65,7 @@ test("Analyse liefert konkrete Selektor-Kandidaten", async () => {
   assert.equal(result.candidates[0].card, ".my-product");
   assert.ok(result.candidates[0].children.includes("span.price"));
 });
-import { rank } from "./rank.js";
+import { rank } from "../shared/rank.js";
 test("Abdeckung vor Titelanteil, Suchwörter zählen nur einmal", () => {
   const r = rank(
     [

@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { load } from "cheerio";
-import { decodePage, search } from "./search.js";
-import { decode } from "./transfer.js";
-import source from "./groups/skateboards-de.json" with { type: "json" };
+import { decodePage, search } from "../server/search.js";
+import { decode } from "../server/transfer.js";
+import source from "../groups/skateboards-de.json" with { type: "json" };
 const shops = decode(source)[0].shops;
 const shop = (domain) =>
   shops.find((s) => new URL(s.url).hostname.replace(/^www\./, "") === domain);
@@ -127,7 +127,7 @@ test("skatedeluxe: Keine Treffer trotz sichtbarer Empfehlungen", async () => {
   assert.deepEqual(r.items, []);
 });
 test("Black Sheep: deutscher Shopify-Preis statt britischem Betrag mit Eurozeichen", async () => {
-  const { enrich } = await import("./offers.js");
+  const { enrich } = await import("../shared/offers.js");
   const s = shop("blacksheepstore.co.uk");
   const html =
     '<div class="product"><a href="/products/wheels?variant=123"><h2>Wheels</h2></a><span class="price">€59,95</span></div>';

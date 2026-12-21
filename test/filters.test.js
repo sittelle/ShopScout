@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rank } from "./rank.js";
-import { matches, options } from "./filters.js";
+import { rank } from "../shared/rank.js";
+import { matches, options } from "../shared/filters.js";
 const item = {
   brand: "Spitfire",
   name: "Formula Four 97A",

@@ -10,9 +10,9 @@ import ShopBrowser from "./ShopBrowser.jsx";
 import Watches from "./Watches.jsx";
 import Transfer from "./Transfer.jsx";
 import Filters from "./Filters.jsx";
-import { matches, label } from "../filters.js";
-import { comparisons, enrich } from "../offers.js";
-import { rank, compare } from "../rank.js";
+import { matches, label } from "../shared/filters.js";
+import { comparisons, enrich } from "../shared/offers.js";
+import { rank, compare } from "../shared/rank.js";
 import React from "react";
 import { useState as state, useEffect, useRef } from "react";
 import {

@@ -15,7 +15,7 @@ test(
   },
   async (t) => {
     const dir = mkdtempSync(tmpdir() + "/scout-preview-");
-    const server = spawn(process.execPath, ["server.js"], {
+    const server = spawn(process.execPath, ["server/server.js"], {
       env: { ...process.env, PORT: "0", DATA_DIR: dir },
       stdio: ["ignore", "pipe", "inherit"],
     });

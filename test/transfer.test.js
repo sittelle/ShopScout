@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, readFileSync } from "node:fs";
-import { openStore } from "./store.js";
-import { decode, transfers } from "./transfer.js";
+import { openStore } from "../server/store.js";
+import { decode, transfers } from "../server/transfer.js";
 const address = "https://example.org/groups.json?private=yes";
 function fixture() {
   return {
@@ -162,7 +162,7 @@ test("Einmalimport mit identischem Inhalt wird ohne neue IDs angebunden", async 
   const service = transfers(db);
   const file = JSON.parse(
     readFileSync(
-      new URL("./groups/skateboards-de.json", import.meta.url),
+      new URL("../groups/skateboards-de.json", import.meta.url),
       "utf8",
     ),
   );

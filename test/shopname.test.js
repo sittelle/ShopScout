@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { load } from "cheerio";
-import { resolveName } from "./shopname.js";
-import { openStore } from "./store.js";
+import { resolveName } from "../server/shopname.js";
+import { openStore } from "../server/store.js";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 const url = "https://www.skate.example/de";

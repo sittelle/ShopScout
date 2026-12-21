@@ -24,6 +24,12 @@ PORT=8080
 
 Danach erneut `docker compose up -d` ausführen und die eingestellte Adresse im Browser öffnen. Standardmäßig ist der Dienst nur auf dem Host erreichbar. Für die Anmeldung den Zugriffsschlüssel aus dem Container verwenden. Für Fernzugriff VPN oder einen Reverse Proxy mit Authentifizierung und TLS verwenden.
 
+## Projektstruktur und lokale Dateien
+
+`src/` enthält die Weboberfläche, `server/` den Server, `shared/` gemeinsam genutzte Module und `test/` die Tests. Die Firefox-Erweiterung liegt unter `firefox/`, kuratierte Listen unter `groups/`. Für die lokale Entwicklung Node.js 24 verwenden und `npm ci`, `npm test`, `npm run build` und `npm start` ausführen. GitHub Actions führt im Job `verify` Tests, Build und einen Container-Healthcheck aus.
+
+`.gitignore` und `.dockerignore` schließen unter anderem lokale `.env`-Dateien, Compose-Overrides, `data/`, Datenbanken und gängige private Schlüsseldateien aus. Prüfe trotzdem Änderungen vor jedem Commit: Ausschlussregeln erkennen nicht alle Geheimnisse und entfernen keine bereits versionierten Dateien. Zugangsdaten gehören in lokale Konfiguration oder GitHub Secrets, nicht in das Repository oder den Docker-Build-Kontext.
+
 ## Eigene Shops
 
 1. Unter **Shopgruppen** eine Gruppe erstellen und **Shop hinzufügen** auswählen.

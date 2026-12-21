@@ -185,7 +185,7 @@ export function transfers(store, fetchFile = fetchGroupFile) {
     return { count: links.length };
   }
   function installDefaults() {
-    const directory = new URL("./groups/", import.meta.url);
+    const directory = new URL("../groups/", import.meta.url);
     for (const file of readdirSync(directory)
       .filter((name) => name.endsWith(".json"))
       .sort()) {

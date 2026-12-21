@@ -1,5 +1,5 @@
 import { load } from "cheerio";
-import { gtin } from "./offers.js";
+import { gtin } from "../shared/offers.js";
 const clean = (v) =>
   typeof v === "string" || typeof v === "number"
     ? String(v).replace(/\s+/g, " ").trim().slice(0, 512)
