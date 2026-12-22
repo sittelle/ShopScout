@@ -55,6 +55,12 @@ ShopScout speichert Suchtabs, letzte Ergebnisse, Filter und Suchverlauf im Brows
 
 Nach dem Schließen eines Suchtabs kannst du ihn acht Sekunden lang mit **Rückgängig** wieder öffnen. Bei mehreren geschlossenen Tabs funktioniert das in umgekehrter Reihenfolge für bis zu zehn Tabs. **Abmelden** löscht die lokale Suchansicht samt Verlauf. Serverseitige Suchaufträge liegen unabhängig davon im Datenverzeichnis `/data`.
 
+## Offene Shopprüfungen
+
+Braucht ein Shop eine manuelle Bestätigung, läuft die Suche bei den übrigen Shops weiter. Auf allen Seiten zeigt ShopScout offene Prüfungen an. Bei mehreren Einträgen kannst du Shop und Suchbegriff auswählen. Mit **Öffnen** startest du die Prüfung im Serverbrowser. **Suche fortsetzen** übernimmt die Ergebnisse, × überspringt die Prüfung.
+
+Offene Suchtabs behalten die Prüfungen im selben Browser. Bei Suchaufträgen speichert der Server die Prüfungen des letzten Laufs für alle Nutzer. Sobald ein neuer Lauf beginnt, verfallen die bisherigen Prüfungen dieses Auftrags. Die Vergleichsdaten der übersprungenen Shops bleiben erhalten. Nach einer Bestätigung verarbeitet ShopScout nur den betroffenen Shop und behält den Zeitplan bei.
+
 ## Telegram für Suchaufträge
 
 Unter **Aufträge → Einstellungen** gilt ein gemeinsamer Bot und Chat für alle Nutzer dieser Instanz.

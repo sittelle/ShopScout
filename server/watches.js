@@ -79,11 +79,49 @@ export function watches(store, deliver = send) {
       "DELETE FROM alerts WHERE id NOT IN (SELECT id FROM alerts ORDER BY id DESC LIMIT 200)",
     );
   }
-  async function run(id) {
+  function pendingChecks() {
+    const state = store.read();
+    const disabled = new Set(state.disabledShopIds);
+    return configs().flatMap((w) => {
+      if (!w.pending?.length) return [];
+      const group = state.groups.find((g) => g.id === w.gid);
+      return w.pending.flatMap(({ key, sid, url }) => {
+        const shop = group?.shops.find((s) => s.id === sid && s.url === url);
+        return shop && !disabled.has(sid)
+          ? [{ key, watch: w.id, gid: w.gid, term: w.q, sid }]
+          : [];
+      });
+    });
+  }
+  function checkPending(key, sid) {
+    const pending = pendingChecks().find((c) => c.key === key && c.sid === sid);
+    if (!pending) throw Error("Prüfung nicht mehr aktuell.");
+    if (active.has(pending.watch))
+      throw Error("Auftrag läuft noch. Bitte kurz warten.");
+    return pending;
+  }
+  async function resolveCheck(key, sid, result) {
+    const target = checkPending(key, sid);
+    if (!result) {
+      const w = get(target.watch);
+      w.pending = w.pending.filter((c) => c.key !== key);
+      save(w);
+      return;
+    }
+    return run(target.watch, { ...target, result });
+  }
+  async function run(id, completion) {
     const w = get(id);
     if (!w || active.has(id)) return;
     active.add(id);
+    let committed = false;
     try {
+      // Drop the previous generation before the first network request.
+      if (!completion) {
+        w.pending = [];
+        w.summary = { total: 0, changes: 0, partial: 0, errors: 0 };
+        save(w);
+      }
       const state = store.read();
       const configured = state.groups
         .find((g) => g.id === w.gid)
@@ -97,7 +135,9 @@ export function watches(store, deliver = send) {
         return;
       }
       const shops = configured.filter(
-        (s) => !state.disabledShopIds.includes(s.id),
+        (s) =>
+          !state.disabledShopIds.includes(s.id) &&
+          (!completion || s.id === completion.sid),
       );
       if (!shops.length) {
         w.message = "Keine aktiven Shops.";
@@ -106,13 +146,13 @@ export function watches(store, deliver = send) {
       const row = db.prepare("SELECT snapshot FROM watches WHERE id=?").get(id);
       const previous = new Map(JSON.parse(row.snapshot)),
         events = [];
-      let partial = 0,
-        errors = 0,
-        total = 0;
+      let { partial, errors, total, changes } = w.summary;
       for (const shop of shops) {
         if (!get(id)) return;
         try {
-          const result = await store.search(shop, w.q);
+          const result = completion?.result ?? (await store.search(shop, w.q));
+          if (result.verification)
+            throw Object.assign(Error(), { verification: true });
           if (result.partial || result.limited) partial++;
           const { items } = result;
           const before = previous.get(shop.id);
@@ -160,15 +200,22 @@ export function watches(store, deliver = send) {
           }
           previous.set(shop.id, [...seen].slice(-300));
           events.push(...found);
-        } catch {
-          errors++;
+        } catch (e) {
+          if (completion) throw e;
+          if (e.verification)
+            w.pending.push({ key: randomUUID(), sid: shop.id, url: shop.url });
+          else errors++;
         }
       }
       if (!get(id)) return;
+      if (completion && !pendingChecks().some((c) => c.key === completion.key))
+        throw Error("Prüfung nicht mehr aktuell.");
+      changes += events.length;
+      w.summary = { partial, errors, total, changes };
       w.message =
         total +
         " Treffer · " +
-        events.length +
+        changes +
         " Meldungen" +
         (partial ? " · " + partial + " Shop(s) mit Teilergebnissen" : "") +
         (errors ? " · " + errors + " Shop(s) fehlgeschlagen" : "");
@@ -220,18 +267,33 @@ export function watches(store, deliver = send) {
           ),
           id,
         );
+        if (completion)
+          w.pending = w.pending.filter((c) => c.key !== completion.key);
+        if (!completion) {
+          w.last = Date.now();
+          w.next = w.last + w.hours * 3600000;
+        }
+        save(w);
         db.exec("COMMIT");
+        committed = true;
       } catch (e) {
         db.exec("ROLLBACK");
         throw e;
       }
     } catch {
+      if (completion)
+        throw Error(
+          "Ergebnisse konnten nicht übernommen werden. Bitte erneut versuchen.",
+        );
       w.message = "Prüfung fehlgeschlagen.";
+      w.pending = [];
     } finally {
       active.delete(id);
-      w.last = Date.now();
-      w.next = w.last + w.hours * 3600000;
-      save(w);
+      if (!completion && !committed) {
+        w.last = Date.now();
+        w.next = w.last + w.hours * 3600000;
+        save(w);
+      }
     }
   }
   let working = false;
@@ -251,7 +313,12 @@ export function watches(store, deliver = send) {
     const { id, action, hours } = data;
     if (typeof action === "string" && action.startsWith("telegram"))
       return telegram.request(data);
-    if (action === "count") return { unread: unread() };
+    if (action === "count")
+      return { unread: unread(), checks: pendingChecks() };
+    if (action === "skipCheck") {
+      await resolveCheck(data.key, data.sid);
+      return { unread: unread(), checks: pendingChecks() };
+    }
     if (action === "list") return list();
     if (action === "read") {
       db.exec("UPDATE alerts SET unread=0");
@@ -293,5 +360,5 @@ export function watches(store, deliver = send) {
     if (hours) void tick();
     return list();
   }
-  return { request, tick, run };
+  return { request, tick, run, checkPending, resolveCheck };
 }

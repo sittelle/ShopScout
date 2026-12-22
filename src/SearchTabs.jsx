@@ -186,6 +186,7 @@ export function useSearchTabs(ready, groups, cancel) {
     q,
     Q,
     valid,
+    revive: (id) => live.current.add(id),
     update,
     select,
     start,

@@ -196,7 +196,9 @@ export async function launch() {
         "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
         "--disable-background-networking",
         ...(screen
-          ? [`--window-size=${defaultViewport.width},${defaultViewport.height + 140}`]
+          ? [
+              `--window-size=${defaultViewport.width},${defaultViewport.height + 140}`,
+            ]
           : []),
       ],
     });
@@ -615,11 +617,17 @@ export function browserService(store, start = launch) {
       manual = {
         key,
         token: randomUUID(),
+        checkId: data.checkId,
         viewport: dialogViewport(data.viewport),
         busy: false,
         q: typeof data.q === "string" ? data.q.trim().slice(0, 300) : "",
       };
-    } else if (!manual || manual.key !== key || manual.token !== data.token)
+    } else if (
+      !manual ||
+      manual.key !== key ||
+      manual.token !== data.token ||
+      manual.checkId !== data.checkId
+    )
       throw Error("Sitzung abgelaufen. Bitte erneut öffnen.");
     const current = manual;
     // Passive frames must never extend the manual lease or block input.

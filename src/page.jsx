@@ -459,17 +459,35 @@ export default function App() {
     fav,
   });
   const [unread, setCount] = state(0);
+  const [watchChecks, setWatchChecks] = state([]);
+  const [chosenCheck, chooseCheck] = state("");
+  const [openedCheck, openCheck] = state("");
+  const [checkError, setCheckError] = state("");
+  const countSeq = useRef(0);
+  async function syncChecks() {
+    const seq = ++countSeq.current;
+    try {
+      const data = await api("/api/watches", { action: "count" });
+      if (seq !== countSeq.current) return;
+      setCount(data.unread);
+      setWatchChecks(data.checks || []);
+    } catch {}
+  }
   useEffect(() => {
-    if (!ready || page === 3) return;
-    const count = () =>
-      api("/api/watches", { action: "count" })
-        .then((d) => setCount(d.unread))
-        .catch(() => {});
-    count();
-    const timer = setInterval(() => {
-      if (!document.hidden) count();
-    }, 30000);
-    return () => clearInterval(timer);
+    if (!ready) return;
+    const load = () => {
+      if (!document.hidden) void syncChecks();
+    };
+    load();
+    const timer = setInterval(load, 10000);
+    document.addEventListener("visibilitychange", load);
+    window.addEventListener("focus", load);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", load);
+      window.removeEventListener("focus", load);
+      countSeq.current++;
+    };
   }, [ready, page]);
   async function refresh(initial = false) {
     if (pending.current || failed.current) return;
@@ -712,8 +730,8 @@ export default function App() {
                 if (
                   mode !== "auto" ||
                   !valid(n) ||
-                  (!result.verification &&
-                    result.error !== "Keine Produktdaten erkannt.")
+                  result.verification ||
+                  result.error !== "Keine Produktdaten erkannt."
                 )
                   return result;
                 if (result.session)
@@ -856,7 +874,48 @@ export default function App() {
   const visibleReports = errors.filter(({ s }) => enabled(s));
   const checks = visibleReports.filter((r) => r.verification);
   const reports = visibleReports.filter((r) => !r.verification);
-  const pendingCheck = checks[0];
+  const findShop = (gid, sid) =>
+    groups.find((g) => g.id === gid)?.shops.find((s) => s.id === sid);
+  const checkQueue = [
+    ...model.tabs.flatMap((tab) =>
+      tab.errors
+        .filter((e) => e.verification)
+        .map((e) => ({
+          n: tab.id,
+          term: tab.submitted,
+          key: tab.id + ":" + e.s.id,
+          s: findShop(tab.gid, e.s.id),
+        })),
+    ),
+    ...watchChecks.map((c) => ({
+      ...c,
+      checkId: c.key,
+      s: findShop(c.gid, c.sid),
+    })),
+  ].filter((c) => c.s && enabled(c.s));
+  const nextCheck =
+    checkQueue.find((c) => c.key === chosenCheck) || checkQueue[0];
+  const pendingCheck = checkQueue.find((c) => c.key === openedCheck);
+  async function completeCheck(check, result) {
+    openCheck("");
+    if (check.checkId) {
+      setWatchChecks((list) => list.filter((c) => c.key !== check.key));
+      try {
+        if (!result.completed)
+          await api("/api/watches", {
+            action: "skipCheck",
+            key: check.key,
+            sid: check.sid,
+          });
+      } catch (e) {
+        setCheckError(e.message);
+      }
+      await syncChecks();
+    } else {
+      model.revive(check.n);
+      receive(check.s, check.term, check.n, shopResult(check.s, result));
+    }
+  }
   const hidden = current.hidden || [];
   let all = page == 2 ? fav : rows.filter((p) => !disabled.has(p.sid)),
     list = all.filter((p) =>
@@ -1036,6 +1095,62 @@ export default function App() {
           ))}
         </nav>
       </header>
+      {checkQueue.length > 0 && (
+        <aside className="pendingChecks" aria-label="Offene Shopprüfungen">
+          {!pendingCheck ? (
+            <>
+              <div className="checkChoice">
+                <Bell />
+                <div>
+                  <b role="status">
+                    {checkQueue.length === 1
+                      ? "1 Prüfung offen"
+                      : checkQueue.length + " Prüfungen offen"}
+                  </b>
+                  {checkQueue.length === 1 ? (
+                    <small>
+                      {nextCheck.s.name} · {nextCheck.term}
+                      {nextCheck.checkId ? " · Auftrag" : ""}
+                    </small>
+                  ) : (
+                    <select
+                      aria-label="Prüfung auswählen"
+                      value={nextCheck.key}
+                      onChange={(e) => chooseCheck(e.target.value)}
+                    >
+                      {checkQueue.map((c) => (
+                        <option key={c.key} value={c.key}>
+                          {c.s.name} · {c.term}
+                          {c.checkId ? " · Auftrag" : " · Suche"}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCheckError("");
+                  openCheck(nextCheck.key);
+                }}
+              >
+                Öffnen
+              </button>
+            </>
+          ) : (
+            <ShopBrowser
+              key={pendingCheck.key}
+              shop={pendingCheck.s}
+              verification={pendingCheck}
+              api={api}
+              remaining={checkQueue.length}
+              onResult={(result) => completeCheck(pendingCheck, result)}
+            />
+          )}
+        </aside>
+      )}
+      {checkError && <p role="alert">{checkError}</p>}
       <main>
         {page == 0 && (
           <section>
@@ -1444,7 +1559,8 @@ export default function App() {
             )}
             {page === 0 && model.limited && (
               <div className="progress">
-                Browserspeicher begrenzt. Nach dem Neuladen können Treffer fehlen.
+                Browserspeicher begrenzt. Nach dem Neuladen können Treffer
+                fehlen.
               </div>
             )}
             {page === 0 && current.partial && (
@@ -1466,23 +1582,6 @@ export default function App() {
               <div className="progress">
                 Produktdetails werden ergänzt · noch {loadingDetails}
               </div>
-            )}
-            {page === 0 && pendingCheck && (
-              <ShopBrowser
-                key={pendingCheck.n + "-" + pendingCheck.s.id}
-                shop={pendingCheck.s}
-                verification={pendingCheck}
-                api={api}
-                remaining={checks.length}
-                onResult={(d) =>
-                  receive(
-                    pendingCheck.s,
-                    pendingCheck.term,
-                    pendingCheck.n,
-                    shopResult(pendingCheck.s, d),
-                  )
-                }
-              />
             )}
             {page === 0 && reports.length > 0 && (
               <details className="shopReports" key={current.id}>

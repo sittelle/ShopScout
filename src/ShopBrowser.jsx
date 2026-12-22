@@ -25,6 +25,7 @@ export default function ShopBrowser({
     api("/api/browser", {
       id: shop.id,
       token: session.current,
+      checkId: verification?.checkId,
       action,
       ...((action === "open" || action === "refresh") && !screen
         ? {
@@ -159,6 +160,8 @@ export default function ShopBrowser({
       }
     } catch (e) {
       if (action !== "reset") {
+        if (verification && session.current)
+          void send("cancel").catch(() => {});
         dialog.current?.close();
         setScreen(null);
         session.current = null;

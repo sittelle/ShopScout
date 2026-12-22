@@ -29,16 +29,30 @@ export function restore() {
 export function snapshot(t) {
   return {
     ...t,
-    errors: [],
+    errors: t.errors
+      .filter((e) => e.verification && e.s?.id)
+      .map((e) => ({
+        verification: true,
+        s: { id: e.s.id },
+        error: "Manuelle Prüfung erforderlich.",
+      })),
     busy: false,
     loadingDetails: 0,
     shopProgress: (t.shopProgress || []).map((shop) => ({
       ...shop,
-      status: ["waiting", "searching", "verification"].includes(shop.status)
-        ? "interrupted"
-        : shop.status,
+      status:
+        ["waiting", "searching"].includes(shop.status) ||
+        (shop.status === "verification" &&
+          !t.errors.some((e) => e.verification && e.s?.id === shop.id))
+          ? "interrupted"
+          : shop.status,
     })),
-    partial: !!(t.partial || t.busy || t.loadingDetails || t.errors.length),
+    partial: !!(
+      t.partial ||
+      t.busy ||
+      t.loadingDetails ||
+      t.errors.some((e) => !e.verification)
+    ),
   };
 }
 export function clearTabs() {

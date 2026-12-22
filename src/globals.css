@@ -1419,3 +1419,47 @@ body:has(.shade, dialog[open]) {
     bottom: calc(90px + env(safe-area-inset-bottom));
   }
 }
+
+.pendingChecks {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  color: #532b0c;
+  background: #ffedb9;
+  border-bottom: 1px solid #e9cd87;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px max(4%, calc((100% - 1120px) / 2));
+}
+.pendingChecks > button {
+  color: #92320c;
+  min-height: 44px;
+}
+.pendingChecks > .shopBrowser {
+  width: 100%;
+}
+.checkChoice {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  flex: 1;
+}
+.checkChoice > div {
+  min-width: 0;
+  flex: 1;
+}
+.checkChoice small,
+.checkChoice select {
+  display: block;
+  width: 100%;
+  margin: 3px 0 0;
+  padding: 0;
+  appearance: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+  font-size: 14px;
+}

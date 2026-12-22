@@ -274,3 +274,91 @@ test("Telegram rejects invalid credentials and sanitizes errors", async (t) => {
     /Testnachricht fehlgeschlagen/,
   );
 });
+
+test("Only latest watch run offers checks, even after restart. Resume compares one shop once", async (t) => {
+  const { store, items } = fixture(t);
+  const state = store.read();
+  state.groups[0].shops.push({
+    id: "next",
+    name: "Next",
+    url: "https://next.example.org",
+  });
+  store.write(state);
+  let service = watches(store);
+  const {
+    watches: [{ id }],
+  } = await service.request(config);
+  const checks = async () =>
+    (await service.request({ action: "count" })).checks;
+  await service.run(id);
+  const calls = [];
+  store.search = async (shop) => {
+    calls.push(shop.id);
+    if (shop.id === "s")
+      throw Object.assign(Error("check"), { verification: true });
+    return { items: [] };
+  };
+  await service.run(id);
+  const [first] = await checks();
+  assert.deepEqual(calls, ["s", "next"]);
+  assert.equal(first.sid, "s");
+  await service.run(id);
+  service = watches(store);
+  const [current] = await checks();
+  assert.equal((await checks()).length, 1);
+  assert.notEqual(current.key, first.key);
+  await assert.rejects(
+    service.resolveCheck(first.key, "s", { items }),
+    /nicht mehr aktuell/,
+  );
+  const before = (await service.request({ action: "list" })).watches[0];
+  items[0].price = "19 €";
+  await service.resolveCheck(current.key, "s", { items });
+  const after = await service.request({ action: "list" });
+  assert.equal(after.watches[0].last, before.last);
+  assert.equal(after.watches[0].next, before.next);
+  assert.equal(after.unread, 1);
+  assert.match(after.alerts[0].change, /35 € → 19 €/);
+  assert.deepEqual(await checks(), []);
+  assert.equal(calls.length, 4);
+  await assert.rejects(
+    service.resolveCheck(current.key, "s", { items }),
+    /nicht mehr aktuell/,
+  );
+});
+test("A new run clears pending checks immediately. Skipped and deleted checks disappear", async (t) => {
+  const { store } = fixture(t);
+  const service = watches(store);
+  const {
+    watches: [{ id }],
+  } = await service.request(config);
+  const checks = async () =>
+    (await service.request({ action: "count" })).checks;
+  store.search = async () => ({ verification: true });
+  await service.run(id);
+  const [first] = await checks();
+  await service.request({
+    action: "skipCheck",
+    key: first.key,
+    sid: first.sid,
+  });
+  assert.deepEqual(await checks(), []);
+  await service.run(id);
+  const [second] = await checks();
+  let finish;
+  store.search = () =>
+    new Promise((resolve) => {
+      finish = resolve;
+    });
+  const run = service.run(id);
+  assert.deepEqual(await checks(), []);
+  await assert.rejects(
+    service.resolveCheck(second.key, "s"),
+    /nicht mehr aktuell/,
+  );
+  finish({ verification: true });
+  await run;
+  assert.equal((await checks()).length, 1);
+  await service.request({ action: "remove", id });
+  assert.deepEqual(await checks(), []);
+});

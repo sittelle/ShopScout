@@ -77,3 +77,13 @@ test("Fall back to session storage when local writes fail", (t) => {
   assert.equal(persist(data), true);
   assert.deepEqual(restore(), data);
 });
+test("Open searches retain deferred checks without browser session tokens", () => {
+  const saved = snapshot({
+    ...tab,
+    errors: [{ s: { id: "s" }, verification: true, session: "secret" }],
+    shopProgress: [{ id: "s", status: "verification" }],
+  });
+  assert.equal(saved.errors[0].s.id, "s");
+  assert.equal(saved.shopProgress[0].status, "verification");
+  assert.equal(JSON.stringify(saved).includes("secret"), false);
+});

@@ -114,8 +114,18 @@ createServer(async (req, res) => {
       }
       if (route === "/api/advice")
         return res.end(JSON.stringify({ text: await advice(data) }));
-      if (route === "/api/browser")
-        return res.end(JSON.stringify(await browsers.request(data)));
+      if (route === "/api/browser") {
+        if (data.checkId && ["open", "resume"].includes(data.action)) {
+          const pending = saved.checkPending(data.checkId, data.id);
+          data.q = pending.term;
+        }
+        const response = await browsers.request(data);
+        if (data.checkId && data.action === "resume" && response.result) {
+          await saved.resolveCheck(data.checkId, data.id, response.result);
+          return res.end(JSON.stringify({ result: { completed: true } }));
+        }
+        return res.end(JSON.stringify(response));
+      }
       if (route === "/api/watches")
         return res.end(JSON.stringify(await saved.request(data)));
       if (route === "/api/transfer")
@@ -152,7 +162,7 @@ createServer(async (req, res) => {
           const result = await db.search(
             {
               ...data.shop,
-              interactive: !!data.shop.id && data.shop.kind !== "shop",
+              interactive: false,
               onProgress: stream
                 ? (progress) => {
                     if (!res.destroyed)
@@ -169,6 +179,7 @@ createServer(async (req, res) => {
             JSON.stringify({
               error: e.message.slice(0, 150),
               searchUrl: e.searchUrl,
+              verification: e.verification || undefined,
             }),
           );
         }
