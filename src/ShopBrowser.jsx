@@ -163,15 +163,22 @@ export default function ShopBrowser({
     return point;
   };
   useEffect(() => {
-    const image = view.current;
-    if (!image) return;
+    const area = canvas.current;
+    if (!area || !screen || imageError) return;
     const wheel = (e) => {
       e.preventDefault();
-      input({ t: "wheel", dx: e.deltaX, dy: e.deltaY, ...position(e) });
+      const factor =
+        e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? area.clientHeight : 1;
+      input({
+        t: "wheel",
+        dx: e.deltaX * factor,
+        dy: e.deltaY * factor,
+        ...position(e),
+      });
     };
-    image.addEventListener("wheel", wheel, { passive: false });
-    return () => image.removeEventListener("wheel", wheel);
-  }, [!!screen, imageVersion]);
+    area.addEventListener("wheel", wheel, { passive: false });
+    return () => area.removeEventListener("wheel", wheel);
+  }, [!!screen, imageVersion, imageError]);
   const close = () => run(verification ? "cancel" : "close");
   async function run(action, extras) {
     if (busy) return;

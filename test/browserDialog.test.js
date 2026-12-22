@@ -29,6 +29,7 @@ test(
       url: "https://shop.example/",
     }));
     let requested;
+    const inputs = [];
     const image = (await page.screenshot({ type: "jpeg" })).toString("base64");
     await page.route("**/*", async (route) => {
       const req = route.request();
@@ -63,6 +64,7 @@ test(
             },
           });
         }
+        if (data.action === "input") inputs.push(...data.events);
         return route.fulfill({ json: { skip: true } });
       }
       if (path.startsWith("/api/"))
@@ -92,6 +94,44 @@ test(
         .locator(".browserCanvas")
         .evaluate((el) => ({ width: el.clientWidth, height: el.clientHeight })),
     );
+    const imageBox = await modal.locator("img").boundingBox();
+    await page.mouse.move(
+      imageBox.x + imageBox.width / 2,
+      imageBox.y + imageBox.height / 2,
+    );
+    await page.mouse.wheel(0, 120);
+    const deadline = Date.now() + 2000;
+    while (
+      !inputs.some((event) => event.t === "wheel") &&
+      Date.now() < deadline
+    )
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    const wheel = inputs.find((event) => event.t === "wheel");
+    assert.ok(wheel);
+    assert.equal(wheel.dy, 120);
+    assert.ok(
+      Math.abs(wheel.x - 0.5) < 0.01 && Math.abs(wheel.y - 0.5) < 0.01,
+    );
+    await modal.locator(".browserCanvas").evaluate((area) => {
+      const bounds = area.getBoundingClientRect();
+      area.dispatchEvent(
+        new WheelEvent("wheel", {
+          bubbles: true,
+          cancelable: true,
+          clientX: bounds.left,
+          clientY: bounds.top,
+          deltaY: 3,
+          deltaMode: WheelEvent.DOM_DELTA_LINE,
+        }),
+      );
+    });
+    const lineDeadline = Date.now() + 2000;
+    while (
+      !inputs.some((event) => event.t === "wheel" && event.dy === 48) &&
+      Date.now() < lineDeadline
+    )
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.ok(inputs.some((event) => event.t === "wheel" && event.dy === 48));
     const cdp = await page.context().newCDPSession(page);
     for (const [width, height, zoom] of [
       [360, 740, 1],
