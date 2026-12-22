@@ -14,6 +14,7 @@ import {
 } from "./firefox.js";
 import ShopBrowser from "./ShopBrowser.jsx";
 import Watches from "./Watches.jsx";
+import TelegramSettings from "./TelegramSettings.jsx";
 import Transfer from "./Transfer.jsx";
 import Filters from "./Filters.jsx";
 import { matches, label } from "../shared/filters.js";
@@ -45,6 +46,7 @@ import {
   ChevronDown,
   ChevronRight,
   Folder,
+  Settings,
 } from "lucide-react";
 const pickKey = "shopscout.pick.v1";
 function money(p) {
@@ -1179,7 +1181,7 @@ export default function App() {
             </i>
             ShopScout
           </strong>
-          {["Suche", "Shopgruppen", "Merkliste", "Aufträge"].map((l, i) => (
+          {["Suche", "Shopgruppen", "Merkliste", "Aufträge", "Einstellungen"].map((l, i) => (
             <button
               key={i}
               className={page == i ? "on" : ""}
@@ -1188,7 +1190,7 @@ export default function App() {
                 if (i === 2) setFavFilter("");
               }}
             >
-              {[<Search />, <Store />, <Heart />, <Bell />][i]}
+              {[<Search />, <Store />, <Heart />, <Bell />, <Settings />][i]}
               <span>
                 {l}
                 {i === 3 && unread
@@ -1475,7 +1477,7 @@ export default function App() {
             )}
           </span>
         )}
-        {page === 3 ? null : page == 1 ? (
+        {page === 4 ? <TelegramSettings api={api} /> : page === 3 ? null : page == 1 ? (
           <>
             <div className="bar groupHeading">
               <h2>Shopgruppen</h2>

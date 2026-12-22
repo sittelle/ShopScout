@@ -1,20 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Settings, X, Send, ScanSearch } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Send, ScanSearch } from "lucide-react";
 
-export default function TelegramSettings({ api, reload }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button className="telegramAction" onClick={() => setOpen(true)}>
-        <Settings /> Einstellungen
-      </button>
-      {open && <Panel api={api} close={() => setOpen(false)} reload={reload} />}
-    </>
-  );
-}
-
-function Panel({ api, close, reload }) {
-  const dialog = useRef(null);
+export default function TelegramSettings({ api }) {
   const [info, setInfo] = useState(null);
   const [token, setToken] = useState("");
   const [chat, setChat] = useState("");
@@ -57,7 +44,6 @@ function Panel({ api, close, reload }) {
               ? "Für alle Suchaufträge gespeichert."
               : "Telegram entfernt. Meldungen erscheinen wieder in der App.",
           );
-          reload();
         }
       }
     } catch (e) {
@@ -67,26 +53,12 @@ function Panel({ api, close, reload }) {
     }
   }
   useEffect(() => {
-    const d = dialog.current;
-    d.showModal();
     run("telegramInfo");
-    return () => d.close();
   }, []);
   return (
-    <dialog
-      className="modal transferPanel telegramPanel"
-      ref={dialog}
-      aria-label="Einstellungen"
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) close();
-      }}
-    >
+    <div className="transferPanel telegramPanel">
       <div className="panelHeading">
         <h2>Einstellungen</h2>
-        <button disabled={!!busy} aria-label="Schließen" onClick={close}>
-          <X />
-        </button>
       </div>
       <h3>Telegram</h3>
       {info && (
@@ -203,6 +175,6 @@ function Panel({ api, close, reload }) {
           )
         )}
       </fieldset>
-    </dialog>
+    </div>
   );
 }
