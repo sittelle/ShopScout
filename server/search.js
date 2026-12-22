@@ -35,7 +35,7 @@ async function download(u, json = false) {
         signal: AbortSignal.timeout(7000),
         headers: {
           Accept: json ? "application/json, text/plain" : "text/html",
-          "User-Agent": "ShopScout/1.0",
+          "User-Agent": "node",
         },
       },
       (res) => {

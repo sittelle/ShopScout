@@ -1,9 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { History, Plus, X } from "lucide-react";
 
-const storageKey = "shopscout.search.v1";
-export const normalized = (value) =>
-  value.trim().replace(/\s+/g, " ").toLocaleLowerCase("de");
+import {
+  normalized,
+  restore,
+  snapshot,
+  persist,
+  clearTabs,
+} from "./searchStorage.js";
+export { normalized };
 const empty = (gid, rows = [], facets = {}) => ({
   id: "",
   gid,
@@ -19,26 +24,17 @@ const empty = (gid, rows = [], facets = {}) => ({
   shopProgress: [],
 });
 
-function restore() {
-  try {
-    const data = JSON.parse(sessionStorage.getItem(storageKey));
-    if (
-      Array.isArray(data?.tabs) &&
-      Array.isArray(data.history) &&
-      data.tabs.every(
-        (t) => t.id && typeof t.submitted === "string" && Array.isArray(t.rows),
-      ) &&
-      data.history.every((s) => typeof s === "string")
-    )
-      return data;
-  } catch {}
-  return { tabs: [], history: [], active: "" };
-}
-
 export function useSearchTabs(ready, groups, cancel) {
   const [data, setData] = useState(restore);
   const [draft, setDraft] = useState(() => empty(""));
   const [q, Q] = useState("");
+  const [closed, setClosed] = useState([]);
+  const lastClosed = closed.at(-1);
+  useEffect(() => {
+    if (!lastClosed) return;
+    const timer = setTimeout(() => setClosed([]), 8000);
+    return () => clearTimeout(timer);
+  }, [lastClosed]);
   const [limited, setLimited] = useState(false);
   const live = useRef(new Set()),
     loggedOut = useRef(false);
@@ -77,6 +73,12 @@ export function useSearchTabs(ready, groups, cancel) {
   }
   function close(tab) {
     stop(tab);
+    const entry = {
+      tab: snapshot(tab),
+      index: tabs.indexOf(tab),
+      wasActive: tab.id === active,
+    };
+    setClosed((stack) => [...stack.slice(-9), entry]);
     if (tab.id === active) {
       const index = tabs.indexOf(tab),
         other = tabs[index + 1] || tabs[index - 1];
@@ -85,8 +87,25 @@ export function useSearchTabs(ready, groups, cancel) {
     }
     setData((d) => ({ ...d, tabs: d.tabs.filter((t) => t.id !== tab.id) }));
   }
+  function undo() {
+    if (!lastClosed) return;
+    const { tab, index, wasActive } = lastClosed;
+    setClosed((stack) => stack.slice(0, -1));
+    if (!groups.some((g) => g.id === tab.gid)) return;
+    setData((d) => {
+      const restored = [...d.tabs];
+      restored.splice(index, 0, tab);
+      return { ...d, tabs: restored, active: wasActive ? tab.id : d.active };
+    });
+    if (wasActive) Q(tab.submitted);
+  }
   function start(id, gid, term, saved, shops = []) {
     const key = normalized(term);
+    setClosed((stack) =>
+      stack.filter(
+        ({ tab }) => tab.gid !== gid || normalized(tab.submitted) !== key,
+      ),
+    );
     const previous = tabs.find(
       (t) => t.gid === gid && normalized(t.submitted) === key,
     );
@@ -123,6 +142,9 @@ export function useSearchTabs(ready, groups, cancel) {
   }
   useEffect(() => {
     if (!ready) return;
+    setClosed((stack) =>
+      stack.filter(({ tab }) => groups.some((g) => g.id === tab.gid)),
+    );
     const removed = tabs.filter((t) => !groups.some((g) => g.id === t.gid));
     if (!removed.length) return;
     removed.forEach(stop);
@@ -133,69 +155,28 @@ export function useSearchTabs(ready, groups, cancel) {
   }, [groups, ready]);
   useEffect(() => {
     if (!ready) return;
+    // A background window must not rewrite a newer snapshot on pagehide.
+    let pending = true;
     function save() {
-      if (loggedOut.current) return;
-      // Preserve the last visible results, never a live browser session or request.
-      const saved = tabs.map((t) => ({
-        ...t,
-        errors: [],
-        busy: false,
-        loadingDetails: 0,
-        shopProgress: (t.shopProgress || []).map((shop) => ({
-          ...shop,
-          status: ["waiting", "searching", "verification"].includes(shop.status)
-            ? "interrupted"
-            : shop.status,
-        })),
-        partial: !!(t.partial || t.busy || t.loadingDetails || t.errors.length),
-      }));
-      const ordered = [...saved].sort(
-        (a, b) => Number(b.id === active) - Number(a.id === active),
-      );
-      let budget = 1800000,
-        truncated = false;
-      for (const tab of ordered) {
-        const size = JSON.stringify(tab.rows).length;
-        if (size > budget) {
-          let used = 0;
-          tab.rows = tab.rows.filter(
-            (row) => (used += JSON.stringify(row).length + 1) <= budget,
-          );
-          tab.partial = truncated = true;
-          budget -= JSON.stringify(tab.rows).length;
-        } else budget -= size;
-      }
-      try {
-        sessionStorage.setItem(
-          storageKey,
-          JSON.stringify({ ...data, tabs: saved }),
-        );
-        setLimited(truncated);
-      } catch {
-        setLimited(true);
-        try {
-          sessionStorage.setItem(
-            storageKey,
-            JSON.stringify({
-              ...data,
-              tabs: saved.map((t) => ({ ...t, partial: true, rows: [] })),
-            }),
-          );
-        } catch {
-          sessionStorage.removeItem(storageKey);
-        }
-      }
+      if (!pending || loggedOut.current) return;
+      pending = false;
+      setLimited(persist(data));
     }
     const timer = setTimeout(save, 250);
+    const onVisibility = () => {
+      if (document.hidden) save();
+    };
     window.addEventListener("pagehide", save);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       clearTimeout(timer);
       window.removeEventListener("pagehide", save);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [data, ready]);
   function clear() {
     loggedOut.current = true;
-    sessionStorage.removeItem(storageKey);
+    clearTabs();
   }
   return {
     tabs,
@@ -212,6 +193,8 @@ export function useSearchTabs(ready, groups, cancel) {
     close,
     clear,
     limited,
+    lastClosed,
+    undo,
     forget: (term) =>
       setData((d) => ({ ...d, history: d.history.filter((v) => v !== term) })),
   };
@@ -225,74 +208,85 @@ export function SearchTabs({ model, groups, add }) {
       strip.current.scrollLeft =
         el.offsetLeft - (strip.current.clientWidth - el.offsetWidth) / 2;
   }, [model.active]);
-  if (!model.tabs.length) return null;
-  return (
-    <div
-      className="searchTabs"
-      onMouseDown={(e) => {
-        if (document.activeElement?.name === "term") e.preventDefault();
-      }}
-      onClick={() => {
-        if (document.activeElement?.name === "term" && model.active)
-          document.activeElement.blur();
-      }}
-    >
-      <div
-        className="tabStrip"
-        ref={strip}
-        role="group"
-        aria-label="Offene Suchen"
-      >
-        {model.tabs.map((t) => {
-          const group = groups.find((g) => g.id === t.gid)?.name;
-          const label = t.submitted + " · " + group;
-          return (
-            <div
-              key={t.id}
-              className={
-                "searchTab" + (model.active === t.id ? " selected" : "")
-              }
-            >
-              <button
-                type="button"
-                aria-pressed={model.active === t.id}
-                title={label}
-                onClick={() => model.activate(t)}
-              >
-                <span>
-                  <b>{t.submitted}</b>
-                  <small>{group}</small>
-                </span>
-                <em>
-                  {t.errors.some((e) => e.verification)
-                    ? "!"
-                    : t.busy
-                      ? "…"
-                      : t.rows.length}
-                </em>
-              </button>
-              <button
-                type="button"
-                aria-label={label + " schließen"}
-                onClick={() => model.close(t)}
-              >
-                <X />
-              </button>
-            </div>
-          );
-        })}
-      </div>
-      <button
-        type="button"
-        aria-label="Neue Suche"
-        onClick={(e) => {
-          e.stopPropagation();
-          add();
-        }}
-      >
-        <Plus />
+  const toast = model.lastClosed && (
+    <div className="undoSearch">
+      <span role="status">„{model.lastClosed.tab.submitted}“ geschlossen</span>
+      <button type="button" onClick={model.undo}>
+        Rückgängig
       </button>
     </div>
+  );
+  if (!model.tabs.length) return toast;
+  return (
+    <>
+      {toast}
+      <div
+        className="searchTabs"
+        onMouseDown={(e) => {
+          if (document.activeElement?.name === "term") e.preventDefault();
+        }}
+        onClick={() => {
+          if (document.activeElement?.name === "term" && model.active)
+            document.activeElement.blur();
+        }}
+      >
+        <div
+          className="tabStrip"
+          ref={strip}
+          role="group"
+          aria-label="Offene Suchen"
+        >
+          {model.tabs.map((t) => {
+            const group = groups.find((g) => g.id === t.gid)?.name;
+            const label = t.submitted + " · " + group;
+            return (
+              <div
+                key={t.id}
+                className={
+                  "searchTab" + (model.active === t.id ? " selected" : "")
+                }
+              >
+                <button
+                  type="button"
+                  aria-pressed={model.active === t.id}
+                  title={label}
+                  onClick={() => model.activate(t)}
+                >
+                  <span>
+                    <b>{t.submitted}</b>
+                    <small>{group}</small>
+                  </span>
+                  <em>
+                    {t.errors.some((e) => e.verification)
+                      ? "!"
+                      : t.busy
+                        ? "…"
+                        : t.rows.length}
+                  </em>
+                </button>
+                <button
+                  type="button"
+                  aria-label={label + " schließen"}
+                  onClick={() => model.close(t)}
+                >
+                  <X />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          aria-label="Neue Suche"
+          onClick={(e) => {
+            e.stopPropagation();
+            add();
+          }}
+        >
+          <Plus />
+        </button>
+      </div>
+    </>
   );
 }
 

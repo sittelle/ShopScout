@@ -49,6 +49,12 @@ Optionale Umgebungsvariablen am Container:
 | `SHOPSCOUT_HEADLESS=1` | Chromium ohne virtuellen Bildschirm starten |
 | `SHOPSCOUT_FIREFOX=1` | Zurückgenommene Firefox-Erweiterung wieder einblenden |
 
+## Offene Suchen
+
+ShopScout speichert Suchtabs, letzte Ergebnisse, Filter und Suchverlauf im Browserprofil der jeweiligen App-Adresse. Sie bleiben bei einem Docker-Neustart und nach dem Schließen des Browsers erhalten. Bei knappem Speicher haben die Ergebnisse des aktiven Tabs Vorrang. Unterbrochene Suchen zeigen den letzten Zwischenstand. Prüfungen werden nicht automatisch wieder gestartet.
+
+Nach dem Schließen eines Suchtabs kannst du ihn acht Sekunden lang mit **Rückgängig** wieder öffnen. Bei mehreren geschlossenen Tabs funktioniert das in umgekehrter Reihenfolge für bis zu zehn Tabs. **Abmelden** löscht die lokale Suchansicht samt Verlauf. Serverseitige Suchaufträge liegen unabhängig davon im Datenverzeichnis `/data`.
+
 ## Telegram für Suchaufträge
 
 Unter **Aufträge → Einstellungen** gilt ein gemeinsamer Bot und Chat für alle Nutzer dieser Instanz.

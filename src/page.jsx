@@ -1444,7 +1444,7 @@ export default function App() {
             )}
             {page === 0 && model.limited && (
               <div className="progress">
-                Wenig Sitzungsspeicher. Nach dem Neuladen können Treffer fehlen.
+                Browserspeicher begrenzt. Nach dem Neuladen können Treffer fehlen.
               </div>
             )}
             {page === 0 && current.partial && (

@@ -1386,3 +1386,36 @@ body:has(.shade, dialog[open]) {
   background: white;
   padding-inline: 14px;
 }
+
+.undoSearch {
+  position: fixed;
+  z-index: 20;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(440px, calc(100vw - 28px));
+  padding: 6px 8px 6px 16px;
+  border-radius: 16px;
+  background: #242421;
+  color: white;
+  box-shadow: 0 6px 22px #0003;
+}
+.undoSearch span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.undoSearch button {
+  flex: none;
+  color: #ffac80;
+  min-height: 44px;
+}
+@media (max-width: 700px) {
+  .undoSearch {
+    bottom: calc(90px + env(safe-area-inset-bottom));
+  }
+}

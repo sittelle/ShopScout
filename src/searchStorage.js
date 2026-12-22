@@ -1,0 +1,93 @@
+const storageKey = "shopscout.search.v1";
+export const normalized = (value) =>
+  value.trim().replace(/\s+/g, " ").toLocaleLowerCase("de");
+
+export function restore() {
+  // A session copy is either a pre-upgrade tab or a newer quota fallback.
+  for (const name of ["sessionStorage", "localStorage"]) {
+    try {
+      const data = JSON.parse(window[name].getItem(storageKey));
+      if (
+        Array.isArray(data?.tabs) &&
+        Array.isArray(data.history) &&
+        data.tabs.every(
+          (t) =>
+            t.id &&
+            typeof t.submitted === "string" &&
+            Array.isArray(t.rows) &&
+            t.facets &&
+            Array.isArray(t.errors),
+        ) &&
+        data.history.every((s) => typeof s === "string")
+      )
+        return data;
+    } catch {}
+  }
+  return { tabs: [], history: [], active: "" };
+}
+
+export function snapshot(t) {
+  return {
+    ...t,
+    errors: [],
+    busy: false,
+    loadingDetails: 0,
+    shopProgress: (t.shopProgress || []).map((shop) => ({
+      ...shop,
+      status: ["waiting", "searching", "verification"].includes(shop.status)
+        ? "interrupted"
+        : shop.status,
+    })),
+    partial: !!(t.partial || t.busy || t.loadingDetails || t.errors.length),
+  };
+}
+export function clearTabs() {
+  for (const name of ["sessionStorage", "localStorage"]) {
+    try {
+      window[name].removeItem(storageKey);
+    } catch {}
+  }
+}
+export function persist(data) {
+  const tabs = data.tabs.map(snapshot);
+  const ordered = [...tabs].sort(
+    (a, b) => Number(b.id === data.active) - Number(a.id === data.active),
+  );
+  let budget = 1800000,
+    truncated = false;
+  for (const tab of ordered) {
+    const size = JSON.stringify(tab.rows).length;
+    if (size > budget) {
+      let used = 0;
+      tab.rows = tab.rows.filter(
+        (row) => (used += JSON.stringify(row).length + 1) <= budget,
+      );
+      tab.partial = truncated = true;
+      budget -= JSON.stringify(tab.rows).length;
+    } else budget -= size;
+  }
+  const value = JSON.stringify({ ...data, tabs });
+  try {
+    localStorage.setItem(storageKey, value);
+    try {
+      sessionStorage.removeItem(storageKey);
+    } catch {}
+    return truncated;
+  } catch {
+    const compact = JSON.stringify({
+      ...data,
+      tabs: tabs.map((t) => ({ ...t, partial: true, rows: [] })),
+    });
+    try {
+      localStorage.setItem(storageKey, compact);
+    } catch {}
+    try {
+      sessionStorage.setItem(storageKey, value);
+    } catch {
+      try {
+        sessionStorage.setItem(storageKey, compact);
+      } catch {}
+    }
+    return true;
+  }
+}
