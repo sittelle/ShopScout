@@ -188,7 +188,9 @@ export default function ShopBrowser({
           ...extras,
           viewport: {
             width: Math.max(1, canvas.current.clientWidth),
-            height: Math.max(1, canvas.current.clientHeight),
+            // Give verification pages room to fit, then scale the complete
+            // browser image into the available canvas without cropping it.
+            height: Math.max(verification ? 900 : 1, canvas.current.clientHeight),
           },
         };
       }
