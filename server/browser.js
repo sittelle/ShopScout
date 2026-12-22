@@ -520,10 +520,13 @@ export function browserService(store, start = launch) {
           ? "browser"
           : mode,
     };
+    const fresh = s.fresh === true;
+    delete s.fresh;
     const key = JSON.stringify([s, q, !!analyze]);
     const testing = s.kind === "shop" || analyze || read;
     const hit = cache.get(key);
-    if (!testing && hit?.expires > Date.now()) return structuredClone(hit.data);
+    if (!testing && !fresh && hit?.expires > Date.now())
+      return structuredClone(hit.data);
     if (pending.has(key)) return structuredClone(await pending.get(key));
     const pause = traffic.blocked(host(s.url));
     if (pause) throw pause;

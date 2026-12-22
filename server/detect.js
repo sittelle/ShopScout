@@ -1,3 +1,4 @@
+import { parsePrice } from "../shared/offers.js";
 const domain = (u) => u.hostname.replace(/^www\./, "");
 export function formPath($, u) {
   let best = 0,
@@ -68,14 +69,16 @@ export const brands =
   '.product_card__brand,.listing-product-manufacturer,.product-brand,.brand,[itemprop="brand"],[class*="manufacturer"]';
 const cash =
   /(?:\b(?:EUR|CHF|USD|GBP)|[€£])\s*\d[\d.,]*|\d[\d.,]*\s*(?:EUR\b|CHF\b|USD\b|GBP\b|[€£])/i;
-export function currencyText(node) {
+export function currencyText(node, allowNumber = false) {
   const copy = node.clone();
   copy
     .find(
-      "script,style,del,s,strike,[class*=old-price],[class*=original-price],.grid-product__price--original,.grid-product__price--savings",
+      "script,style,del,s,strike,.list-price,[class*=old-price],[class*=original-price],.grid-product__price--original,.grid-product__price--savings",
     )
     .remove();
-  return copy.text().replace(/\s+/g, " ").match(cash)?.[0];
+  const text = copy.text().replace(/\s+/g, " ").trim();
+  if (allowNumber && parsePrice(text)) return text;
+  return text.match(cash)?.[0];
 }
 // Infer the smallest recurring container carrying a priced product link.
 export function infer($) {

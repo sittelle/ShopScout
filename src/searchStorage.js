@@ -29,6 +29,7 @@ export function restore() {
 export function snapshot(t) {
   return {
     ...t,
+    ...(t.paused ? { paused: false } : {}),
     errors: t.errors
       .filter((e) => e.verification && e.s?.id)
       .map((e) => ({

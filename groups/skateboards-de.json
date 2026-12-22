@@ -694,6 +694,8 @@
         },
         {
           "id": "nl-skatestore",
+          "currency": "EUR",
+          "price": ".product-price",
           "name": "Skatestore",
           "url": "https://www.skatestore.com/",
           "summary": "Zoetermeer, Niederlande. Sortiment: Skateboards. Shopversion: Englisch. Prüfung 21.12.2026: per HTTP 52 Treffer für „Skateboard“.",

@@ -17,7 +17,14 @@ import Watches from "./Watches.jsx";
 import Transfer from "./Transfer.jsx";
 import Filters from "./Filters.jsx";
 import { matches, label } from "../shared/filters.js";
-import { comparisons, detailNeeds, enrich } from "../shared/offers.js";
+import {
+  formatPrice,
+  parsePrice,
+  withCurrency,
+  comparisons,
+  detailNeeds,
+  enrich,
+} from "../shared/offers.js";
 import { rank, compare } from "../shared/rank.js";
 import React from "react";
 import { useState as state, useEffect, useRef } from "react";
@@ -41,14 +48,7 @@ import {
 } from "lucide-react";
 const pickKey = "shopscout.pick.v1";
 function money(p) {
-  return (
-    Number(
-      p.price
-        ?.match(/[\d.,]+/)?.[0]
-        ?.replace(/\.(?=\d{3}\b)/g, "")
-        .replace(",", "."),
-    ) || 0
-  );
+  return parsePrice(p.price)?.value || 0;
 }
 function auth() {
   return {
@@ -56,20 +56,22 @@ function auth() {
     "Content-Type": "application/json",
   };
 }
-async function api(url, data) {
+async function api(url, data, signal) {
   const r = await fetch(url, {
     headers: auth(),
     method: data ? "POST" : "GET",
     body: data ? JSON.stringify(data) : undefined,
-    signal: AbortSignal.timeout(
-      url === "/api/details"
-        ? 60000
-        : url === "/api/browser"
-          ? 60000
-          : url === "/api/transfer" || url === "/api/advice"
-            ? 32000
-            : 12000,
-    ),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(60000)])
+      : AbortSignal.timeout(
+          url === "/api/details"
+            ? 60000
+            : url === "/api/browser"
+              ? 60000
+              : url === "/api/transfer" || url === "/api/advice"
+                ? 32000
+                : 12000,
+        ),
   });
   if (r.status === 429 && url === "/api/details") throw pauseApp(r);
   if (r.status === 401) throw Error("401");
@@ -101,6 +103,7 @@ function shopResult(shop, d) {
     ...d,
     items: d.items.map((i) => ({
       ...i,
+      price: withCurrency(i.price, shop.currency),
       shop: shop.name,
       sid: shop.id,
       id: shop.id + i.url,
@@ -153,7 +156,9 @@ function pumpCalls() {
     wake = setTimeout(pumpCalls, delay);
     return;
   }
-  const i = waiting.findIndex((task) => !task.detail || detailCalls < 3);
+  const i = waiting.findIndex(
+    (task) => !task.job?.paused && (!task.detail || detailCalls < 3),
+  );
   if (i < 0) return;
   const task = waiting.splice(i, 1)[0];
   running++;
@@ -169,13 +174,13 @@ function pumpCalls() {
     });
   pumpCalls();
 }
-function pacedCall(valid, run, detail = false) {
+function pacedCall(valid, run, detail, job) {
   return new Promise((resolve, reject) => {
-    waiting.push({ valid, run, resolve, reject, detail });
+    waiting.push({ valid, run, resolve, reject, detail, job });
     pumpCalls();
   });
 }
-async function query(shop, q, onProgress) {
+async function query(shop, q, onProgress, signal) {
   try {
     let r = await fetch("/api/search", {
       method: "POST",
@@ -184,7 +189,9 @@ async function query(shop, q, onProgress) {
         ...(onProgress ? { Accept: "application/x-ndjson" } : {}),
       },
       body: JSON.stringify({ shop, q }),
-      signal: AbortSignal.timeout(115000),
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(115000)])
+        : AbortSignal.timeout(115000),
     });
     if (r.status === 429) return { items: [], error: pauseApp(r).message };
     if (
@@ -243,9 +250,14 @@ function progressLink(shop, progress, term) {
     return "";
   }
 }
-function SearchProgress({ shops, term, details }) {
-  const finished = shops.filter(
-    (s) => s.status === "done" || s.status === "error",
+function SearchProgress({ shops, term, details, tab, model, repeat }) {
+  const complete = shops.every(
+    (s) => !["searching", "waiting"].includes(s.status),
+  );
+  const [expanded, setExpanded] = state(!complete);
+  useEffect(() => setExpanded(!complete), [complete]);
+  const finished = shops.filter((s) =>
+    ["done", "error", "verification"].includes(s.status),
   ).length;
   const checking = shops.filter((s) => s.status === "verification").length;
   const messages = {
@@ -258,51 +270,100 @@ function SearchProgress({ shops, term, details }) {
   };
   return (
     <div className="searchProgress" aria-label="Suchfortschritt">
-      <div className="searchProgressHead">
+      <button
+        className="searchProgressHead"
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+      >
         <div>
-          <b>Shops durchsuchen</b>
+          <b>
+            {tab.aborted
+              ? "Suche abgebrochen"
+              : tab.paused
+                ? "Suche pausiert"
+                : "Suchstatus"}
+          </b>
           <div className="searchProgressTerm">Suche nach „{term}“</div>
         </div>
         <span role="status" aria-live="polite">
           {finished} von {shops.length} abgeschlossen
           {checking ? " · Prüfung erforderlich" : ""}
         </span>
-      </div>
+        {expanded ? <ChevronDown /> : <ChevronRight />}
+      </button>
       <progress
         max={shops.length}
         value={finished}
         aria-label="Abgeschlossene Shops"
       />
-      <ul>
-        {shops.map((shop) => (
-          <li key={shop.id}>
-            <span
-              className={"searchProgressDot " + shop.status}
-              aria-hidden="true"
-            />
-            <span className="searchProgressShop">
-              <b>{shop.name}</b>
-              <small>{shop.message || messages[shop.status]}</small>
-            </span>
-            {shop.searchUrl ? (
-              <a
-                href={shop.searchUrl}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={"Suchseite von " + shop.name + " öffnen"}
-              >
-                Suchseite <ArrowUpRight />
-              </a>
-            ) : (
-              <small className="searchProgressUnavailable">
-                {shop.status === "error"
-                  ? "Suchadresse unbekannt"
-                  : "Suchlink noch nicht verfügbar"}
-              </small>
-            )}
-          </li>
-        ))}
-      </ul>
+      {(tab.busy || details > 0) && (
+        <div className="runControls">
+          <button
+            onClick={() => {
+              model.togglePause(tab);
+              pumpCalls();
+            }}
+          >
+            {tab.paused ? "Fortsetzen" : "Pausieren"}
+          </button>
+          <button
+            onClick={() => {
+              model.abort(tab);
+              pumpCalls();
+            }}
+          >
+            Abbrechen
+          </button>
+        </div>
+      )}
+      {!tab.busy && !tab.paused && (
+        <button className="retrySearch" type="button" onClick={() => repeat()}>
+          Erneut suchen
+        </button>
+      )}
+      {expanded && (
+        <ul>
+          {shops.map((shop) => (
+            <li key={shop.id}>
+              <span
+                className={"searchProgressDot " + shop.status}
+                aria-hidden="true"
+              />
+              <span className="searchProgressShop">
+                <b>{shop.name}</b>
+                <small>{shop.message || messages[shop.status]}</small>
+                {shop.status === "error" && (
+                  <button
+                    className="retrySearch"
+                    type="button"
+                    disabled={tab.busy || tab.paused}
+                    onClick={() => repeat(shop.id)}
+                  >
+                    Erneut versuchen
+                  </button>
+                )}
+              </span>
+              {shop.searchUrl ? (
+                <a
+                  href={shop.searchUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={"Suchseite von " + shop.name + " öffnen"}
+                >
+                  Suchseite <ArrowUpRight />
+                </a>
+              ) : (
+                <small className="searchProgressUnavailable">
+                  {shop.status === "error"
+                    ? "Suchadresse unbekannt"
+                    : "Suchlink noch nicht verfügbar"}
+                </small>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {details > 0 && (
         <div className="searchProgressDetails">
           Produktdetails werden ergänzt · noch {details}
@@ -342,7 +403,7 @@ function ProductDetails({ p, offers }) {
       {offers && (
         <details className="matches deals">
           <summary>
-            {offers.length} Angebote ab {offers[0].price}
+            {offers.length} Angebote ab {formatPrice(offers[0].price)}
           </summary>
           {offers.map((o) => (
             <a
@@ -351,7 +412,7 @@ function ProductDetails({ p, offers }) {
               target="_blank"
               rel="noreferrer"
             >
-              {o.shop} · {o.price} ↗
+              {o.shop} · {formatPrice(o.price)} ↗
             </a>
           ))}
           <div>Artikelpreise ohne Versand</div>
@@ -649,6 +710,23 @@ export default function App() {
     select(g.id);
     M(null);
   }
+  function repeat(sid) {
+    const shops = sid ? [sid] : shopProgress.map((s) => s.id);
+    if (!group.shops.some((s) => shops.includes(s.id) && enabled(s))) {
+      notify("Keine aktiven Shops für diese Suche.");
+      return;
+    }
+    return search(null, {
+      q: submitted,
+      gid,
+      shops,
+      facets,
+      hidden: current.hidden,
+      filter: current.filter,
+      retrySid: sid,
+      fresh: true,
+    });
+  }
   async function search(e, saved) {
     e?.preventDefault();
     const target = saved ? groups.find((g) => g.id === saved.gid) : group;
@@ -660,26 +738,30 @@ export default function App() {
     termField.current?.blur();
     if (!term) return;
     if (saved) P(0);
-    const n = uid();
+    const n = saved?.retrySid ? current.id : uid();
     const selectedShops = target.shops
       .filter(enabled)
       .filter((s) =>
         saved
-          ? (!saved.filter || s.id === saved.filter) &&
+          ? (saved.fresh || !saved.filter || s.id === saved.filter) &&
             (!saved.shops?.length || saved.shops.includes(s.id))
           : !(excluded[target.id] || []).includes(s.id),
       );
     if (!selectedShops.length) return;
-    if (!model.start(n, target.id, term, saved, selectedShops)) return;
+    if (saved?.retrySid) {
+      if (!model.retry(current, saved.retrySid)) return;
+    } else if (!model.start(n, target.id, term, saved, selectedShops)) return;
+    const job = model.job(n),
+      signal = job.controller.signal;
     {
       const allowed = await firefoxShops();
       setPaired(allowed);
       const queue = [...selectedShops];
       async function worker() {
-        while (valid(n) && queue.length) {
+        while (!signal.aborted && valid(n) && queue.length) {
           const s = queue.shift();
           const d = await pacedCall(
-            () => valid(n),
+            () => !signal.aborted && valid(n),
             () => {
               patch(n, "shopProgress", (shops) =>
                 shops.map((shop) =>
@@ -689,7 +771,7 @@ export default function App() {
               const mode = localMode(allowed, s);
               const local = async () => {
                 const progress = (message) => {
-                  if (valid(n))
+                  if (!signal.aborted && valid(n))
                     patch(n, "shopProgress", (shops) =>
                       shops.map((shop) =>
                         shop.id === s.id ? { ...shop, message } : shop,
@@ -699,7 +781,12 @@ export default function App() {
                 progress("Firefox · wartet auf Tab");
                 return shopResult(
                   s,
-                  await firefoxSearch(s, term, () => valid(n), progress),
+                  await firefoxSearch(
+                    s,
+                    term,
+                    () => !signal.aborted && valid(n),
+                    progress,
+                  ),
                 );
               };
               if (mode === "outdated")
@@ -709,26 +796,32 @@ export default function App() {
                     "Suchpfad geändert. Bitte in Firefox erneut freigeben.",
                 };
               if (mode === "client") return local();
-              return query(s, term, ({ pages, count }) => {
-                if (valid(n))
-                  patch(n, "shopProgress", (shops) =>
-                    shops.map((shop) =>
-                      shop.id === s.id
-                        ? {
-                            ...shop,
-                            message:
-                              "Lade Seite " +
-                              (pages + 1) +
-                              " · " +
-                              count +
-                              " Artikel",
-                          }
-                        : shop,
-                    ),
-                  );
-              }).then(async (result) => {
+              return query(
+                saved?.fresh ? { ...s, fresh: true } : s,
+                term,
+                ({ pages, count }) => {
+                  if (!signal.aborted && valid(n))
+                    patch(n, "shopProgress", (shops) =>
+                      shops.map((shop) =>
+                        shop.id === s.id
+                          ? {
+                              ...shop,
+                              message:
+                                "Lade Seite " +
+                                (pages + 1) +
+                                " · " +
+                                count +
+                                " Artikel",
+                            }
+                          : shop,
+                      ),
+                    );
+                },
+                signal,
+              ).then(async (result) => {
                 if (
                   mode !== "auto" ||
+                  signal.aborted ||
                   !valid(n) ||
                   result.verification ||
                   result.error !== "Keine Produktdaten erkannt."
@@ -740,11 +833,14 @@ export default function App() {
                     action: "cancel",
                     token: result.session,
                   }).catch(() => {});
-                return valid(n) ? local() : null;
+                return !signal.aborted && valid(n) ? local() : null;
               });
             },
+            false,
+            job,
           );
-          if (!d) return;
+          while (job.paused && !signal.aborted) await job.pause;
+          if (!d || signal.aborted) return;
           receive(s, term, n, d);
         }
       }
@@ -752,7 +848,7 @@ export default function App() {
         Array.from({ length: Math.min(4, queue.length) }, worker),
       );
     }
-    if (valid(n)) patch(n, "busy", false);
+    if (!signal.aborted && valid(n)) patch(n, "busy", false);
   }
   function receive(s, term, n, d) {
     if (!valid(n)) {
@@ -833,22 +929,27 @@ export default function App() {
         (p) => host(p.url) === host(s.url) && detailNeeds(p).length,
       );
       patch(n, "loadingDetails", (count) => count + jobs.length);
+      const job = model.job(n),
+        signal = job.controller.signal;
       async function enrichRows() {
         for (const p of jobs) {
-          if (!valid(n)) return;
+          if (signal.aborted || !valid(n)) return;
           let meta;
           try {
             meta = await pacedCall(
-              () => valid(n),
-              () => api("/api/details", { url: p.url, sid: s.id }),
+              () => !signal.aborted && valid(n),
+              () => api("/api/details", { url: p.url, sid: s.id }, signal),
               true,
+              job,
             );
           } catch {
             meta = {
               detailStatus: Date.now() < appUntil ? "paused" : "unavailable",
             };
           }
-          if (!valid(n)) return;
+          if (signal.aborted || !valid(n)) return;
+          while (job.paused && !signal.aborted) await job.pause;
+          if (signal.aborted) return;
           if (meta.detailStatus === "paused") {
             patch(n, "loadingDetails", (count) =>
               Math.max(0, count - (jobs.length - jobs.indexOf(p))),
@@ -917,6 +1018,9 @@ export default function App() {
     }
   }
   const hidden = current.hidden || [];
+  const currencies = new Map(
+    groups.flatMap((g) => g.shops.map((s) => [s.id, s.currency])),
+  );
   let all = page == 2 ? fav : rows.filter((p) => !disabled.has(p.sid)),
     list = all.filter((p) =>
       page === 2
@@ -1486,6 +1590,10 @@ export default function App() {
           <>
             {page === 0 && shopProgress.length > 0 && (
               <SearchProgress
+                repeat={repeat}
+                key={current.id}
+                tab={current}
+                model={model}
                 shops={shopProgress.map((progress) => ({
                   ...progress,
                   searchUrl: progressLink(
@@ -1591,17 +1699,29 @@ export default function App() {
                     : reports.length + " Shopmeldungen"}
                 </summary>
                 {reports.map(({ s, error }) => (
-                  <button
-                    key={s.id}
-                    onClick={() => edit({ ...s, kind: "shop" })}
-                    aria-label={s.name + " · " + error + " · Shop bearbeiten"}
-                  >
-                    <span>
-                      <b>{s.name}</b>
-                      {error}
-                    </span>
-                    <Pencil />
-                  </button>
+                  <div key={s.id}>
+                    <button
+                      onClick={() => edit({ ...s, kind: "shop" })}
+                      aria-label={s.name + " · " + error + " · Shop bearbeiten"}
+                    >
+                      <span>
+                        <b>{s.name}</b>
+                        {error}
+                      </span>
+                      <Pencil />
+                    </button>
+                    {shopProgress.some(
+                      (item) => item.id === s.id && item.status === "error",
+                    ) && (
+                      <button
+                        className="retrySearch"
+                        disabled={busy || current.paused}
+                        onClick={() => repeat(s.id)}
+                      >
+                        Erneut versuchen
+                      </button>
+                    )}
+                  </div>
                 ))}
               </details>
             )}
@@ -1668,7 +1788,9 @@ export default function App() {
                       </i>
                       {p.shop}
                     </div>
-                    <b className="price">{p.price || "–"}</b>
+                    <b className="price">
+                      {formatPrice(p.price, currencies.get(p.sid))}
+                    </b>
                     <button
                       aria-label="Merken"
                       aria-pressed={liked}
@@ -2057,12 +2179,14 @@ export default function App() {
                                   className="curationItem"
                                 >
                                   <summary>
-                                    {p.name} · {p.price || "Preis fehlt"}
+                                    {p.name} ·{" "}
+                                    {formatPrice(p.price, modal.currency)}
                                   </summary>
                                   <p>
                                     Marke · {p.brand || "Nicht erkannt"}
                                     <br />
-                                    Preis · {p.price || "Nicht erkannt"}
+                                    Preis ·{" "}
+                                    {formatPrice(p.price, modal.currency)}
                                   </p>
                                   {p.relevance && (
                                     <p>

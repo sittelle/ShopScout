@@ -31,7 +31,10 @@ export default function ShopBrowser({
         ? {
             viewport: {
               width: Math.max(1, window.innerWidth - 48),
-              height: Math.max(1, window.innerHeight - 240),
+              height: Math.max(
+                1,
+                window.innerHeight - (verification ? 148 : 204),
+              ),
             },
           }
         : {}),
@@ -145,6 +148,7 @@ export default function ShopBrowser({
         return;
       }
       if (result.image) {
+        setLive(true);
         setImageError(false);
         setImageVersion((version) => version + 1);
         setScreen(result);
@@ -259,7 +263,10 @@ export default function ShopBrowser({
         {screen && (
           <>
             <div className="panelHeading">
-              <b>{screen.domain}</b>
+              <b>
+                {screen.domain}
+                {verification && " · " + verification.term}
+              </b>
               <button
                 type="button"
                 aria-label={
@@ -273,30 +280,9 @@ export default function ShopBrowser({
                 <X />
               </button>
             </div>
-            {verification && (
-              <p>
-                <b>
-                  {shop.name} · {verification.term}
-                </b>
-                <br />
-                {screen.waiting
-                  ? "Prüfung noch nicht abgeschlossen. Nach der Bestätigung „Suche fortsetzen“ wählen."
-                  : "Bitte bestätige die Prüfung im Bild oder überspringe diesen Shop mit ×."}
-              </p>
+            {verification && screen.waiting && (
+              <small role="status">Prüfung noch offen.</small>
             )}
-            <p>
-              Geteilte Sitzung. Keine Zugangsdaten eingeben. Maus, Touch und
-              Tastatur steuern den Browser direkt. Nach 3 Minuten ohne Eingabe
-              verfällt die Sitzung.
-            </p>
-            <button
-              type="button"
-              className="control"
-              aria-pressed={live}
-              onClick={() => setLive((v) => !v)}
-            >
-              {live ? "Livebild pausieren" : "Livebild starten"}
-            </button>
             {message && <small role="status">{message}</small>}
             {imageError && (
               <p role="alert" className="browserImageError">
@@ -304,69 +290,71 @@ export default function ShopBrowser({
                 aktualisieren“ oder überspringe den Shop mit ×.
               </p>
             )}
-            <img
-              key={imageVersion}
-              style={{
-                "--view-ratio": screen.viewport
-                  ? screen.viewport.width / screen.viewport.height
-                  : 4 / 3,
-              }}
-              hidden={imageError}
-              onError={() => setImageError(true)}
-              alt="Aktuelle Shopseite im Server-Browser"
-              src={"data:image/jpeg;base64," + screen.image}
-              ref={view}
-              tabIndex={0}
-              draggable={false}
-              onContextMenu={(e) => e.preventDefault()}
-              onPointerDown={(e) => {
-                if (busy) return;
-                e.preventDefault();
-                e.currentTarget.focus({ preventScroll: true });
-                e.currentTarget.setPointerCapture(e.pointerId);
-                input({
-                  t: "down",
-                  b: e.button,
-                  c: e.detail || 1,
-                  ...position(e),
-                });
-              }}
-              onPointerMove={(e) => {
-                if (busy || performance.now() - last.current.at < 16) return;
-                input({ t: "move", ...position(e) });
-              }}
-              onPointerUp={(e) => {
-                if (!busy)
+            <div className="browserCanvas">
+              <img
+                key={imageVersion}
+                style={{
+                  "--view-ratio": screen.viewport
+                    ? screen.viewport.width / screen.viewport.height
+                    : 4 / 3,
+                }}
+                hidden={imageError}
+                onError={() => setImageError(true)}
+                alt="Aktuelle Shopseite im Server-Browser"
+                src={"data:image/jpeg;base64," + screen.image}
+                ref={view}
+                tabIndex={0}
+                draggable={false}
+                onContextMenu={(e) => e.preventDefault()}
+                onPointerDown={(e) => {
+                  if (busy) return;
+                  e.preventDefault();
+                  e.currentTarget.focus({ preventScroll: true });
+                  e.currentTarget.setPointerCapture(e.pointerId);
                   input({
-                    t: "up",
+                    t: "down",
                     b: e.button,
                     c: e.detail || 1,
                     ...position(e),
                   });
-              }}
-              onPointerCancel={() =>
-                input({ t: "up", b: 0, x: last.current.x, y: last.current.y })
-              }
-              onKeyDown={(e) => {
-                if (busy || e.key === "Escape") return;
-                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v")
-                  return;
-                e.preventDefault();
-                input({
-                  t: "key",
-                  key: e.key,
-                  code: e.code,
-                  shift: e.shiftKey,
-                  ctrl: e.ctrlKey,
-                  alt: e.altKey,
-                  meta: e.metaKey,
-                });
-              }}
-              onPaste={(e) => {
-                const text = e.clipboardData.getData("text");
-                if (text && !busy) input({ t: "text", text });
-              }}
-            />
+                }}
+                onPointerMove={(e) => {
+                  if (busy || performance.now() - last.current.at < 16) return;
+                  input({ t: "move", ...position(e) });
+                }}
+                onPointerUp={(e) => {
+                  if (!busy)
+                    input({
+                      t: "up",
+                      b: e.button,
+                      c: e.detail || 1,
+                      ...position(e),
+                    });
+                }}
+                onPointerCancel={() =>
+                  input({ t: "up", b: 0, x: last.current.x, y: last.current.y })
+                }
+                onKeyDown={(e) => {
+                  if (busy || e.key === "Escape") return;
+                  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v")
+                    return;
+                  e.preventDefault();
+                  input({
+                    t: "key",
+                    key: e.key,
+                    code: e.code,
+                    shift: e.shiftKey,
+                    ctrl: e.ctrlKey,
+                    alt: e.altKey,
+                    meta: e.metaKey,
+                  });
+                }}
+                onPaste={(e) => {
+                  const text = e.clipboardData.getData("text");
+                  if (text && !busy) input({ t: "text", text });
+                }}
+              />
+            </div>
             {!verification && (
               <form
                 className="browserText"

@@ -1,6 +1,18 @@
+import { formatPrice, parsePrice } from "../shared/offers.js";
 import TelegramSettings from "./TelegramSettings.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import { Bookmark, Search, Settings, RefreshCw, X, Trash2 } from "lucide-react";
+function formatChange(change) {
+  return change
+    .split(" · ")
+    .map((entry) => {
+      const pair = entry.split(" → ");
+      if (pair.length !== 2 || !pair.every((value) => parsePrice(value)))
+        return entry;
+      return pair.map((value) => formatPrice(value)).join(" → ");
+    })
+    .join(" · ");
+}
 const intervals = {
   0: "Nur manuell",
   1: "Stündlich",
@@ -102,7 +114,37 @@ export default function Watches({
                   : ""} · {intervals[w.hours]} ·{" "}
                 {w.telegram ? "Telegram" : "App"}
               </div>
-              <p>{w.running ? "Prüfung läuft …" : w.message}</p>
+              <p>
+                {w.paused
+                  ? "Pausiert"
+                  : w.running
+                    ? "Prüfung läuft …"
+                    : w.message}
+              </p>
+              {w.runId && (
+                <div className="runControls">
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      call({
+                        action: w.paused ? "resume" : "pause",
+                        id: w.id,
+                        runId: w.runId,
+                      })
+                    }
+                  >
+                    {w.paused ? "Fortsetzen" : "Pausieren"}
+                  </button>
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      call({ action: "abort", id: w.id, runId: w.runId })
+                    }
+                  >
+                    Abbrechen
+                  </button>
+                </div>
+              )}
               {!!w.last && <p>Letzter Lauf am {date(w.last)}</p>}
               <div className="panelHeading">
                 <button
@@ -156,9 +198,9 @@ export default function Watches({
                 {a.name} ↗
               </a>
               <div>
-                {a.shop} · {a.price} {a.availability}
+                {a.shop} · {formatPrice(a.price)} {a.availability}
               </div>
-              <p>{a.change}</p>
+              <p>{formatChange(a.change)}</p>
             </article>
           ))}
         </>

@@ -27,21 +27,76 @@ function identical(a, b) {
     norm(a.color) === norm(b.color)
   );
 }
-export function amount(price) {
-  const raw = String(price || "").trim();
+const symbols = {
+  "€": "EUR",
+  "£": "GBP",
+  ZŁ: "PLN",
+  KČ: "CZK",
+  US$: "USD",
+  CA$: "CAD",
+  AU$: "AUD",
+};
+const codes = new Set(Intl.supportedValuesOf("currency"));
+const display = new Intl.NumberFormat("de-DE", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+export function parsePrice(price, fallback = "") {
+  const raw = String(price ?? "")
+    .trim()
+    .replace(/^(?:ab|from|jetzt|now)\s+/i, "")
+    .replace(/([.,])[-–](?=\s|$)/, "$100");
   const m = raw.match(
-    /^(?:(EUR|USD|GBP|CHF|CAD|AUD|€|£)\s*)?([\d.,]+)\s*(EUR|USD|GBP|CHF|CAD|AUD|€|£)?$/i,
+    /^([a-z]{3}|[€£$]|zł|kč|kr|(?:US|CA|AU)\$)?\s*(\d(?:[\d.,'’\s]*\d)?)\s*([a-z]{3}|[€£$]|zł|kč|kr|(?:US|CA|AU)\$)?$/iu,
   );
-  if (!m || (m[1] && m[3])) return;
-  const code = (m[1] || m[3] || "").toUpperCase(),
-    currency = { "€": "EUR", "£": "GBP" }[code] || code;
-  let value = m[2]
-    .replace(/\.(?=\d{3},)/, "")
-    .replace(/,(?=\d{3}\.)/, "")
-    .replace(",", ".");
-  if (!currency || !/^\d+(\.\d{1,2})?$/.test(value) || !(Number(value) > 0))
+  if (!m) return;
+  const resolve = (v) => symbols[v?.toUpperCase()] || v?.toUpperCase();
+  const left = resolve(m[1]),
+    right = resolve(m[3]);
+  const ambiguous = (v) => v === "$" || v === "KR";
+  if (left && right && left !== right && !ambiguous(left) && !ambiguous(right))
     return;
-  return { currency, value: Number(value) };
+  let currency = [left, right].find((c) => c && !ambiguous(c));
+  if (
+    !currency &&
+    ((!left && !right) ||
+      ((left || right) === "$" && /^(USD|AUD|CAD|NZD)$/i.test(fallback)) ||
+      ((left || right) === "KR" && /^(SEK|NOK|DKK|ISK)$/i.test(fallback)))
+  )
+    currency = resolve(fallback);
+  if (currency && !codes.has(currency)) return;
+  const value = m[2]
+    .replace(/[\s'’](?=\d{3}(?:\D|$))/g, "")
+    .replace(/\.(?=\d{3}(?:\.|,|$))/g, "")
+    .replace(/,(?=\d{3}(?:\.|,|$))/g, "")
+    .replace(",", ".");
+  if (!/^\d+(?:\.\d{1,2})?$/.test(value) || !Number.isFinite(Number(value)))
+    return;
+  return { currency: currency || "", value: Number(value) };
+}
+export function amount(price) {
+  const parsed = parsePrice(price);
+  if (parsed?.currency && parsed.value > 0) return parsed;
+}
+export function formatPrice(price, fallback = "") {
+  const p = parsePrice(price, fallback);
+  if (!p) return "–";
+  return (
+    display.format(p.value) +
+    " " +
+    ({ EUR: "€", GBP: "£" }[p.currency] || p.currency || "¤")
+  );
+}
+export function withCurrency(price, fallback) {
+  if (!fallback || parsePrice(price)?.currency) return price;
+  const p = parsePrice(price, fallback);
+  return p?.currency
+    ? (/^\d[\d.,]*$/.test(String(price).trim())
+        ? String(price).trim()
+        : p.value.toFixed(2)) +
+        " " +
+        p.currency
+    : price;
 }
 export function comparisons(items) {
   const groups = new Map(),

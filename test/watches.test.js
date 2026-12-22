@@ -362,3 +362,44 @@ test("A new run clears pending checks immediately. Skipped and deleted checks di
   await service.request({ action: "remove", id });
   assert.deepEqual(await checks(), []);
 });
+test("Paused run resumes once, cancellation ignores late results and keeps the schedule", async (t) => {
+  const { store, items } = fixture(t);
+  const svc = watches(store);
+  const {
+    watches: [{ id }],
+  } = await svc.request(config);
+  await svc.run(id);
+  const current = async () =>
+    (await svc.request({ action: "list" })).watches[0];
+  let release;
+  store.search = () =>
+    new Promise((resolve) => {
+      release = resolve;
+    });
+  const running = svc.run(id);
+  await new Promise((resolve) => setImmediate(resolve));
+  const { runId } = await current();
+  await svc.request({ action: "pause", id, runId });
+  items[0].price = "25 €";
+  release({ items });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal((await current()).paused, true);
+  assert.equal((await svc.request({ action: "count" })).unread, 0);
+  await svc.request({ action: "resume", id, runId });
+  await running;
+  assert.equal((await svc.request({ action: "count" })).unread, 1);
+  const next = svc.run(id);
+  await new Promise((resolve) => setImmediate(resolve));
+  await assert.rejects(
+    svc.request({ action: "abort", id, runId }),
+    /steuerbar/,
+  );
+  await svc.request({ action: "abort", id, runId: (await current()).runId });
+  items[0].price = "10 €";
+  release({ items });
+  await next;
+  assert.equal((await current()).running, false);
+  assert.equal((await current()).hours, config.hours);
+  assert.equal((await svc.request({ action: "count" })).unread, 1);
+  assert.match((await current()).message, /abgebrochen/);
+});

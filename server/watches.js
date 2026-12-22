@@ -58,11 +58,39 @@ export function watches(store, deliver = send) {
     db
       .prepare("UPDATE watches SET config=? WHERE id=?")
       .run(JSON.stringify(w), w.id);
-  const active = new Set();
+  const active = new Map();
+  function control(id, action, runId) {
+    const job = active.get(id);
+    if (!job || job.runId !== runId || job.finishing || job.completion)
+      throw Error("Dieser Lauf ist nicht mehr steuerbar.");
+    if (action === "pause") {
+      job.pause ??= Promise.withResolvers();
+      job.release.resolve();
+      return;
+    }
+    if (action === "abort") {
+      const w = get(id);
+      w.message = "Lauf abgebrochen.";
+      w.next = Date.now() + w.hours * 3600000;
+      save(w);
+      active.delete(id);
+      job.release.resolve();
+    }
+    job.pause?.resolve();
+    job.pause = null;
+  }
   const unread = () =>
     db.prepare("SELECT count(*) AS n FROM alerts WHERE unread=1").get().n;
   const list = () => ({
-    watches: configs().map((w) => ({ ...w, running: active.has(w.id) })),
+    watches: configs().map((w) => {
+      const job = active.get(w.id);
+      return {
+        ...w,
+        running: !!job,
+        paused: !!job?.pause,
+        runId: job && !job.finishing && !job.completion ? job.runId : undefined,
+      };
+    }),
     alerts: db
       .prepare("SELECT * FROM alerts ORDER BY id DESC")
       .all()
@@ -113,7 +141,16 @@ export function watches(store, deliver = send) {
   async function run(id, completion) {
     const w = get(id);
     if (!w || active.has(id)) return;
-    active.add(id);
+    const job = {
+      runId: randomUUID(),
+      release: Promise.withResolvers(),
+      completion: !!completion,
+    };
+    active.set(id, job);
+    const checkpoint = async () => {
+      while (job.pause) await job.pause.promise;
+      if (active.get(id) !== job) throw Error("Lauf beendet.");
+    };
     let committed = false;
     try {
       // Drop the previous generation before the first network request.
@@ -148,9 +185,10 @@ export function watches(store, deliver = send) {
         events = [];
       let { partial, errors, total, changes } = w.summary;
       for (const shop of shops) {
-        if (!get(id)) return;
+        await checkpoint();
         try {
           const result = completion?.result ?? (await store.search(shop, w.q));
+          await checkpoint();
           if (result.verification)
             throw Object.assign(Error(), { verification: true });
           if (result.partial || result.limited) partial++;
@@ -166,7 +204,9 @@ export function watches(store, deliver = send) {
               host(u) === host(shop.url) &&
               detailNeeds(item, { availability: true }).length
             ) {
+              await checkpoint();
               const meta = await store.details(u.href);
+              await checkpoint();
               item = rank([enrich(item, meta)], w.q)[0];
             }
             if (!matches({ ...item, shop: shop.name }, w.facets)) continue;
@@ -201,6 +241,7 @@ export function watches(store, deliver = send) {
           previous.set(shop.id, [...seen].slice(-300));
           events.push(...found);
         } catch (e) {
+          if (active.get(id) !== job) return;
           if (completion) throw e;
           if (e.verification)
             w.pending.push({ key: randomUUID(), sid: shop.id, url: shop.url });
@@ -208,6 +249,9 @@ export function watches(store, deliver = send) {
         }
       }
       if (!get(id)) return;
+      await checkpoint();
+      if (active.get(id) !== job) return;
+      job.finishing = true;
       if (completion && !pendingChecks().some((c) => c.key === completion.key))
         throw Error("Prüfung nicht mehr aktuell.");
       changes += events.length;
@@ -288,8 +332,9 @@ export function watches(store, deliver = send) {
       w.message = "Prüfung fehlgeschlagen.";
       w.pending = [];
     } finally {
-      active.delete(id);
-      if (!completion && !committed) {
+      const owns = active.get(id) === job;
+      if (owns) active.delete(id);
+      if (owns && !completion && !committed) {
         w.last = Date.now();
         w.next = w.last + w.hours * 3600000;
         save(w);
@@ -303,7 +348,12 @@ export function watches(store, deliver = send) {
     try {
       for (const w of configs()) {
         const latest = get(w.id);
-        if (latest?.hours && latest.next <= Date.now()) await run(w.id);
+        if (latest?.hours && latest.next <= Date.now() && !active.has(w.id)) {
+          const task = run(w.id);
+          const job = active.get(w.id);
+          if (job) await Promise.race([task, job.release.promise]);
+          else await task;
+        }
       }
     } finally {
       working = false;
@@ -325,7 +375,13 @@ export function watches(store, deliver = send) {
       return list();
     }
     const old = get(id);
+    if (["pause", "resume", "abort"].includes(action)) {
+      control(id, action, data.runId);
+      return list();
+    }
     if (action === "remove") {
+      const job = active.get(id);
+      if (job) control(id, "abort", job.runId);
       if (!old) throw Error("Suche fehlt.");
       db.prepare("DELETE FROM watches WHERE id=?").run(id);
       db.prepare("DELETE FROM alerts WHERE watch=?").run(id);

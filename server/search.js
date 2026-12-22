@@ -10,7 +10,7 @@ import {
   infer,
 } from "./detect.js";
 import { render } from "./render.js";
-import { amount } from "../shared/offers.js";
+import { amount, withCurrency } from "../shared/offers.js";
 import { micro, product } from "./metadata.js";
 import { rank } from "../shared/rank.js";
 import { load } from "cheerio";
@@ -387,11 +387,10 @@ function parse($, s, u, q, path, analyze) {
       const brandText = v.brand ?? (brand.attr("content") || brand.text());
       let price =
         v.price ??
-        ((p.length ? currencyText(p) : "") ||
+        ((p.length ? currencyText(p, true) : "") ||
           p.attr("content") ||
           (s.price ? p.text() : currencyText(c) || p.text()));
-      if (s.currency && /^\s*\d[\d.,]*\s*$/.test(price))
-        price = price.trim() + " " + s.currency.toUpperCase();
+      price = withCurrency(price, s.currency);
       rows.push({
         // Microdata in the card wins over selector values.
         meta: {
@@ -507,7 +506,9 @@ function parse($, s, u, q, path, analyze) {
       clean(v.alt) ||
       clean(v.anchor);
     if (!name || /\{\{[^{}]+\}\}/.test(name)) continue;
-    const own = amount(v.meta?.price) ? v.meta.price : clean(v.price);
+    const own = amount(v.meta?.price)
+      ? v.meta.price
+      : withCurrency(clean(v.price), s.currency);
     map.set(url, {
       ...(first ? prev : v.meta),
       ...(first ? v.meta : prev),

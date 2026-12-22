@@ -55,6 +55,14 @@ ShopScout speichert Suchtabs, letzte Ergebnisse, Filter und Suchverlauf im Brows
 
 Nach dem Schließen eines Suchtabs kannst du ihn acht Sekunden lang mit **Rückgängig** wieder öffnen. Bei mehreren geschlossenen Tabs funktioniert das in umgekehrter Reihenfolge für bis zu zehn Tabs. **Abmelden** löscht die lokale Suchansicht samt Verlauf. Serverseitige Suchaufträge liegen unabhängig davon im Datenverzeichnis `/data`.
 
+## Suchstatus und Preise
+
+Die Shopliste im Suchstatus klappt nach dem letzten Shop automatisch ein. **Erneut suchen** wiederholt den abgeschickten Suchbegriff mit derselben Shopauswahl. **Erneut versuchen** fragt nach einem Fehler nur den betroffenen Shop ab. Die Wartezeiten der Shops gelten weiterhin.
+
+**Pausieren** hält weitere Abfragen an. Bereits gesendete Anfragen können noch fertig werden. **Fortsetzen** setzt den laufenden Durchgang fort. **Abbrechen** erhält die bisherigen Treffer im Suchtab. Bei einem Suchauftrag bleiben der letzte Vergleichsstand und der Zeitplan erhalten. Pausen gelten für den laufenden Durchgang und überstehen keinen Neustart.
+
+Preise erscheinen mit Dezimalkomma und zwei Nachkommastellen. Bei fehlender Währung verwendet ShopScout die Angabe unter **Shop bearbeiten → Manuelle Konfiguration → Währung**. Ohne Zuordnung erscheint ¤, bei fehlendem Betrag ein Strich. Es findet keine Umrechnung statt.
+
 ## Offene Shopprüfungen
 
 Braucht ein Shop eine manuelle Bestätigung, läuft die Suche bei den übrigen Shops weiter. Auf allen Seiten zeigt ShopScout offene Prüfungen an. Bei mehreren Einträgen kannst du Shop und Suchbegriff auswählen. Mit **Öffnen** startest du die Prüfung im Serverbrowser. **Suche fortsetzen** übernimmt die Ergebnisse, × überspringt die Prüfung.

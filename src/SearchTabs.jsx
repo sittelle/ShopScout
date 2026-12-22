@@ -36,7 +36,7 @@ export function useSearchTabs(ready, groups, cancel) {
     return () => clearTimeout(timer);
   }, [lastClosed]);
   const [limited, setLimited] = useState(false);
-  const live = useRef(new Set()),
+  const live = useRef(new Map()),
     loggedOut = useRef(false);
   const { tabs, active, history } = data;
   const current = tabs.find((t) => t.id === active) || draft;
@@ -66,7 +66,51 @@ export function useSearchTabs(ready, groups, cancel) {
     setData((d) => ({ ...d, active: tab.id }));
     Q(tab.submitted);
   }
+  function revive(id) {
+    if (!live.current.has(id))
+      live.current.set(id, {
+        controller: new AbortController(),
+        paused: false,
+      });
+  }
+  function togglePause(tab) {
+    const job = live.current.get(tab.id);
+    if (!job) return;
+    job.paused = !job.paused;
+    if (job.paused)
+      job.pause = new Promise((resolve) => {
+        job.resume = resolve;
+      });
+    else {
+      job.resume?.();
+      job.pause = null;
+    }
+    update(tab.id, "paused", job.paused);
+  }
+  function abort(tab) {
+    stop(tab);
+    setData((d) => ({
+      ...d,
+      tabs: d.tabs.map((t) =>
+        t.id === tab.id
+          ? {
+              ...snapshot(t),
+              paused: false,
+              aborted: true,
+              errors: t.errors.filter((e) => !e.verification),
+              shopProgress: t.shopProgress.map((s) =>
+                ["waiting", "searching", "verification"].includes(s.status)
+                  ? { ...s, status: "interrupted", message: "Abgebrochen" }
+                  : s,
+              ),
+            }
+          : t,
+      ),
+    }));
+  }
   function stop(t) {
+    live.current.get(t.id)?.controller.abort();
+    live.current.get(t.id)?.resume?.();
     live.current.delete(t.id);
     for (const error of t.errors)
       if (error.session) cancel(error.s.id, error.session);
@@ -99,6 +143,25 @@ export function useSearchTabs(ready, groups, cancel) {
     });
     if (wasActive) Q(tab.submitted);
   }
+  function retry(tab, sid) {
+    if (
+      tab.busy ||
+      tab.paused ||
+      !tab.shopProgress.some((s) => s.id === sid && s.status === "error")
+    )
+      return false;
+    revive(tab.id);
+    update(tab.id, "busy", true);
+    update(tab.id, "aborted", false);
+    update(tab.id, "errors", (errors) => errors.filter((e) => e.s.id !== sid));
+    update(tab.id, "shopProgress", (list) =>
+      list.map((s) =>
+        s.id === sid ? { ...s, status: "waiting", message: "" } : s,
+      ),
+    );
+    update(tab.id, "rows", (rows) => rows.filter((r) => r.sid !== sid));
+    return true;
+  }
   function start(id, gid, term, saved, shops = []) {
     const key = normalized(term);
     setClosed((stack) =>
@@ -118,6 +181,7 @@ export function useSearchTabs(ready, groups, cancel) {
       ...empty(gid),
       id,
       submitted: term,
+      hidden: saved?.hidden || [],
       busy: true,
       shopProgress: shops.map(({ id, name }) => ({
         id,
@@ -129,7 +193,7 @@ export function useSearchTabs(ready, groups, cancel) {
       filter: saved?.filter ?? previous?.filter ?? "",
       sort: previous?.sort ?? current.sort,
     };
-    live.current.add(id);
+    revive(id);
     setData((d) => ({
       active: id,
       tabs: previous
@@ -186,7 +250,11 @@ export function useSearchTabs(ready, groups, cancel) {
     q,
     Q,
     valid,
-    revive: (id) => live.current.add(id),
+    retry,
+    revive,
+    job: (id) => live.current.get(id),
+    togglePause,
+    abort,
     update,
     select,
     start,
