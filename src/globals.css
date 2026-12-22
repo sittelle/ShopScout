@@ -968,23 +968,35 @@ body:has(.shade, dialog[open]) {
   margin-top: 6px;
 }
 .browserDialog {
-  border: 0;
-  border-radius: 18px;
-  padding: 12px;
-  box-sizing: border-box;
-  width: calc(100vw - 24px);
-  height: calc(100dvh - 24px);
+  --edge-top: max(8px, env(safe-area-inset-top, 0px));
+  --edge-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  --edge-left: max(8px, env(safe-area-inset-left, 0px));
+  --edge-right: max(8px, env(safe-area-inset-right, 0px));
+  position: fixed;
+  inset: auto;
+  top: calc(var(--visible-top, 0px) + var(--edge-top));
+  left: calc(var(--visible-left, 0px) + var(--edge-left));
+  width: calc(min(100vw, var(--visible-width, 100vw)) - var(--edge-left) - var(--edge-right));
+  height: calc(min(100dvh, var(--visible-height, 100dvh)) - var(--edge-top) - var(--edge-bottom));
   max-width: none;
   max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 16px;
+  padding: 8px;
+  box-sizing: border-box;
   color: inherit;
   overscroll-behavior: contain;
+  overflow: hidden;
 }
 .browserDialog[open] {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  overflow: hidden;
-  padding: 8px;
+}
+.browserDialog > :not(.browserCanvas) {
+  flex: none;
+  min-width: 0;
 }
 .browserDialog .panelHeading b {
   overflow: hidden;
@@ -996,22 +1008,27 @@ body:has(.shade, dialog[open]) {
   min-width: 44px;
 }
 .browserCanvas {
-  flex: 1;
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
   min-height: 0;
   display: grid;
   place-items: center;
-  container-type: size;
+  overflow: hidden;
 }
 .browserDialog::backdrop {
   background: #16161399;
 }
 .browserDialog img {
   display: block;
-  /* Das Livebild bleibt unverzerrt und nutzt die verfügbare Höhe. */
-  width: min(100cqw, calc(100cqh * var(--view-ratio, 1.333333)));
+  /* Only the actual image is interactive, not the surrounding margins. */
+  position: absolute;
+  inset: 0;
+  width: auto;
   height: auto;
-  max-height: 100cqh;
-  margin: 0;
+  max-width: 100%;
+  max-height: 100%;
+  margin: auto;
   border-radius: 6px;
   box-shadow: 0 0 0 1px #0002;
   touch-action: none;
@@ -1069,17 +1086,14 @@ body:has(.shade, dialog[open]) {
 }
 .browserDialog .browserActions {
   padding-top: 0;
-  flex: none;
   background: white;
+  gap: 2px;
 }
 .verification {
   padding: 12px 14px;
   background: #fff0bd;
   border-radius: 12px;
   margin: 12px 0;
-}
-.browserDialog .browserActions {
-  gap: 2px;
 }
 .browserDialog .browserActions button {
   font-size: 13px;

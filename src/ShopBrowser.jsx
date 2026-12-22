@@ -1,6 +1,19 @@
 import { readFrames, enqueue } from "./live.js";
 import React, { useEffect, useRef, useState } from "react";
 import { Monitor, RefreshCw, ArrowUp, ArrowDown, X } from "lucide-react";
+// A mobile browser can expose only part of its layout viewport, e.g. on zoom
+// or with the on-screen keyboard open. Keep the dialog inside that rectangle.
+function fitDialog(dialog) {
+  const view = window.visualViewport;
+  if (!view || !dialog?.open) return;
+  for (const [name, value] of Object.entries({
+    top: view.offsetTop,
+    left: view.offsetLeft,
+    width: view.width,
+    height: view.height,
+  }))
+    dialog.style.setProperty("--visible-" + name, value + "px");
+}
 export default function ShopBrowser({
   shop,
   change,
@@ -10,6 +23,7 @@ export default function ShopBrowser({
   remaining,
 }) {
   const dialog = useRef(null),
+    canvas = useRef(null),
     view = useRef(null),
     queue = useRef([]),
     sending = useRef(false),
@@ -30,27 +44,24 @@ export default function ShopBrowser({
         token: session.current,
         checkId: verification?.checkId,
         action,
-        ...((action === "open" || action === "refresh") && !screen
-          ? {
-              viewport: {
-                width: Math.max(1, window.innerWidth - 48),
-                height: Math.max(
-                  1,
-                  window.innerHeight - (verification ? 148 : 204),
-                ),
-              },
-            }
-          : {}),
         ...extras,
       },
       signal,
     );
   useEffect(() => {
     mounted.current = true;
+    const viewport = window.visualViewport;
+    const resize = () => fitDialog(dialog.current);
+    viewport?.addEventListener("resize", resize);
+    window.addEventListener("resize", resize);
+    viewport?.addEventListener("scroll", resize);
     if (verification)
       void run(session.current ? "refresh" : "open", { q: verification.term });
     return () => {
       mounted.current = false;
+      viewport?.removeEventListener("resize", resize);
+      window.removeEventListener("resize", resize);
+      viewport?.removeEventListener("scroll", resize);
       if (session.current)
         void send(verification ? "cancel" : "close").catch(() => {});
     };
@@ -168,6 +179,19 @@ export default function ShopBrowser({
     notify("");
     try {
       if (sending.current && action !== "cancel") await sending.current;
+      if (!screen && (action === "open" || action === "refresh")) {
+        const modal = dialog.current;
+        if (!modal.open) modal.showModal();
+        fitDialog(modal);
+        // Measure with the real controls rendered, including wrapped buttons.
+        extras = {
+          ...extras,
+          viewport: {
+            width: Math.max(1, canvas.current.clientWidth),
+            height: Math.max(1, canvas.current.clientHeight),
+          },
+        };
+      }
       const result = await send(action, extras);
       session.current = result.token;
       if (!mounted.current) {
@@ -188,7 +212,6 @@ export default function ShopBrowser({
             ? { ...result, image: prev.image, seq: prev.seq }
             : result,
         );
-        if (!dialog.current?.open) dialog.current?.showModal();
       } else {
         dialog.current?.close();
         setScreen(null);
@@ -285,7 +308,7 @@ export default function ShopBrowser({
           )}
         </>
       )}
-      {busy && !screen && <p role="status">Browser wird vorbereitet …</p>}
+
       {message && <p role="status">{message}</p>}
       <dialog
         ref={dialog}
@@ -296,172 +319,165 @@ export default function ShopBrowser({
           close();
         }}
       >
-        {screen && (
-          <>
-            <div className="panelHeading">
-              <b>
-                {screen.domain}
-                {verification && " · " + verification.term}
-              </b>
-              <button
-                type="button"
-                aria-label={
-                  verification
-                    ? "Prüfung überspringen"
-                    : "Sitzung speichern und schließen"
-                }
-                disabled={busy}
-                onClick={close}
-              >
-                <X />
-              </button>
-            </div>
-            {verification && screen.waiting && (
-              <small role="status">Prüfung noch offen.</small>
-            )}
-            {message && <small role="status">{message}</small>}
-            {imageError && (
-              <p role="alert" className="browserImageError">
-                Die Shopseite konnte nicht angezeigt werden. Versuche „Bild
-                aktualisieren“ oder überspringe den Shop mit ×.
-              </p>
-            )}
-            <div className="browserCanvas">
-              <img
-                key={imageVersion}
-                style={{
-                  "--view-ratio": screen.viewport
-                    ? screen.viewport.width / screen.viewport.height
-                    : 4 / 3,
-                }}
-                hidden={imageError}
-                onError={() => setImageError(true)}
-                alt="Aktuelle Shopseite im Server-Browser"
-                src={"data:image/jpeg;base64," + screen.image}
-                ref={view}
-                tabIndex={0}
-                draggable={false}
-                onContextMenu={(e) => e.preventDefault()}
-                onPointerDown={(e) => {
-                  if (busy) return;
-                  e.preventDefault();
-                  e.currentTarget.focus({ preventScroll: true });
-                  e.currentTarget.setPointerCapture(e.pointerId);
+        <div className="panelHeading">
+          <b>
+            {screen?.domain || shop.name}
+            {verification && " · " + verification.term}
+          </b>
+          <button
+            type="button"
+            aria-label={
+              verification
+                ? "Prüfung überspringen"
+                : "Sitzung speichern und schließen"
+            }
+            disabled={busy}
+            onClick={close}
+          >
+            <X />
+          </button>
+        </div>
+        {verification && screen?.waiting && (
+          <small role="status">Prüfung noch offen.</small>
+        )}
+        {message && <small role="status">{message}</small>}
+        {imageError && (
+          <p role="alert" className="browserImageError">
+            Die Shopseite konnte nicht angezeigt werden. Versuche „Bild
+            aktualisieren“ oder überspringe den Shop mit ×.
+          </p>
+        )}
+        <div className="browserCanvas" ref={canvas}>
+          {!screen ? (
+            <span role="status">Browser wird vorbereitet …</span>
+          ) : (
+            <img
+              key={imageVersion}
+              hidden={imageError}
+              onError={() => setImageError(true)}
+              alt="Aktuelle Shopseite im Server-Browser"
+              src={"data:image/jpeg;base64," + screen.image}
+              ref={view}
+              tabIndex={0}
+              draggable={false}
+              onContextMenu={(e) => e.preventDefault()}
+              onPointerDown={(e) => {
+                if (busy) return;
+                e.preventDefault();
+                e.currentTarget.focus({ preventScroll: true });
+                e.currentTarget.setPointerCapture(e.pointerId);
+                input({
+                  t: "down",
+                  b: e.button,
+                  c: e.detail || 1,
+                  ...position(e),
+                });
+              }}
+              onPointerMove={(e) => {
+                if (busy || performance.now() - last.current.at < 16) return;
+                input({ t: "move", ...position(e) });
+              }}
+              onPointerUp={(e) => {
+                if (!busy)
                   input({
-                    t: "down",
+                    t: "up",
                     b: e.button,
                     c: e.detail || 1,
                     ...position(e),
                   });
-                }}
-                onPointerMove={(e) => {
-                  if (busy || performance.now() - last.current.at < 16) return;
-                  input({ t: "move", ...position(e) });
-                }}
-                onPointerUp={(e) => {
-                  if (!busy)
-                    input({
-                      t: "up",
-                      b: e.button,
-                      c: e.detail || 1,
-                      ...position(e),
-                    });
-                }}
-                onPointerCancel={() =>
-                  input({ t: "up", b: 0, x: last.current.x, y: last.current.y })
-                }
-                onKeyDown={(e) => {
-                  if (busy || e.key === "Escape") return;
-                  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v")
-                    return;
-                  e.preventDefault();
-                  input({
-                    t: "key",
-                    key: e.key,
-                    code: e.code,
-                    shift: e.shiftKey,
-                    ctrl: e.ctrlKey,
-                    alt: e.altKey,
-                    meta: e.metaKey,
-                  });
-                }}
-                onPaste={(e) => {
-                  const text = e.clipboardData.getData("text");
-                  if (text && !busy) input({ t: "text", text });
-                }}
-              />
-            </div>
-            {!verification && (
-              <form
-                className="browserText"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (typed) input({ t: "text", text: typed });
-                  setTyped("");
-                }}
-              >
-                <input
-                  value={typed}
-                  onChange={(e) => setTyped(e.target.value)}
-                  placeholder="Text in das gewählte Feld eingeben"
-                  aria-label="Text an den Browser senden"
-                  maxLength={500}
-                  disabled={busy}
-                />
-                <button type="submit" disabled={busy || !typed}>
-                  Senden
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    input({ t: "key", key: "Enter", code: "Enter" })
-                  }
-                >
-                  Enter
-                </button>
-              </form>
-            )}
-            <div className="browserActions">
-              <button
-                type="button"
-                disabled={busy || imageError}
-                aria-label="Hochscrollen"
-                onClick={() => run("scroll", { up: true })}
-              >
-                <ArrowUp />
-              </button>
-              <button
-                type="button"
-                disabled={busy || imageError}
-                aria-label="Herunterscrollen"
-                onClick={() => run("scroll")}
-              >
-                <ArrowDown />
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                aria-label="Bild aktualisieren"
-                onClick={() => run("refresh")}
-              >
-                <RefreshCw />
-              </button>
-              <button
-                type="button"
-                disabled={busy || (verification && imageError)}
-                className="primary"
-                onClick={() => run(verification ? "resume" : "close")}
-              >
-                {busy
-                  ? "Bitte warten …"
-                  : verification
-                    ? "Suche fortsetzen"
-                    : "Übernehmen"}
-              </button>
-            </div>
-          </>
+              }}
+              onPointerCancel={() =>
+                input({ t: "up", b: 0, x: last.current.x, y: last.current.y })
+              }
+              onKeyDown={(e) => {
+                if (busy || e.key === "Escape") return;
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v")
+                  return;
+                e.preventDefault();
+                input({
+                  t: "key",
+                  key: e.key,
+                  code: e.code,
+                  shift: e.shiftKey,
+                  ctrl: e.ctrlKey,
+                  alt: e.altKey,
+                  meta: e.metaKey,
+                });
+              }}
+              onPaste={(e) => {
+                const text = e.clipboardData.getData("text");
+                if (text && !busy) input({ t: "text", text });
+              }}
+            />
+          )}
+        </div>
+        {!verification && (
+          <form
+            className="browserText"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (typed) input({ t: "text", text: typed });
+              setTyped("");
+            }}
+          >
+            <input
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              placeholder="Text in das gewählte Feld eingeben"
+              aria-label="Text an den Browser senden"
+              maxLength={500}
+              disabled={busy}
+            />
+            <button type="submit" disabled={busy || !typed}>
+              Senden
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => input({ t: "key", key: "Enter", code: "Enter" })}
+            >
+              Enter
+            </button>
+          </form>
         )}
+        <div className="browserActions">
+          <button
+            type="button"
+            disabled={busy || imageError}
+            aria-label="Hochscrollen"
+            onClick={() => run("scroll", { up: true })}
+          >
+            <ArrowUp />
+          </button>
+          <button
+            type="button"
+            disabled={busy || imageError}
+            aria-label="Herunterscrollen"
+            onClick={() => run("scroll")}
+          >
+            <ArrowDown />
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            aria-label="Bild aktualisieren"
+            onClick={() => run("refresh")}
+          >
+            <RefreshCw />
+          </button>
+          <button
+            type="button"
+            disabled={busy || (verification && imageError)}
+            className="primary"
+            onClick={() => run(verification ? "resume" : "close")}
+          >
+            {busy && screen
+              ? "Bitte warten …"
+              : verification
+                ? "Suche fortsetzen"
+                : "Übernehmen"}
+          </button>
+        </div>
       </dialog>
     </div>
   );
