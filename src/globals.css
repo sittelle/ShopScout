@@ -985,7 +985,7 @@ body:has(.shade, dialog[open]) {
 .browserDialog img {
   display: block;
   /* Das Livebild bleibt unverzerrt und nutzt die verfügbare Höhe. */
-  width: min(100%, max(200px, calc((100dvh - 240px) * 4 / 3)));
+  width: min(100%, max(200px, calc((100dvh - 240px) * var(--view-ratio, 1.333333))));
   height: auto;
   margin: 6px auto;
   border-radius: 6px;

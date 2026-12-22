@@ -49,6 +49,10 @@ Optionale Umgebungsvariablen am Container:
 | `SHOPSCOUT_HEADLESS=1` | Chromium ohne virtuellen Bildschirm starten |
 | `SHOPSCOUT_FIREFOX=1` | Zurückgenommene Firefox-Erweiterung wieder einblenden |
 
+## Livebild des Server-Browsers
+
+Beim Öffnen einer Prüfung oder Diagnose passt ShopScout die Browseransicht an den verfügbaren Platz im Dialog an. Die App sendet dafür Breite und Höhe in CSS-Pixeln. Die Größe bleibt während der Sitzung stabil. Bei einer laufenden Suche bleibt der Tab offen. Ohne Größenangaben und für Hintergrundsuchen gelten 1024 × 768 Pixel. Chromium verwendet seinen eigenen User-Agent.
+
 ## Verzögert geladene Produktkarten
 
 Unter **Shop bearbeiten → Manuelle Konfiguration** kann ein CSS-Selektor für Produktbereiche zum Nachladen angegeben werden. Chromium scrollt diese Bereiche nacheinander ins Sichtfeld und wartet auf die Nachladung. Pro Seite werden höchstens 40 Bereiche berücksichtigt; bei mehr Bereichen wird das Ergebnis als unvollständig markiert. Diese Option gilt für die Server-Browsersuche und benötigt den Suchmodus Automatisch oder Browser.

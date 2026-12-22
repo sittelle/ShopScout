@@ -13,7 +13,20 @@ import { setTimeout as delay } from "node:timers/promises";
 import { display } from "./display.js";
 
 const host = (url) => check(url).hostname.replace(/^www\./, "");
-const viewport = { width: 1024, height: 768 };
+const defaultViewport = { width: 1024, height: 768 };
+export function dialogViewport(size) {
+  if (
+    !Number.isSafeInteger(size?.width) ||
+    !Number.isSafeInteger(size?.height) ||
+    size.width <= 0 ||
+    size.height <= 0
+  )
+    return defaultViewport;
+  return {
+    width: Math.max(280, Math.min(1920, size.width)),
+    height: Math.max(240, Math.min(1200, size.height)),
+  };
+}
 const buttons = ["left", "middle", "right"];
 const keyCodes = {
   Backspace: 8,
@@ -33,16 +46,16 @@ const keyCodes = {
 };
 const share = (v) => Number.isFinite(v) && v >= 0 && v <= 1;
 // Eingaben aus dem Livebild: Koordinaten als Anteil (0–1) der Bildfläche.
-export function inputEvents(list) {
+export function inputEvents(list, viewport = defaultViewport) {
   if (!Array.isArray(list) || list.length > 200)
     throw Error("Ungültige Eingabe.");
   return list.map((raw) => {
-    const e = inputEvent(raw);
+    const e = inputEvent(raw, viewport);
     e.d = Math.max(0, Math.min(100, Math.trunc(Number(raw.d)) || 0));
     return e;
   });
 }
-function inputEvent(e) {
+function inputEvent(e, viewport) {
   if (["move", "down", "up", "wheel"].includes(e?.t)) {
     if (!share(e.x) || !share(e.y)) throw Error("Ungültige Position.");
     const event = {
@@ -135,7 +148,7 @@ async function dispatch(cdp, events, state) {
   }
 }
 const keyFor = (s) => JSON.stringify([s.id || null, host(s.url)]);
-const valid = (point) =>
+const valid = (point, viewport) =>
   Number.isFinite(point?.x) &&
   Number.isFinite(point?.y) &&
   point.x >= 0 &&
@@ -183,7 +196,7 @@ export async function launch() {
         "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
         "--disable-background-networking",
         ...(screen
-          ? [`--window-size=${viewport.width},${viewport.height + 140}`]
+          ? [`--window-size=${defaultViewport.width},${defaultViewport.height + 140}`]
           : []),
       ],
     });
@@ -237,7 +250,7 @@ export function browserService(store, start = launch) {
   const cleanup = setInterval(prune, 3600000).unref();
   let engine, idle, manual;
   const leased = new Set();
-  async function acquire(shop, interactive) {
+  async function acquire(shop, interactive, viewport = defaultViewport) {
     const key = keyFor(shop),
       domain = host(shop.url);
     if (leased.has(key)) throw Error("Shop-Browser bereits geöffnet.");
@@ -532,6 +545,7 @@ export function browserService(store, start = launch) {
   }
   // Livebild über den CDP-Screencast: Chromium liefert nur bei Änderungen neue Bilder.
   function screencast(current) {
+    const viewport = current.viewport ?? defaultViewport;
     current.waiters ??= new Set();
     current.seq ??= 0;
     current.cdp ??= (async () => {
@@ -601,6 +615,7 @@ export function browserService(store, start = launch) {
       manual = {
         key,
         token: randomUUID(),
+        viewport: dialogViewport(data.viewport),
         busy: false,
         q: typeof data.q === "string" ? data.q.trim().slice(0, 300) : "",
       };
@@ -629,7 +644,7 @@ export function browserService(store, start = launch) {
     }
     if (data.action === "input") {
       if (!current.job || current.busy) return { skip: true };
-      const events = inputEvents(data.events);
+      const events = inputEvents(data.events, current.viewport);
       current.job.verify();
       const cdp = await screencast(current);
       await dispatch(cdp, events, (current.pointer ??= {}));
@@ -647,7 +662,7 @@ export function browserService(store, start = launch) {
     clearTimeout(current.timer);
     try {
       if (data.action === "open") {
-        const job = (current.job = await acquire(shop, true));
+        const job = (current.job = await acquire(shop, true, current.viewport));
         const base = check(shop.url);
         let path = shop.path;
         if (!path || !data.q) await job.visit(base);
@@ -672,6 +687,14 @@ export function browserService(store, start = launch) {
           );
       }
       const { tab, verify } = current.job;
+      // A retained search tab already has the shop open. Resize once before
+      // streaming, without restarting navigation or changing input coordinates later.
+      if (data.action === "refresh" && !current.viewport && !current.cdp) {
+        current.viewport = dialogViewport(data.viewport);
+        if (current.viewport !== defaultViewport)
+          await tab.setViewportSize(current.viewport);
+      }
+      const viewport = current.viewport ?? defaultViewport;
       if (data.action === "cancel") {
         await finish(false);
         return { ok: true };
@@ -709,7 +732,7 @@ export function browserService(store, start = launch) {
       }
       verify();
       if (data.action === "pointer") {
-        if (!valid(data.from) || !valid(data.to))
+        if (!valid(data.from, viewport) || !valid(data.to, viewport))
           throw Error("Ungültige Position.");
         const { from, to } = data;
         await tab.mouse.move(from.x, from.y);

@@ -6,11 +6,25 @@ import {
   firstParty,
   launch,
   inputEvents,
+  dialogViewport,
   revealLazyProducts,
 } from "../server/browser.js";
 import { resolveTarget, proxyConfig } from "../server/network.js";
 import { load } from "cheerio";
 import { existsSync } from "node:fs";
+
+test("Dialog dimensions are bounded and mobile touches map to image pixels", () => {
+  const size = dialogViewport({ width: 342, height: 604 });
+  assert.deepEqual(size, { width: 342, height: 604 });
+  assert.deepEqual(dialogViewport({ width: 2, height: 9000 }), {
+    width: 280, height: 1200,
+  });
+  for (const bad of [null, { width: "500", height: 600 }, { width: -1, height: 500 }])
+    assert.deepEqual(dialogViewport(bad), { width: 1024, height: 768 });
+  assert.deepEqual(inputEvents([{ t: "move", x: 0.5, y: 1 }], size), [
+    { t: "move", x: 171, y: 603, d: 0 },
+  ]);
+});
 
 test("Live input events are validated and scaled to the viewport", () => {
   assert.deepEqual(
@@ -241,11 +255,13 @@ test(
       ]);
       assert.equal(first.items[0].name, "Deck new");
       assert.equal(first.browser, true);
-      const { token, image } = await svc.request({
+      const { token, image, viewport } = await svc.request({
         action: "open",
+        viewport: { width: 342, height: 604 },
         id: "s",
         q: "Deck",
       });
+      assert.deepEqual(viewport, { width: 342, height: 604 });
       assert.ok(image.length > 300);
       const frame = await svc.request({ action: "frame", id: "s", token });
       assert.ok(frame.image.length > 300);
@@ -288,7 +304,9 @@ test(
       assert.ok(err.verification && err.session);
       const live = { id: "s", token: err.session };
       const count = visits;
-      const screen = await svc.request({ ...live, action: "refresh" });
+      const mobile = { width: 360, height: 600 };
+      const screen = await svc.request({ ...live, action: "refresh", viewport: mobile });
+      assert.deepEqual(screen.viewport, mobile);
       assert.ok(screen.image.length > 300);
       assert.equal(
         (await svc.request({ ...live, action: "resume" })).waiting,
@@ -296,7 +314,7 @@ test(
       );
       const shown = await svc.request({ ...live, action: "frame" });
       assert.ok(shown.seq > 0 && shown.image.length > 300);
-      const at = { x: 50 / 1024, y: 105 / 768 };
+      const at = { x: 50 / mobile.width, y: 105 / mobile.height };
       assert.deepEqual(
         await svc.request({
           ...live,

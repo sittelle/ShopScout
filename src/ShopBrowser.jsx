@@ -26,6 +26,14 @@ export default function ShopBrowser({
       id: shop.id,
       token: session.current,
       action,
+      ...((action === "open" || action === "refresh") && !screen
+        ? {
+            viewport: {
+              width: Math.max(1, window.innerWidth - 48),
+              height: Math.max(1, window.innerHeight - 240),
+            },
+          }
+        : {}),
       ...extras,
     });
   useEffect(() => {
@@ -295,6 +303,11 @@ export default function ShopBrowser({
             )}
             <img
               key={imageVersion}
+              style={{
+                "--view-ratio": screen.viewport
+                  ? screen.viewport.width / screen.viewport.height
+                  : 4 / 3,
+              }}
               hidden={imageError}
               onError={() => setImageError(true)}
               alt="Aktuelle Shopseite im Server-Browser"
