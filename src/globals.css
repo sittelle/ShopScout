@@ -1365,3 +1365,24 @@ body:has(.shade, dialog[open]) {
     flex-basis: 100%;
   }
 }
+
+.watchHeading {
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.telegramPanel select,
+.telegramPanel .telegramAction {
+  width: 100%;
+  justify-content: center;
+}
+.telegramPanel [role="status"] {
+  color: #17604b;
+}
+.telegramAction {
+  border: 1px solid #deded7;
+  border-radius: 12px;
+  min-height: 44px;
+  background: white;
+  padding-inline: 14px;
+}

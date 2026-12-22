@@ -75,12 +75,8 @@ test("Telegram receives changes only, errors fall back to app without exposing t
     assert.equal(bot.token, token);
     messages.push(msg);
   });
-  const result = await service.request({
-    ...config,
-    telegram: true,
-    token,
-    chat: "12345",
-  });
+  await service.request({ action: "telegramSave", token, chat: "12345" });
+  const result = await service.request(config);
   assert.ok(!JSON.stringify(result).includes(token));
   const { id } = result.watches[0];
   await service.run(id);
@@ -180,4 +176,101 @@ test("Gespeicherte Suche durchsucht nur die ausgewählten Shops", async (t) => {
   assert.deepEqual(w.shops, ["a", "c"]);
   await service.run(w.id);
   assert.deepEqual(searched.sort(), ["a", "c"]);
+});
+const token = "123456:abcdefghijklmnopqrstuvwx";
+test("Telegram applies to existing and future watches and replaces legacy targets only on save", async (t) => {
+  const { store, items } = fixture(t);
+  const sent = [];
+  const svc = watches(store, async (bot) => sent.push(bot.chat));
+  const {
+    watches: [{ id }],
+  } = await svc.request(config);
+  store.connection
+    .prepare("UPDATE watches SET bot=? WHERE id=?")
+    .run(JSON.stringify({ token, chat: "-500" }), id);
+  await svc.run(id);
+  const info = () => svc.request({ action: "telegramInfo" });
+  assert.deepEqual(await info(), {
+    enabled: false,
+    legacy: true,
+    chat: "-500",
+  });
+  await svc.request({ action: "telegramTest", chat: "-123" });
+  assert.equal((await info()).chat, "-500");
+  items[0].price = "20 €";
+  await svc.run(id);
+  assert.deepEqual(sent, ["-123", "-500"]);
+  await svc.request({ action: "telegramSave", chat: "-123" });
+  const state = await svc.request({ ...config, q: "Deck", telegram: false });
+  assert.ok(state.watches.every((w) => w.telegram));
+  assert.deepEqual(await info(), {
+    enabled: true,
+    legacy: false,
+    chat: "-123",
+  });
+  const next = state.watches.find((w) => w.id !== id);
+  await svc.run(next.id);
+  items[0].price = "19 €";
+  await svc.run(id);
+  await svc.run(next.id);
+  assert.deepEqual(sent.slice(2), ["-123", "-123"]);
+  await svc.request({ action: "telegramRemove" });
+  assert.ok(
+    (await svc.request({ action: "list" })).watches.every((w) => !w.telegram),
+  );
+  items[0].price = "18 €";
+  await svc.run(id);
+  assert.equal((await svc.request({ action: "count" })).unread, 1);
+  assert.equal(sent.length, 4);
+});
+test("Telegram detects distinct recent chats without exposing messages or acknowledging updates", async (t) => {
+  const { store } = fixture(t);
+  const svc = watches(store);
+  const message = (id, text = "/start", date = Date.now() / 1000) => ({
+    message: { chat: { id, title: "Boards" }, text, date },
+  });
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, opts) => {
+    calls.push([url.split("/").pop(), JSON.parse(opts.body)]);
+    return Response.json({
+      ok: true,
+      result: [
+        message(1),
+        message(1),
+        message(-223, "/shopscout@demo_bot"),
+        message(9, "privat"),
+        message(4, "/start", 1),
+      ],
+    });
+  });
+  const result = await svc.request({ action: "telegramDetect", token });
+  assert.deepEqual(result.chats, [
+    { id: "1", name: "Boards" },
+    { id: "-223", name: "Boards" },
+  ]);
+  assert.deepEqual(calls[0], ["getUpdates", { timeout: 0, limit: 100 }]);
+  await svc.request({ action: "telegramTest", token, chat: "-223" });
+  assert.equal(calls[1][0], "sendMessage");
+  assert.equal(calls[1][1].chat_id, "-223");
+  assert.match(calls[1][1].text, /Testnachricht/);
+  assert.equal((await svc.request({ action: "telegramInfo" })).enabled, false);
+});
+test("Telegram rejects invalid credentials and sanitizes errors", async (t) => {
+  const { store } = fixture(t);
+  const svc = watches(store);
+  await assert.rejects(
+    svc.request({ action: "telegramSave", token: "bad", chat: "12" }),
+    /Bot-Token/,
+  );
+  t.mock.method(globalThis, "fetch", async () => {
+    throw Error(token);
+  });
+  await assert.rejects(
+    svc.request({ action: "telegramDetect", token }),
+    /nicht erreichbar/,
+  );
+  await assert.rejects(
+    svc.request({ action: "telegramTest", token, chat: "123" }),
+    /Testnachricht fehlgeschlagen/,
+  );
 });

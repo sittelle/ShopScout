@@ -49,6 +49,16 @@ Optionale Umgebungsvariablen am Container:
 | `SHOPSCOUT_HEADLESS=1` | Chromium ohne virtuellen Bildschirm starten |
 | `SHOPSCOUT_FIREFOX=1` | Zurückgenommene Firefox-Erweiterung wieder einblenden |
 
+## Telegram für Suchaufträge
+
+Unter **Aufträge → Einstellungen** gilt ein gemeinsamer Bot und Chat für alle Nutzer dieser Instanz.
+
+1. Bot-Token von @BotFather eintragen. Ein gespeicherter Token bleibt bei leerem Feld erhalten.
+2. Im gewünschten Chat dem Bot `/start` senden und **Chat-ID erkennen** wählen. ShopScout prüft bis zu 100 ausstehende Updates auf `/start` oder `/shopscout` aus den letzten 15 Minuten. Bei mehreren Treffern den Chat auswählen. Bei aktivem Webhook oder anderweitig abgeholten Nachrichten die Chat-ID direkt eingeben.
+3. Mit **Testnachricht senden** den Empfänger prüfen. Erst **Für alle Aufträge speichern** schaltet bestehende und neue Suchaufträge um.
+
+Bis zum zentralen Speichern bleiben frühere Einzelziele aktiv. Gibt es genau ein bisheriges Ziel, kann es übernommen werden. **Telegram entfernen** löscht die gespeicherten Ziele. Ohne Telegram oder bei Sendefehlern erscheinen Meldungen in der App. Der Bot-Token liegt in der Serverdatenbank unter `/data` und wird beim Laden der Einstellungen nicht zurückgegeben.
+
 ## Livebild des Server-Browsers
 
 Beim Öffnen einer Prüfung oder Diagnose passt ShopScout die Browseransicht an den verfügbaren Platz im Dialog an. Die App sendet dafür Breite und Höhe in CSS-Pixeln. Die Größe bleibt während der Sitzung stabil. Bei einer laufenden Suche bleibt der Tab offen. Ohne Größenangaben und für Hintergrundsuchen gelten 1024 × 768 Pixel. Chromium verwendet seinen eigenen User-Agent.

@@ -1,3 +1,4 @@
+import { send, telegramSettings } from "./telegram.js";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { matches, fields, label } from "../shared/filters.js";
@@ -24,33 +25,6 @@ const query = z.object({
   shops: z.array(text).max(100).optional(),
   facets: filters.default({}),
 });
-const destination = z.object({
-  token: z
-    .string()
-    .trim()
-    .regex(/^\d{4,20}:[A-Za-z0-9_-]{20,128}$/),
-  chat: z
-    .string()
-    .trim()
-    .regex(/^(?:-?\d{1,20}|@[a-zA-Z0-9_]{5,32})$/),
-});
-async function send({ token, chat }, message) {
-  const r = await fetch(
-    "https://api.telegram.org/bot" + token + "/sendMessage",
-    {
-      method: "POST",
-      redirect: "error",
-      signal: AbortSignal.timeout(10000),
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chat,
-        text: message,
-        link_preview_options: { is_disabled: true },
-      }),
-    },
-  );
-  if (!r.ok || !(await r.json()).ok) throw Error("Telegram");
-}
 const host = (url) => check(url).hostname.replace(/^www\./, "");
 function describe(old, p) {
   if (!old) return "Neu";
@@ -71,11 +45,14 @@ export function watches(store, deliver = send) {
   const db = store.connection;
   db.exec(`CREATE TABLE IF NOT EXISTS watches (id TEXT PRIMARY KEY, config TEXT, bot TEXT, snapshot TEXT);
  CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY, watch TEXT, data TEXT, unread INTEGER DEFAULT 1)`);
+  const telegram = telegramSettings(db, deliver);
   const configs = () =>
     db
-      .prepare("SELECT config FROM watches")
+      .prepare(
+        "SELECT config, (bot IS NOT NULL AND bot != 'null') OR EXISTS(SELECT 1 FROM telegram_settings) AS enabled FROM watches",
+      )
       .all()
-      .map((row) => JSON.parse(row.config));
+      .map((row) => ({ ...JSON.parse(row.config), telegram: !!row.enabled }));
   const get = (id) => configs().find((w) => w.id === id);
   const save = (w) =>
     db
@@ -126,9 +103,7 @@ export function watches(store, deliver = send) {
         w.message = "Keine aktiven Shops.";
         return;
       }
-      const row = db
-        .prepare("SELECT snapshot,bot FROM watches WHERE id=?")
-        .get(id);
+      const row = db.prepare("SELECT snapshot FROM watches WHERE id=?").get(id);
       const previous = new Map(JSON.parse(row.snapshot)),
         events = [];
       let partial = 0,
@@ -197,7 +172,12 @@ export function watches(store, deliver = send) {
         " Meldungen" +
         (partial ? " · " + partial + " Shop(s) mit Teilergebnissen" : "") +
         (errors ? " · " + errors + " Shop(s) fehlgeschlagen" : "");
-      if (events.length && w.telegram) {
+      const bot =
+        telegram.current() ||
+        JSON.parse(
+          db.prepare("SELECT bot FROM watches WHERE id=?").get(id).bot,
+        );
+      if (events.length && bot) {
         let msg = "ShopScout · " + w.q + " · " + events.length + " Meldungen",
           n = 0;
         for (const e of events) {
@@ -218,7 +198,7 @@ export function watches(store, deliver = send) {
         }
         try {
           await deliver(
-            JSON.parse(row.bot),
+            bot,
             msg +
               (n < events.length ? "\nWeitere Meldungen in ShopScout." : ""),
           );
@@ -269,6 +249,8 @@ export function watches(store, deliver = send) {
   }
   async function request(data) {
     const { id, action, hours } = data;
+    if (typeof action === "string" && action.startsWith("telegram"))
+      return telegram.request(data);
     if (action === "count") return { unread: unread() };
     if (action === "list") return list();
     if (action === "read") {
@@ -304,21 +286,10 @@ export function watches(store, deliver = send) {
       throw Error("Maximal 50 gespeicherte Suchen.");
     if (!old && !store.read().groups.some((g) => g.id === w.gid))
       throw Error("Shopgruppe fehlt.");
-    const bot = data.telegram
-      ? data.token || data.chat
-        ? destination.safeParse(data).data
-        : old?.telegram
-          ? JSON.parse(
-              db.prepare("SELECT bot FROM watches WHERE id=?").get(id).bot,
-            )
-          : null
-      : null;
-    if (data.telegram && !bot)
-      throw Error("Bitte gültigen Bot-Token und Chat-ID eintragen.");
-    Object.assign(w, { hours, telegram: !!bot, next: Date.now() });
+    Object.assign(w, { hours, next: Date.now() });
     db.prepare(
-      "INSERT INTO watches VALUES (?,?,?,'[]') ON CONFLICT(id) DO UPDATE SET config=excluded.config,bot=excluded.bot",
-    ).run(w.id, JSON.stringify(w), JSON.stringify(bot));
+      "INSERT INTO watches (id,config,snapshot) VALUES (?,?,'[]') ON CONFLICT(id) DO UPDATE SET config=excluded.config",
+    ).run(w.id, JSON.stringify(w));
     if (hours) void tick();
     return list();
   }

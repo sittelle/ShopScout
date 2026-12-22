@@ -1,3 +1,4 @@
+import TelegramSettings from "./TelegramSettings.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import { Bookmark, Search, Settings, RefreshCw, X, Trash2 } from "lucide-react";
 const intervals = {
@@ -70,7 +71,13 @@ export default function Watches({
       )}
       {show && (
         <>
-          <h2>Gespeicherte Suchen</h2>
+          <div className="panelHeading watchHeading">
+            <h2>Gespeicherte Suchen</h2>
+            <TelegramSettings
+              api={api}
+              reload={() => call({ action: "list" })}
+            />
+          </div>
           {!data.watches.length && (
             <p>
               Wähle unter „Suche“ eine eigene Shopgruppe, gib einen Suchbegriff
@@ -81,7 +88,10 @@ export default function Watches({
             <article className="watch" key={w.id}>
               <div className="panelHeading">
                 <b>{w.q}</b>
-                <button aria-label="Einstellungen" onClick={() => edit(w)}>
+                <button
+                  aria-label="Suchauftrag bearbeiten"
+                  onClick={() => edit(w)}
+                >
                   <Settings />
                 </button>
               </div>
@@ -169,7 +179,7 @@ export default function Watches({
 }
 function SettingsDialog({ editing: w, title, close, error, busy, call }) {
   const ref = useRef(null);
-  const [telegram, toggle] = useState(!!w.telegram);
+
   useEffect(() => {
     const d = ref.current;
     d.showModal();
@@ -204,7 +214,7 @@ function SettingsDialog({ editing: w, title, close, error, busy, call }) {
             ...w,
             ...values,
             hours: Number(values.hours),
-            telegram,
+
             action: "save",
           });
         }}
@@ -220,40 +230,10 @@ function SettingsDialog({ editing: w, title, close, error, busy, call }) {
               ))}
             </select>
           </label>
-          <label>
-            Neue und geänderte Angebote
-            <select
-              value={telegram ? "tg" : "app"}
-              onChange={(e) => toggle(e.target.value === "tg")}
-            >
-              <option value="app">In der App melden</option>
-              <option value="tg">Per Telegram senden</option>
-            </select>
-          </label>
-          {telegram && (
-            <>
-              <p>
-                Starte deinen Bot in Telegram. Token und Chat-ID werden auf dem
-                Server gespeichert.{" "}
-                {w.telegram
-                  ? "Beide Felder leer lassen, um die Verbindung beizubehalten."
-                  : ""}
-              </p>
-              <label>
-                Bot-Token
-                <input
-                  required={!w.telegram}
-                  type="password"
-                  autoComplete="new-password"
-                  name="token"
-                />
-              </label>
-              <label>
-                Chat-ID
-                <input required={!w.telegram} name="chat" autoComplete="off" />
-              </label>
-            </>
-          )}
+          <p>
+            Benachrichtigungen verwaltest du zentral unter „Aufträge →
+            Einstellungen“.
+          </p>
           <p>
             Der erste Lauf je Shop dient als Vergleich. Danach meldet ShopScout
             neue Treffer und Änderungen an Preis, Titel oder Verfügbarkeit.
