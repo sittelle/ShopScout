@@ -1593,7 +1593,7 @@ export default function App() {
             {page === 0 && shopProgress.length > 0 && (
               <SearchProgress
                 repeat={repeat}
-                key={current.id}
+                key={`progress-${current.id}`}
                 tab={current}
                 model={model}
                 shops={shopProgress.map((progress) => ({
@@ -1694,7 +1694,7 @@ export default function App() {
               </div>
             )}
             {page === 0 && reports.length > 0 && (
-              <details className="shopReports" key={current.id}>
+              <details className="shopReports" key={`reports-${current.id}`}>
                 <summary>
                   {reports.length === 1
                     ? "1 Shopmeldung"
