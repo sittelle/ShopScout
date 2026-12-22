@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clearTabs, persist, restore, snapshot } from "../src/searchStorage.js";
+import { clearTabs, closedSnapshot, persist, restore, snapshot } from "../src/searchStorage.js";
 
 function storage(t) {
   function create() {
@@ -86,4 +86,19 @@ test("Open searches retain deferred checks without browser session tokens", () =
   assert.equal(saved.errors[0].s.id, "s");
   assert.equal(saved.shopProgress[0].status, "verification");
   assert.equal(JSON.stringify(saved).includes("secret"), false);
+});
+test("Restoring a closed search does not restore its cancelled checks", () => {
+  const saved = closedSnapshot({
+    ...tab,
+    errors: [{ s: { id: "s" }, verification: true, session: "secret" }],
+    shopProgress: [
+      { id: "s", status: "verification" },
+      { id: "other", status: "done" },
+    ],
+  });
+  assert.deepEqual(saved.errors, []);
+  assert.equal(saved.shopProgress[0].status, "interrupted");
+  assert.equal(saved.shopProgress[1].status, "done");
+  assert.equal(saved.partial, true);
+  assert.deepEqual(saved.rows, tab.rows);
 });

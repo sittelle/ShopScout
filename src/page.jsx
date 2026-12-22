@@ -1013,7 +1013,8 @@ export default function App() {
             sid: check.sid,
           });
       } catch (e) {
-        setCheckError(e.message);
+        if (!/Prüfung nicht mehr aktuell/i.test(e.message))
+          setCheckError(e.message);
       }
       await syncChecks();
     } else {
