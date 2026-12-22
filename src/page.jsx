@@ -1259,10 +1259,8 @@ export default function App() {
       {checkError && <p role="alert">{checkError}</p>}
       <main>
         {page == 0 && (
-          <section>
+          <section className="searchHero" aria-label="Shops durchsuchen">
             <img src="/hero.svg" className="heroArt" alt="" />
-            <h1>Shops durchsuchen</h1>
-            <p>Eine Suche für alle Shops deiner Gruppe.</p>
             {!groups.length ? (
               add
             ) : (

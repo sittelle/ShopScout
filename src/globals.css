@@ -112,9 +112,16 @@ section {
 }
 .heroArt {
   position: absolute;
-  width: 355px;
+  width: 250px;
   right: 4%;
-  top: 1px;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0.18;
+  pointer-events: none;
+}
+.searchHero {
+  padding-top: 24px;
+  padding-bottom: 24px;
 }
 h1,
 h2,
@@ -350,7 +357,7 @@ details {
 }
 @media (max-width: 850px) {
   .heroArt {
-    width: 245px;
+    width: 200px;
     right: 0;
   }
   section {
@@ -391,9 +398,6 @@ details {
   }
   nav button:last-child {
     margin: 0;
-  }
-  .heroArt {
-    display: none;
   }
   section {
     padding: 20px 15px;
