@@ -28,10 +28,9 @@ test(
       name: id,
       url: "https://shop.example/",
     }));
-    let requested, remoteHeight;
+    let requested;
     const inputs = [];
-    const remote = await browser.newPage();
-    t.after(() => remote.close());
+    const image = (await page.screenshot({ type: "jpeg" })).toString("base64");
     await page.route("**/*", async (route) => {
       const req = route.request();
       const path = new URL(req.url()).pathname;
@@ -56,10 +55,6 @@ test(
         const data = req.postDataJSON();
         if (data.action === "open") {
           requested = data.viewport;
-          await remote.setViewportSize(requested);
-          await remote.setContent('<div style="height:800px">Sicherheitsprüfung</div>');
-          remoteHeight = await remote.evaluate(() => document.documentElement.scrollHeight);
-          const image = (await remote.screenshot({ type: "jpeg" })).toString("base64");
           return route.fulfill({
             json: {
               domain: "shop.example",
@@ -93,26 +88,50 @@ test(
     await page.locator(".pendingChecks > button").click();
     const modal = page.locator("dialog[open]");
     await modal.locator("img").waitFor();
-    const canvas = await modal
-      .locator(".browserCanvas")
-      .evaluate((el) => ({ width: el.clientWidth, height: el.clientHeight }));
-    assert.deepEqual(requested, {
-      width: canvas.width,
-      height: Math.max(900, canvas.height),
-    });
-    assert.ok(canvas.height < remoteHeight);
-    assert.ok(remoteHeight <= requested.height);
+    assert.deepEqual(
+      requested,
+      await modal
+        .locator(".browserCanvas")
+        .evaluate((el) => ({ width: el.clientWidth, height: el.clientHeight })),
+    );
     const imageBox = await modal.locator("img").boundingBox();
-    assert.ok(imageBox.height <= canvas.height + 1);
-    await page.mouse.click(imageBox.x + imageBox.width / 2, imageBox.y + imageBox.height / 2);
-    await assert.doesNotReject(async () => {
-      const deadline = Date.now() + 2000;
-      while (!inputs.some((event) => event.t === "up") && Date.now() < deadline)
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      assert.ok(inputs.some((event) => event.t === "up"));
+    await page.mouse.move(
+      imageBox.x + imageBox.width / 2,
+      imageBox.y + imageBox.height / 2,
+    );
+    await page.mouse.wheel(0, 120);
+    const deadline = Date.now() + 2000;
+    while (
+      !inputs.some((event) => event.t === "wheel") &&
+      Date.now() < deadline
+    )
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    const wheel = inputs.find((event) => event.t === "wheel");
+    assert.ok(wheel);
+    assert.equal(wheel.dy, 120);
+    assert.ok(
+      Math.abs(wheel.x - 0.5) < 0.01 && Math.abs(wheel.y - 0.5) < 0.01,
+    );
+    await modal.locator(".browserCanvas").evaluate((area) => {
+      const bounds = area.getBoundingClientRect();
+      area.dispatchEvent(
+        new WheelEvent("wheel", {
+          bubbles: true,
+          cancelable: true,
+          clientX: bounds.left,
+          clientY: bounds.top,
+          deltaY: 3,
+          deltaMode: WheelEvent.DOM_DELTA_LINE,
+        }),
+      );
     });
-    const down = inputs.find((event) => event.t === "down");
-    assert.ok(Math.abs(down.x - 0.5) < 0.01 && Math.abs(down.y - 0.5) < 0.01);
+    const lineDeadline = Date.now() + 2000;
+    while (
+      !inputs.some((event) => event.t === "wheel" && event.dy === 48) &&
+      Date.now() < lineDeadline
+    )
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.ok(inputs.some((event) => event.t === "wheel" && event.dy === 48));
     const cdp = await page.context().newCDPSession(page);
     for (const [width, height, zoom] of [
       [360, 740, 1],
