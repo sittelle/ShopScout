@@ -1,3 +1,4 @@
+import { publish, streamFrames } from "./live.js";
 import { traffic } from "./pacing.js";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -89,7 +90,7 @@ function inputEvent(e, viewport) {
 }
 async function dispatch(cdp, events, state) {
   for (const e of events) {
-    if (e.d > 1) await delay(e.d);
+    // The client has already spent the time between input events.
     if (e.t === "move")
       await cdp.send("Input.dispatchMouseEvent", {
         type: "mouseMoved",
@@ -557,9 +558,7 @@ export function browserService(store, start = launch) {
       const { tab } = current.job;
       const cdp = await tab.context().newCDPSession(tab);
       cdp.on("Page.screencastFrame", ({ data, sessionId }) => {
-        current.seq++;
-        current.frame = data;
-        for (const wake of [...current.waiters]) wake();
+        publish(current, data);
         cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
       });
       await cdp.send("Page.startScreencast", {
@@ -567,7 +566,7 @@ export function browserService(store, start = launch) {
         quality: 70,
         maxWidth: viewport.width,
         maxHeight: viewport.height,
-        everyNthFrame: 2,
+        everyNthFrame: 1,
       });
       // Statische Seiten zeichnen nicht neu, daher ein Startbild per Screenshot.
       if (!current.seq) {
@@ -577,9 +576,7 @@ export function browserService(store, start = launch) {
           timeout: 5000,
         });
         if (!current.seq) {
-          current.seq = 1;
-          current.frame = image.toString("base64");
-          for (const wake of [...current.waiters]) wake();
+          publish(current, image.toString("base64"));
         }
       }
       return cdp;
@@ -594,11 +591,13 @@ export function browserService(store, start = launch) {
     if (!current) return;
     clearTimeout(current.timer);
     manual = null;
+    clearTimeout(current.still);
+    current.stream?.close();
     for (const wake of [...(current.waiters || [])]) wake();
     await current.job?.close(save);
     invalidate();
   }
-  async function request(data) {
+  async function request(data, response) {
     const shop = store
       .read()
       .groups.flatMap((g) => g.shops)
@@ -635,6 +634,13 @@ export function browserService(store, start = launch) {
     const current = manual;
     // Passive frames must never extend the manual lease or block input.
     // Long-Poll: antwortet, sobald ein Bild neuer als `after` vorliegt (max. 8 s).
+    if (data.action === "stream" && response) {
+      current.job.verify();
+      await screencast(current);
+      if (manual !== current) throw Error("Sitzung abgelaufen.");
+      current.job.verify();
+      return streamFrames(current, response);
+    }
     if (data.action === "frame") {
       if (!current.job) return { skip: true };
       current.job.verify();
@@ -659,6 +665,42 @@ export function browserService(store, start = launch) {
       current.job.verify();
       const cdp = await screencast(current);
       await dispatch(cdp, events, (current.pointer ??= {}));
+      // Some compositor updates don't produce a final screencast frame.
+      // Check once after a completed interaction if the stream went quiet.
+      if (events.some((e) => ["up", "key", "wheel", "text"].includes(e.t))) {
+        clearTimeout(current.still);
+        const seq = current.seq;
+        current.still = setTimeout(async () => {
+          if (
+            current !== manual ||
+            current.busy ||
+            seq !== current.seq ||
+            current.capturing
+          )
+            return;
+          current.capturing = true;
+          try {
+            current.job.verify();
+            const { data: image } = await cdp.send("Page.captureScreenshot", {
+              format: "jpeg",
+              quality: 70,
+            });
+            current.job.verify();
+            if (
+              current === manual &&
+              !current.busy &&
+              seq === current.seq &&
+              image &&
+              image !== current.frame
+            )
+              publish(current, image);
+          } catch {
+            // The session may have closed while capturing.
+          } finally {
+            current.capturing = false;
+          }
+        }, 200).unref();
+      }
       if (manual === current && !current.busy) {
         clearTimeout(current.timer);
         current.timer = setTimeout(
@@ -759,16 +801,19 @@ export function browserService(store, start = launch) {
         throw Error("Unbekannte Aktion.");
       await delay(180);
       verify();
+      const before = current.seq;
       const image = await tab.screenshot({
         type: "jpeg",
         quality: 75,
         timeout: 5000,
       });
       verify();
+      if (current.seq === before) publish(current, image.toString("base64"));
       return {
         waiting,
         token: current.token,
-        image: image.toString("base64"),
+        seq: current.seq,
+        image: current.frame,
         domain: check(tab.url()).hostname,
         viewport,
       };

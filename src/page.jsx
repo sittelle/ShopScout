@@ -75,6 +75,8 @@ async function api(url, data, signal) {
   });
   if (r.status === 429 && url === "/api/details") throw pauseApp(r);
   if (r.status === 401) throw Error("401");
+  if (url === "/api/browser" && data?.action === "stream" && r.ok)
+    return r.body;
   const d = await r.json().catch(() => {
     throw Error(
       r.status === 413 ? "Datei zu groß." : "Ungültige Serverantwort.",

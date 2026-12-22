@@ -115,6 +115,7 @@ createServer(async (req, res) => {
       if (route === "/api/advice")
         return res.end(JSON.stringify({ text: await advice(data) }));
       if (route === "/api/browser") {
+        if (data.action === "stream") return await browsers.request(data, res);
         if (data.checkId && ["open", "resume"].includes(data.action)) {
           const pending = saved.checkPending(data.checkId, data.id);
           data.q = pending.term;

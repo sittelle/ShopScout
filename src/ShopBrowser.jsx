@@ -1,3 +1,4 @@
+import { readFrames, enqueue } from "./live.js";
 import React, { useEffect, useRef, useState } from "react";
 import { Monitor, RefreshCw, ArrowUp, ArrowDown, X } from "lucide-react";
 export default function ShopBrowser({
@@ -21,25 +22,29 @@ export default function ShopBrowser({
     [message, notify] = useState(""),
     [imageError, setImageError] = useState(false),
     [imageVersion, setImageVersion] = useState(0);
-  const send = (action, extras = {}) =>
-    api("/api/browser", {
-      id: shop.id,
-      token: session.current,
-      checkId: verification?.checkId,
-      action,
-      ...((action === "open" || action === "refresh") && !screen
-        ? {
-            viewport: {
-              width: Math.max(1, window.innerWidth - 48),
-              height: Math.max(
-                1,
-                window.innerHeight - (verification ? 148 : 204),
-              ),
-            },
-          }
-        : {}),
-      ...extras,
-    });
+  const send = (action, extras = {}, signal) =>
+    api(
+      "/api/browser",
+      {
+        id: shop.id,
+        token: session.current,
+        checkId: verification?.checkId,
+        action,
+        ...((action === "open" || action === "refresh") && !screen
+          ? {
+              viewport: {
+                width: Math.max(1, window.innerWidth - 48),
+                height: Math.max(
+                  1,
+                  window.innerHeight - (verification ? 148 : 204),
+                ),
+              },
+            }
+          : {}),
+        ...extras,
+      },
+      signal,
+    );
   useEffect(() => {
     mounted.current = true;
     if (verification)
@@ -51,53 +56,79 @@ export default function ShopBrowser({
     };
   }, [shop.id]);
   const [live, setLive] = useState(true);
-  // Livebild: Der Server antwortet, sobald ein neueres Bild vorliegt. Die
-  // nächste Anfrage folgt erst danach, so passt sich die Bildrate der Leitung an.
+  const [visible, setVisible] = useState(!document.hidden);
   useEffect(() => {
-    if (!live || imageError || !screen || !session.current) return;
+    const change = () => setVisible(!document.hidden);
+    document.addEventListener("visibilitychange", change);
+    return () => document.removeEventListener("visibilitychange", change);
+  }, []);
+  useEffect(() => {
+    if (!live || !visible || imageError || !screen || !session.current) return;
     let stopped = false,
-      after = 0;
-    const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+      after = screen.seq || 0,
+      controller;
+    const show = (data) => {
+      if (stopped || !data.image || data.seq <= after) return;
+      after = data.seq;
+      setScreen((prev) =>
+        prev && data.seq > (prev.seq || 0)
+          ? { ...prev, image: data.image, seq: data.seq }
+          : prev,
+      );
+    };
     (async () => {
+      let failures = 0;
       while (!stopped) {
-        if (document.hidden) {
-          await pause(500);
-          continue;
-        }
+        controller = new AbortController();
+        // Fall back to the existing long poll if a proxy buffers the stream.
+        let received = false;
+        const timer = setTimeout(() => controller.abort(), 2000);
+        const start = performance.now();
         try {
-          const data = await send("frame", { after });
+          const body = await send("stream", {}, controller.signal);
+          await readFrames(body, (data) => {
+            clearTimeout(timer);
+            received = true;
+            show(data);
+          });
+          if (!received || performance.now() - start < 1000) break;
+        } catch {
+          break;
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+      while (!stopped) {
+        controller = new AbortController();
+        try {
+          const data = await send("frame", { after }, controller.signal);
           if (stopped) return;
-          if (data.image)
-            setScreen((prev) => (prev ? { ...prev, image: data.image } : prev));
-          if (Number.isSafeInteger(data.seq) && data.seq > after)
-            after = data.seq;
-          else await pause(400);
+          if (data.skip) break;
+          show(data);
+          failures = 0;
         } catch (e) {
-          if (!stopped) {
+          if (stopped) return;
+          if (++failures >= 3) {
             setLive(false);
             notify(e.message);
+            break;
           }
-          return;
+          await new Promise((resolve) => setTimeout(resolve, 300 * failures));
         }
       }
     })();
     return () => {
       stopped = true;
+      controller?.abort();
     };
-  }, [live, imageError, !!screen, shop.id]);
-  // Eingaben gehen gesammelt und in Reihenfolge an den Server. `d` ist der
-  // Abstand zum vorherigen Ereignis, damit Bewegungen ihren Zeitverlauf behalten.
+  }, [live, visible, imageError, screen?.token, shop.id]);
+  // Keep clicks and keys ordered, replacing superseded movement while sending.
   function input(event) {
     if (!session.current) return;
-    const now = performance.now();
-    queue.current.push({
-      ...event,
-      d: Math.min(100, Math.round(now - last.current.at)),
-    });
-    last.current.at = now;
+    enqueue(queue.current, event);
+    last.current.at = performance.now();
     if (sending.current) return;
-    sending.current = true;
-    void (async () => {
+    sending.current = (async () => {
       try {
         while (queue.current.length)
           await send("input", { events: queue.current.splice(0, 200) });
@@ -136,6 +167,7 @@ export default function ShopBrowser({
     wait(true);
     notify("");
     try {
+      if (sending.current && action !== "cancel") await sending.current;
       const result = await send(action, extras);
       session.current = result.token;
       if (!mounted.current) {
@@ -151,7 +183,11 @@ export default function ShopBrowser({
         setLive(true);
         setImageError(false);
         setImageVersion((version) => version + 1);
-        setScreen(result);
+        setScreen((prev) =>
+          prev?.token === result.token && prev.seq > result.seq
+            ? { ...result, image: prev.image, seq: prev.seq }
+            : result,
+        );
         if (!dialog.current?.open) dialog.current?.showModal();
       } else {
         dialog.current?.close();
