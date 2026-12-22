@@ -112,9 +112,16 @@ section {
 }
 .heroArt {
   position: absolute;
-  width: 355px;
+  width: 250px;
   right: 4%;
-  top: 1px;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0.18;
+  pointer-events: none;
+}
+.searchHero {
+  padding-top: 24px;
+  padding-bottom: 24px;
 }
 h1,
 h2,
@@ -350,7 +357,7 @@ details {
 }
 @media (max-width: 850px) {
   .heroArt {
-    width: 245px;
+    width: 200px;
     right: 0;
   }
   section {
@@ -391,9 +398,6 @@ details {
   }
   nav button:last-child {
     margin: 0;
-  }
-  .heroArt {
-    display: none;
   }
   section {
     padding: 20px 15px;
@@ -765,7 +769,7 @@ body:has(.shade, dialog[open]) {
     background: white;
     border-top: 1px solid #e6e5df;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     padding-bottom: env(safe-area-inset-bottom);
     gap: 0;
   }
@@ -776,7 +780,7 @@ body:has(.shade, dialog[open]) {
     flex-direction: column;
     gap: 3px;
     border: 0;
-    font-size: 12px;
+    font-size: 11px;
     padding: 9px 0;
   }
   nav button.on {
@@ -1407,6 +1411,29 @@ body:has(.shade, dialog[open]) {
   flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 16px;
+}
+.telegramPanel {
+  max-width: 480px;
+  padding: 28px;
+  margin-top: 36px;
+  background: white;
+  border: 1px solid #e3e3de;
+  border-radius: 20px;
+  overflow-wrap: anywhere;
+}
+.telegramPanel label {
+  display: block;
+  font-weight: bold;
+  margin: 16px 0;
+  font-size: 14px;
+}
+.telegramPanel input {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  margin-top: 6px;
+  font-weight: 400;
 }
 .telegramPanel select,
 .telegramPanel .telegramAction {

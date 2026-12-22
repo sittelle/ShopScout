@@ -1,5 +1,4 @@
 import { formatPrice, parsePrice } from "../shared/offers.js";
-import TelegramSettings from "./TelegramSettings.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import { Bookmark, Search, Settings, RefreshCw, X, Trash2 } from "lucide-react";
 function formatChange(change) {
@@ -85,10 +84,6 @@ export default function Watches({
         <>
           <div className="panelHeading watchHeading">
             <h2>Gespeicherte Suchen</h2>
-            <TelegramSettings
-              api={api}
-              reload={() => call({ action: "list" })}
-            />
           </div>
           {!data.watches.length && (
             <p>
@@ -273,8 +268,7 @@ function SettingsDialog({ editing: w, title, close, error, busy, call }) {
             </select>
           </label>
           <p>
-            Benachrichtigungen verwaltest du zentral unter „Aufträge →
-            Einstellungen“.
+            Benachrichtigungen verwaltest du zentral unter „Einstellungen“.
           </p>
           <p>
             Der erste Lauf je Shop dient als Vergleich. Danach meldet ShopScout

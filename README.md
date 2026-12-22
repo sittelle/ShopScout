@@ -71,7 +71,7 @@ Offene Suchtabs behalten die Prüfungen im selben Browser. Bei Suchaufträgen sp
 
 ## Telegram für Suchaufträge
 
-Unter **Aufträge → Einstellungen** gilt ein gemeinsamer Bot und Chat für alle Nutzer dieser Instanz.
+Unter **Einstellungen** gilt ein gemeinsamer Bot und Chat für alle Nutzer dieser Instanz.
 
 1. Bot-Token von @BotFather eintragen. Ein gespeicherter Token bleibt bei leerem Feld erhalten.
 2. Im gewünschten Chat dem Bot `/start` senden und **Chat-ID erkennen** wählen. ShopScout prüft bis zu 100 ausstehende Updates auf `/start` oder `/shopscout` aus den letzten 15 Minuten. Bei mehreren Treffern den Chat auswählen. Bei aktivem Webhook oder anderweitig abgeholten Nachrichten die Chat-ID direkt eingeben.
