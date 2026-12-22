@@ -29,6 +29,7 @@ export default function ShopBrowser({
     sending = useRef(false),
     last = useRef({ at: 0, x: 0, y: 0 }),
     session = useRef(verification?.session),
+    expired = useRef(false),
     mounted = useRef(false);
   const [typed, setTyped] = useState("");
   const [screen, setScreen] = useState(null),
@@ -48,6 +49,19 @@ export default function ShopBrowser({
       },
       signal,
     );
+  const discardExpired = (error) => {
+    if (
+      !verification ||
+      !/Sitzung abgelaufen|Prüfung nicht mehr aktuell/i.test(error?.message || "")
+    )
+      return false;
+    if (expired.current) return true;
+    expired.current = true;
+    session.current = null;
+    dialog.current?.close();
+    onResult({ error: "Prüfung abgelaufen." });
+    return true;
+  };
   useEffect(() => {
     mounted.current = true;
     const viewport = window.visualViewport;
@@ -103,7 +117,8 @@ export default function ShopBrowser({
             show(data);
           });
           if (!received || performance.now() - start < 1000) break;
-        } catch {
+        } catch (e) {
+          if (!stopped && discardExpired(e)) return;
           break;
         } finally {
           clearTimeout(timer);
@@ -119,6 +134,7 @@ export default function ShopBrowser({
           failures = 0;
         } catch (e) {
           if (stopped) return;
+          if (discardExpired(e)) return;
           if (++failures >= 3) {
             setLive(false);
             notify(e.message);
@@ -145,7 +161,7 @@ export default function ShopBrowser({
           await send("input", { events: queue.current.splice(0, 200) });
       } catch (e) {
         queue.current = [];
-        notify(e.message);
+        if (!discardExpired(e)) notify(e.message);
       } finally {
         sending.current = false;
       }
@@ -229,6 +245,7 @@ export default function ShopBrowser({
         );
       }
     } catch (e) {
+      if (discardExpired(e)) return;
       if (action !== "reset") {
         if (verification && session.current)
           void send("cancel").catch(() => {});

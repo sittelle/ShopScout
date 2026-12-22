@@ -56,6 +56,19 @@ export function snapshot(t) {
     ),
   };
 }
+export function closedSnapshot(t) {
+  const saved = snapshot(t);
+  return {
+    ...saved,
+    errors: [],
+    partial: saved.partial || saved.errors.length > 0,
+    shopProgress: saved.shopProgress.map((shop) =>
+      shop.status === "verification"
+        ? { ...shop, status: "interrupted", message: "Prüfung beendet" }
+        : shop,
+    ),
+  };
+}
 export function clearTabs() {
   for (const name of ["sessionStorage", "localStorage"]) {
     try {

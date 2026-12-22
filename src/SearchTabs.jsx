@@ -5,6 +5,7 @@ import {
   normalized,
   restore,
   snapshot,
+  closedSnapshot,
   persist,
   clearTabs,
 } from "./searchStorage.js";
@@ -118,7 +119,7 @@ export function useSearchTabs(ready, groups, cancel) {
   function close(tab) {
     stop(tab);
     const entry = {
-      tab: snapshot(tab),
+      tab: closedSnapshot(tab),
       index: tabs.indexOf(tab),
       wasActive: tab.id === active,
     };
