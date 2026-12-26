@@ -63,7 +63,7 @@ test("Baseline, filter, changes, notification count, failed fetch and schedule",
   t.mock.method(Date, "now", () => next + 1);
   store.details = async () => ({ availability: "OutOfStock" });
   await watches(store).tick();
-  assert.equal((await list()).unread, 2);
+  assert.equal((await list()).unread, 0);
   await service.request({ action: "remove", id });
   assert.equal((await list()).alerts.length, 0);
 });
@@ -402,4 +402,101 @@ test("Paused run resumes once, cancellation ignores late results and keeps the s
   assert.equal((await current()).hours, config.hours);
   assert.equal((await svc.request({ action: "count" })).unread, 1);
   assert.match((await current()).message, /abgebrochen/);
+});
+test("Price memory survives large shop pages, missing prices and reordering, and is deleted with the watch", async (t) => {
+  const { store, items } = fixture(t);
+  const service = watches(store);
+  const {
+    watches: [{ id }],
+  } = await service.request(config);
+  for (let i = 2; i <= 350; i++)
+    items.push({ ...items[0], url: "https://example.org/" + i });
+  const count = () =>
+    store.connection.prepare("SELECT count(*) AS n FROM watch_prices").get().n;
+  await service.run(id);
+  assert.equal(count(), 350);
+  items.reverse();
+  items[349].price = "Preis auf Anfrage";
+  await service.run(id);
+  items[349].price = "35,00 EUR";
+  items[349].name = "Deck Sonderedition";
+  await service.run(id);
+  assert.equal((await service.request({ action: "count" })).unread, 0);
+  items[349].price = "32,00 EUR";
+  await service.run(id);
+  assert.equal((await service.request({ action: "count" })).unread, 1);
+  await service.request({ action: "remove", id });
+  assert.equal(count(), 0);
+});
+test("Migrate old snapshots without duplicate alerts and distinguish variants from tracking parameters", async (t) => {
+  const { store, items } = fixture(t);
+  const {
+    watches: [{ id }],
+  } = await watches(store).request(config);
+  const url = items[0].url;
+  const legacy = [
+    ["s", [[url + "?variant=red&size=L", { price: "35 €", name: "Deck" }]]],
+  ];
+  store.connection
+    .prepare("UPDATE watches SET snapshot=? WHERE id=?")
+    .run(JSON.stringify(legacy), id);
+  const svc = watches(store);
+  items[0].url = url + "?size=L&utm_source=ad&variant=red#offer";
+  items[0].price = "EUR 35.00";
+  items.push({ ...items[0], url: url + "?variant=blue&size=L" });
+  await svc.run(id);
+  const second = watches(store);
+  await second.run(id);
+  const list = await second.request({ action: "list" });
+  assert.equal(list.unread, 1);
+  assert.equal(list.alerts[0].url, items[1].url);
+  assert.equal(list.alerts[0].change, "Neu");
+});
+test("Watch filters and within-results text are independent and only matching price changes are sent", async (t) => {
+  const { store, items } = fixture(t);
+  const sent = [];
+  const svc = watches(store, async (_, msg) => sent.push(msg));
+  await svc.request({ action: "telegramSave", token, chat: "-234" });
+  const facets = {
+    brand: ["Ace"],
+    within: "blue",
+    allWords: true,
+    maxPrice: "40",
+    currency: "EUR",
+  };
+  const {
+    watches: [{ id }],
+  } = await svc.request({ ...config, facets });
+  Object.assign(items[0], { brand: "Ace", name: "Deck Blue" });
+  await svc.run(id);
+  items.push(
+    { ...items[0], name: "Deck Red", url: "https://example.org/2" },
+    { ...items[0], brand: "Other", url: "https://example.org/3" },
+  );
+  items[0].price = "45 €";
+  await svc.run(id);
+  assert.equal(sent.length, 0);
+  items[0].price = "35 €";
+  await svc.run(id);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0], /45 € → 35 €/);
+  await svc.request({ action: "save", hours: 0, id, useWithin: false });
+  items[1].price = "30 €";
+  items[2].price = "28 €";
+  await svc.run(id);
+  assert.equal(sent.length, 2);
+  assert.match(sent[1], /Deck Red/);
+  assert.doesNotMatch(sent[1], /28 €/);
+  await svc.request({
+    action: "save",
+    hours: 0,
+    id,
+    useWithin: true,
+    useFilters: false,
+    facets: { ...facets, within: "blue other" },
+  });
+  items[2].price = "25 €";
+  await svc.run(id);
+  assert.equal(sent.length, 3);
+  assert.match(sent[2], /25 €/);
 });

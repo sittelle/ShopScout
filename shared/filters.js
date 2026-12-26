@@ -106,3 +106,16 @@ export function matches(item, f = {}) {
   }
   return true;
 }
+
+// Both the scheduler and the interactive tab use the same enabled criteria.
+export function watchFacets({
+  facets = {},
+  useFilters = true,
+  useWithin = true,
+}) {
+  const { within, ...filters } = facets;
+  return {
+    ...(useFilters ? filters : {}),
+    ...(useWithin && within?.trim() ? { within: within.trim() } : {}),
+  };
+}

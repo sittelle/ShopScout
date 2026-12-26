@@ -17,7 +17,7 @@ import Watches from "./Watches.jsx";
 import TelegramSettings from "./TelegramSettings.jsx";
 import Transfer from "./Transfer.jsx";
 import Filters from "./Filters.jsx";
-import { matches, label } from "../shared/filters.js";
+import { matches, label, watchFacets } from "../shared/filters.js";
 import {
   formatPrice,
   parsePrice,
@@ -1045,9 +1045,14 @@ export default function App() {
     setFacets({});
     setHidden([]);
   };
-  const searched = shopProgress
-    .map((s) => s.id)
-    .filter((id) => !hidden.includes(id));
+  const searched = pickable
+    .filter((s) =>
+      shopProgress.length
+        ? shopProgress.some((entry) => entry.id === s.id) &&
+          !hidden.includes(s.id)
+        : picked(s),
+    )
+    .map((s) => s.id);
   if (sort)
     list.sort((a, b) =>
       sort == "shop"
@@ -1182,7 +1187,13 @@ export default function App() {
             </i>
             ShopScout
           </strong>
-          {["Suche", "Shopgruppen", "Merkliste", "Aufträge", "Einstellungen"].map((l, i) => (
+          {[
+            "Suche",
+            "Shopgruppen",
+            "Merkliste",
+            "Aufträge",
+            "Einstellungen",
+          ].map((l, i) => (
             <button
               key={i}
               className={page == i ? "on" : ""}
@@ -1430,11 +1441,11 @@ export default function App() {
               q,
               filter: "",
               facets,
-              ...(searched.length && searched.length < activeCount(group)
+              ...(searched.length === 0 || searched.length < activeCount(group)
                 ? { shops: searched }
                 : {}),
             }}
-            open={(w) => search(null, w)}
+            open={(w) => search(null, { ...w, facets: watchFacets(w) })}
             show={page === 3}
             setCount={setCount}
             go={() => P(3)}
@@ -1478,7 +1489,9 @@ export default function App() {
             )}
           </span>
         )}
-        {page === 4 ? <TelegramSettings api={api} /> : page === 3 ? null : page == 1 ? (
+        {page === 4 ? (
+          <TelegramSettings api={api} />
+        ) : page === 3 ? null : page == 1 ? (
           <>
             <div className="bar groupHeading">
               <h2>Shopgruppen</h2>

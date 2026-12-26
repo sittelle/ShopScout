@@ -63,6 +63,14 @@ Die Shopliste im Suchstatus klappt nach dem letzten Shop automatisch ein. **Erne
 
 Preise erscheinen mit Dezimalkomma und zwei Nachkommastellen. Bei fehlender Währung verwendet ShopScout die Angabe unter **Shop bearbeiten → Manuelle Konfiguration → Währung**. Ohne Zuordnung erscheint ¤, bei fehlendem Betrag ein Strich. Es findet keine Umrechnung statt.
 
+## Gespeicherte Suchen und Preisvergleich
+
+Beim Speichern und Bearbeiten eines Auftrags kannst du die aktiven Filter und die Suche innerhalb der Ergebnisse unabhängig voneinander ein- oder ausschalten. Den Suchtext für die Ergebnisse kannst du im Auftrag ändern. Beim Öffnen der Suche gelten die ausgewählten Kriterien auch in der App.
+
+Der erste erfolgreiche Durchlauf je Shop legt ohne Meldung die Vergleichspreise fest. Danach melden App oder Telegram neue Artikel mit erkennbarem Preis und Preisänderungen, sofern der Treffer aktuell die gewählten Kriterien erfüllt. Änderungen an Titel oder Verfügbarkeit allein lösen keine Meldung aus. Fehlt vorübergehend der Preis, bleibt der letzte bekannte Wert erhalten.
+
+ShopScout speichert die Preise je Auftrag, Shop und Artikel-URL in SQLite und übernimmt vorhandene Vergleichsdaten automatisch. Durch die frühere Begrenzung auf 300 Artikel je Shop können bereits vergessene URLs einmalig als neu erscheinen. Beim Löschen eines Auftrags werden seine Vergleichsdaten entfernt.
+
 ## Offene Shopprüfungen
 
 Braucht ein Shop eine manuelle Bestätigung, läuft die Suche bei den übrigen Shops weiter. Auf allen Seiten zeigt ShopScout offene Prüfungen an. Bei mehreren Einträgen kannst du Shop und Suchbegriff auswählen. Mit **Öffnen** startest du die Prüfung im Serverbrowser. **Suche fortsetzen** übernimmt die Ergebnisse, × überspringt die Prüfung.

@@ -1,9 +1,15 @@
+import { articleUrl, priceChange, watchPrices } from "./watchPrices.js";
 import { send, telegramSettings } from "./telegram.js";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { matches, fields, label } from "../shared/filters.js";
+import { matches, fields, label, watchFacets } from "../shared/filters.js";
 import { rank } from "../shared/rank.js";
-import { amount, detailNeeds, enrich } from "../shared/offers.js";
+import {
+  parsePrice,
+  withCurrency,
+  detailNeeds,
+  enrich,
+} from "../shared/offers.js";
 import { check } from "./search.js";
 
 const text = z.string().trim().max(512);
@@ -24,27 +30,15 @@ const query = z.object({
   filter: text.default(""),
   shops: z.array(text).max(100).optional(),
   facets: filters.default({}),
+  useFilters: z.boolean().default(true),
+  useWithin: z.boolean().default(true),
 });
 const host = (url) => check(url).hostname.replace(/^www\./, "");
-function describe(old, p) {
-  if (!old) return "Neu";
-  const changes = [];
-  for (const k of ["name", "price", "availability"]) {
-    if (!p[k] || p[k] === old[k]) continue;
-    if (
-      k === "price" &&
-      amount(p.price) &&
-      JSON.stringify(amount(p.price)) === JSON.stringify(amount(old.price))
-    )
-      continue;
-    changes.push((old[k] || "–") + " → " + p[k]);
-  }
-  return changes.join(" · ");
-}
 export function watches(store, deliver = send) {
   const db = store.connection;
   db.exec(`CREATE TABLE IF NOT EXISTS watches (id TEXT PRIMARY KEY, config TEXT, bot TEXT, snapshot TEXT);
  CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY, watch TEXT, data TEXT, unread INTEGER DEFAULT 1)`);
+  const prices = watchPrices(db);
   const telegram = telegramSettings(db, deliver);
   const configs = () =>
     db
@@ -180,9 +174,9 @@ export function watches(store, deliver = send) {
         w.message = "Keine aktiven Shops.";
         return;
       }
-      const row = db.prepare("SELECT snapshot FROM watches WHERE id=?").get(id);
-      const previous = new Map(JSON.parse(row.snapshot)),
+      const updates = new Map(),
         events = [];
+      const criteria = watchFacets(w);
       let { partial, errors, total, changes } = w.summary;
       for (const shop of shops) {
         await checkpoint();
@@ -193,11 +187,11 @@ export function watches(store, deliver = send) {
             throw Object.assign(Error(), { verification: true });
           if (result.partial || result.limited) partial++;
           const { items } = result;
-          const before = previous.get(shop.id);
-          const seen = new Map(before || []);
+          const before = prices.initialized(id, shop.id);
+          const seen = new Map();
           const found = [];
           for (let item of items) {
-            if (!get(id)) return;
+            if (active.get(id) !== job) return;
             const u = check(item.url);
             if (u.href.length > 2048) continue;
             if (
@@ -209,36 +203,33 @@ export function watches(store, deliver = send) {
               await checkpoint();
               item = rank([enrich(item, meta)], w.q)[0];
             }
-            if (!matches({ ...item, shop: shop.name }, w.facets)) continue;
-            total++;
-            u.hash = "";
-            for (const key of [...u.searchParams.keys()])
-              if (/^(utm_|gclid$|fbclid$)/i.test(key))
-                u.searchParams.delete(key);
-            const key = u.href,
-              old = seen.get(key);
-            const p = {
-              name: item.name.slice(0, 350),
-              price: String(item.price || old?.price || "").slice(0, 80),
-              availability:
-                label("availability", item.availability) ||
-                old?.availability ||
-                "",
-            };
-            const change = describe(old, p);
-            if (before && change)
+            const key = articleUrl(u);
+            if (seen.has(key)) continue;
+            item = { ...item, price: withCurrency(item.price, shop.currency) };
+            const match = matches({ ...item, shop: shop.name }, criteria);
+            if (match) total++;
+            const price = String(item.price ?? "").trim();
+            if (price.length > 80 || !parsePrice(price)) continue;
+            const old = prices.price(id, shop.id, key);
+            const change = priceChange(old, price);
+            // Keep the last known currency when a page temporarily omits it.
+            seen.set(
+              key,
+              old && !change && !parsePrice(price).currency ? old : price,
+            );
+            if (before && match && change)
               found.push({
-                ...p,
+                name: item.name.slice(0, 350),
+                price,
+                availability: label("availability", item.availability),
                 change,
                 url: item.url,
                 shop: shop.name,
                 q: w.q,
                 time: Date.now(),
               });
-            seen.delete(key);
-            seen.set(key, p);
           }
-          previous.set(shop.id, [...seen].slice(-300));
+          updates.set(shop.id, seen);
           events.push(...found);
         } catch (e) {
           if (active.get(id) !== job) return;
@@ -303,14 +294,7 @@ export function watches(store, deliver = send) {
       db.exec("BEGIN IMMEDIATE");
       try {
         inbox(w, events);
-        db.prepare("UPDATE watches SET snapshot=? WHERE id=?").run(
-          JSON.stringify(
-            [...previous].filter(([sid]) =>
-              configured.some((s) => s.id === sid),
-            ),
-          ),
-          id,
-        );
+        for (const [sid, seen] of updates) prices.save(id, sid, seen);
         if (completion)
           w.pending = w.pending.filter((c) => c.key !== completion.key);
         if (!completion) {
@@ -409,6 +393,18 @@ export function watches(store, deliver = send) {
       throw Error("Maximal 50 gespeicherte Suchen.");
     if (!old && !store.read().groups.some((g) => g.id === w.gid))
       throw Error("Shopgruppe fehlt.");
+    if (old) {
+      const updated = query.parse({ ...old, ...data });
+      if (
+        JSON.stringify(watchFacets(w)) !== JSON.stringify(watchFacets(updated))
+      )
+        w.pending = [];
+      Object.assign(w, {
+        facets: updated.facets,
+        useFilters: updated.useFilters,
+        useWithin: updated.useWithin,
+      });
+    }
     Object.assign(w, { hours, next: Date.now() });
     db.prepare(
       "INSERT INTO watches (id,config,snapshot) VALUES (?,?,'[]') ON CONFLICT(id) DO UPDATE SET config=excluded.config",

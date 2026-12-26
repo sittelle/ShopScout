@@ -1,6 +1,36 @@
+import { fields, watchFacets } from "../shared/filters.js";
 import { formatPrice, parsePrice } from "../shared/offers.js";
 import React, { useEffect, useRef, useState } from "react";
 import { Bookmark, Search, Settings, RefreshCw, X, Trash2 } from "lucide-react";
+function filterSummary(f = {}) {
+  const values = [];
+  if (f.allWords) values.push("Alle Suchwörter");
+  for (const [key, title] of Object.entries(fields))
+    if (f[key]?.length) values.push(title + " " + f[key].join(", "));
+  if (f.minPrice || f.maxPrice || f.currency)
+    values.push(
+      [
+        f.minPrice && "ab " + f.minPrice,
+        f.maxPrice && "bis " + f.maxPrice,
+        f.currency || "EUR",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+  if (f.minRating) values.push("ab " + f.minRating + " ★");
+  return values.join(" · ");
+}
+function Criteria({ watch }) {
+  const f = watchFacets(watch);
+  const summary = filterSummary(f);
+  return summary || f.within ? (
+    <p className="watchCriteria">
+      {[summary, f.within && "Ergebnissuche „" + f.within + "“"]
+        .filter(Boolean)
+        .join(" · ")}
+    </p>
+  ) : null;
+}
 function formatChange(change) {
   return change
     .split(" · ")
@@ -74,10 +104,16 @@ export default function Watches({
     <>
       {!show && (
         <div className="saveSearch">
-          <button disabled={!current.q.trim()} onClick={() => edit(current)}>
+          <button
+            disabled={!current.q.trim() || current.shops?.length === 0}
+            onClick={() => edit(current)}
+          >
             <Bookmark />
             Suche speichern
           </button>
+          {current.shops?.length === 0 && (
+            <small>Wähle mindestens einen Shop aus.</small>
+          )}
         </div>
       )}
       {show && (
@@ -109,6 +145,7 @@ export default function Watches({
                   : ""} · {intervals[w.hours]} ·{" "}
                 {w.telegram ? "Telegram" : "App"}
               </div>
+              <Criteria watch={w} />
               <p>
                 {w.paused
                   ? "Pausiert"
@@ -216,6 +253,10 @@ export default function Watches({
 }
 function SettingsDialog({ editing: w, title, close, error, busy, call }) {
   const ref = useRef(null);
+  const [useFilters, setUseFilters] = useState(w.useFilters !== false);
+  const [useWithin, setUseWithin] = useState(w.useWithin !== false);
+  const [within, setWithin] = useState(w.facets?.within || "");
+  const summary = filterSummary(w.facets);
 
   useEffect(() => {
     const d = ref.current;
@@ -240,8 +281,8 @@ function SettingsDialog({ editing: w, title, close, error, busy, call }) {
       </div>
       <b>{w.q}</b> · {title}
       <p>
-        Shopauswahl und Filter werden mitgespeichert. Alle Nutzer dieser Instanz
-        können Suchen und App-Meldungen sehen.
+        Die Shopauswahl wird mitgespeichert. Alle Nutzer dieser Instanz können
+        Suchen und App-Meldungen sehen.
       </p>
       <form
         onSubmit={(e) => {
@@ -251,12 +292,46 @@ function SettingsDialog({ editing: w, title, close, error, busy, call }) {
             ...w,
             ...values,
             hours: Number(values.hours),
+            useFilters,
+            useWithin,
+            facets: { ...w.facets, within: within.trim() },
 
             action: "save",
           });
         }}
       >
         <fieldset disabled={busy}>
+          {summary && (
+            <label className="pick">
+              <input
+                type="checkbox"
+                checked={useFilters}
+                onChange={(e) => setUseFilters(e.target.checked)}
+              />
+              <span>
+                Filter berücksichtigen
+                <small className="watchCriteria">{summary}</small>
+              </span>
+            </label>
+          )}
+          <label className="pick">
+            <input
+              type="checkbox"
+              checked={useWithin}
+              onChange={(e) => setUseWithin(e.target.checked)}
+            />
+            In den Ergebnissen suchen
+          </label>
+          {useWithin && (
+            <input
+              aria-label="Ergebnissuche für diesen Auftrag"
+              type="text"
+              maxLength={512}
+              value={within}
+              onChange={(e) => setWithin(e.target.value)}
+              placeholder="Weitere Suchbegriffe (optional)"
+            />
+          )}
           <label>
             Serverseitig prüfen
             <select name="hours" defaultValue={w.hours || 0}>
@@ -267,12 +342,10 @@ function SettingsDialog({ editing: w, title, close, error, busy, call }) {
               ))}
             </select>
           </label>
-          <p>
-            Benachrichtigungen verwaltest du zentral unter „Einstellungen“.
-          </p>
+          <p>Benachrichtigungen verwaltest du zentral unter „Einstellungen“.</p>
           <p>
             Der erste Lauf je Shop dient als Vergleich. Danach meldet ShopScout
-            neue Treffer und Änderungen an Preis, Titel oder Verfügbarkeit.
+            nur passende Artikel mit neuem oder geändertem Preis.
           </p>
           {error && <p role="alert">{error}</p>}
           <button className="primary">Speichern</button>

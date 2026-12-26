@@ -1578,3 +1578,13 @@ body:has(.shade, dialog[open]) {
 .retrySearch:disabled {
   color: #77766f;
 }
+
+.watchCriteria {
+  display: block;
+  margin-top: 5px;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  color: #555650;
+}
