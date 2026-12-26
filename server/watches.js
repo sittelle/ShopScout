@@ -28,11 +28,21 @@ const query = z.object({
   gid: text,
   q: text.min(1),
   filter: text.default(""),
-  shops: z.array(text).max(100).optional(),
+  sort: z.enum(["", "1", "-1", "shop"]).default(""),
+  shops: z.array(text).max(100).nullish(),
   facets: filters.default({}),
   useFilters: z.boolean().default(true),
   useWithin: z.boolean().default(true),
 });
+function criteriaKey(w) {
+  // Ignore blank form fields and selection order when retaining open checks.
+  const filters = Object.entries(watchFacets(w))
+    .filter(([, v]) => (Array.isArray(v) ? v.length : !!v))
+    .map(([k, v]) => [k, Array.isArray(v) ? [...v].sort() : v])
+    .sort(([a], [b]) => a.localeCompare(b));
+  const shops = w.filter ? [w.filter] : [...(w.shops || [])].sort();
+  return JSON.stringify([w.q, w.gid, shops, filters]);
+}
 const host = (url) => check(url).hostname.replace(/^www\./, "");
 export function watches(store, deliver = send) {
   const db = store.connection;
@@ -149,7 +159,7 @@ export function watches(store, deliver = send) {
     // A run owns its results, but settings may have changed during any await.
     function saveResult() {
       const current = get(id);
-      if (!current) return;
+      if (!current || job.replaced) return;
       current.message = w.message;
       current.summary = w.summary;
       if (completion) {
@@ -158,10 +168,7 @@ export function watches(store, deliver = send) {
         );
       } else {
         current.pending =
-          JSON.stringify(watchFacets(current)) ===
-          JSON.stringify(watchFacets(w))
-            ? w.pending
-            : [];
+          criteriaKey(current) === criteriaKey(w) ? w.pending : [];
         current.last = Date.now();
         current.next = current.last + current.hours * 3600000;
       }
@@ -264,6 +271,7 @@ export function watches(store, deliver = send) {
       if (!get(id)) return;
       await checkpoint();
       if (active.get(id) !== job) return;
+      if (job.replaced) return;
       job.finishing = true;
       if (completion && !pendingChecks().some((c) => c.key === completion.key))
         throw Error("Prüfung nicht mehr aktuell.");
@@ -310,7 +318,7 @@ export function watches(store, deliver = send) {
           w.message += " · Telegram fehlgeschlagen, siehe App";
           n = 0;
         }
-        if (!get(id)) return;
+        if (!get(id) || job.replaced) return;
         events.splice(0, n);
       }
       db.exec("BEGIN IMMEDIATE");
@@ -395,36 +403,55 @@ export function watches(store, deliver = send) {
     )
       throw Error("Ungültige Einstellungen.");
     const job = active.get(id);
-    const w = old || {
-      ...query.parse(data),
-      id: randomUUID(),
-      last: 0,
-      message: "Noch nicht geprüft",
-    };
     if (!old && configs().length >= 50)
       throw Error("Maximal 50 gespeicherte Suchen.");
-    if (!old && !store.read().groups.some((g) => g.id === w.gid))
-      throw Error("Shopgruppe fehlt.");
-    if (old) {
-      const updated = query.parse({ ...old, ...data });
-      if (
-        JSON.stringify(watchFacets(w)) !== JSON.stringify(watchFacets(updated))
-      )
-        w.pending = job?.checkKey
-          ? w.pending.filter((c) => c.key === job.checkKey)
-          : [];
-      Object.assign(w, {
-        facets: updated.facets,
-        useFilters: updated.useFilters,
-        useWithin: updated.useWithin,
-      });
+    const parsed = query.safeParse({ ...old, ...data });
+    if (!parsed.success) throw Error("Suchbegriff und Suchoptionen prüfen.");
+    const updated = parsed.data;
+    const group = store.read().groups.find((g) => g.id === updated.gid);
+    if (!group) throw Error("Shopgruppe fehlt.");
+    const ids = new Set(group.shops.map((s) => s.id));
+    if (
+      (updated.filter && !ids.has(updated.filter)) ||
+      (updated.shops &&
+        (!updated.shops.length ||
+          updated.shops.some((s) => !ids.has(s)) ||
+          (updated.filter && !updated.shops.includes(updated.filter))))
+    )
+      throw Error("Bitte gültige Shops der Gruppe auswählen.");
+    const f = updated.facets;
+    const limits = [f.minPrice, f.maxPrice];
+    if (
+      limits.some((v) => v && (!Number.isFinite(Number(v)) || Number(v) < 0)) ||
+      (f.minPrice && f.maxPrice && Number(f.minPrice) > Number(f.maxPrice))
+    )
+      throw Error("Bitte die Preisgrenzen prüfen.");
+    const replaced = old && (old.q !== updated.q || old.gid !== updated.gid);
+    const w = { ...old, ...updated, id: old?.id ?? randomUUID(), hours };
+    if (!old || replaced) {
+      Object.assign(w, { last: 0, message: "Noch nicht geprüft", pending: [] });
+      delete w.summary;
+    } else if (criteriaKey(old) !== criteriaKey(w)) {
+      w.pending = job?.checkKey
+        ? old.pending.filter((c) => c.key === job.checkKey)
+        : [];
     }
-    if (!job) w.next = Date.now();
-    else if (hours !== w.hours) w.next = Date.now() + hours * 3600000;
-    w.hours = hours;
-    db.prepare(
-      "INSERT INTO watches (id,config,snapshot) VALUES (?,?,'[]') ON CONFLICT(id) DO UPDATE SET config=excluded.config",
-    ).run(w.id, JSON.stringify(w));
+    if (!job || replaced) w.next = Date.now();
+    else if (hours !== old.hours) w.next = Date.now() + hours * 3600000;
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      if (replaced)
+        db.prepare("DELETE FROM watch_baselines WHERE watch=?").run(w.id);
+      db.prepare(
+        "INSERT INTO watches (id,config,snapshot) VALUES (?,?,'[]') ON CONFLICT(id) DO UPDATE SET config=excluded.config",
+      ).run(w.id, JSON.stringify(w));
+      db.exec("COMMIT");
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
+    // Even if the term is changed back, an older run must not repopulate the baseline.
+    if (replaced && job) job.replaced = true;
     if (hours && !job) void tick();
     return list();
   }

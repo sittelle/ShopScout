@@ -1436,8 +1436,10 @@ export default function App() {
           <Watches
             api={api}
             groups={groups}
+            disabled={disabled}
             current={{
               gid,
+              sort,
               q,
               filter: "",
               facets,

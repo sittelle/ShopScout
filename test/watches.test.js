@@ -568,3 +568,107 @@ test("Editing while a shop check finishes preserves its results and the new inte
   assert.deepEqual(w.pending, []);
   assert.ok(w.next > Date.now());
 });
+
+test("Edit the term, group, shops, sort and filters and return to all shops", async (t) => {
+  const { store, items } = fixture(t);
+  const state = store.read();
+  state.groups.push({
+    id: "g2",
+    name: "Wheels",
+    shops: ["a", "b"].map((id) => ({ ...state.groups[0].shops[0], id })),
+  });
+  store.write(state);
+  const calls = [];
+  store.search = async (s, q) => {
+    calls.push([s.id, q]);
+    return { items };
+  };
+  const svc = watches(store);
+  const {
+    watches: [{ id }],
+  } = await svc.request({ ...config, filter: "s" });
+  const facets = {
+    brand: ["Ace", "Spitfire"],
+    size: ["54mm"],
+    material: ["PU"],
+    color: ["Red"],
+    availability: ["Auf Lager"],
+    minPrice: "15",
+    maxPrice: "80",
+    currency: "EUR",
+    minRating: "4",
+    within: "blue",
+    allWords: true,
+  };
+  const edit = {
+    action: "save",
+    hours: 0,
+    id,
+    gid: "g2",
+    filter: "",
+    q: " Wheels ",
+    sort: "-1",
+    shops: ["b"],
+    facets,
+  };
+  for (const patch of [
+    { q: "  " },
+    { gid: "missing" },
+    { shops: ["s"] },
+    { shops: [] },
+    { sort: "bad" },
+    { facets: { minPrice: "60", maxPrice: "30" } },
+  ])
+    await assert.rejects(svc.request({ ...edit, ...patch }));
+  await svc.request(edit);
+  const restart = watches(store);
+  const {
+    watches: [w],
+  } = await restart.request({ action: "list" });
+  assert.deepEqual(w.facets, facets);
+  assert.equal(w.sort, "-1");
+  await restart.run(id);
+  assert.deepEqual(calls, [["b", "Wheels"]]);
+  await restart.request({ action: "save", id, hours: 0, shops: null });
+  await restart.run(id);
+  assert.deepEqual(calls.slice(1), [
+    ["a", "Wheels"],
+    ["b", "Wheels"],
+  ]);
+});
+
+test("Changing the term mid-run discards stale results and starts a silent price baseline", async (t) => {
+  const { store, items } = fixture(t);
+  const svc = watches(store);
+  const {
+    watches: [{ id }],
+  } = await svc.request(config);
+  await svc.run(id);
+  const gate = Promise.withResolvers();
+  store.search = () => gate.promise;
+  const run = svc.run(id);
+  await new Promise((resolve) => setImmediate(resolve));
+  await svc.request({
+    action: "save",
+    id,
+    hours: 0,
+    q: "Blue",
+    useFilters: false,
+  });
+  items[0].price = "20 €";
+  gate.resolve({ items });
+  await run;
+  const {
+    watches: [w],
+    unread,
+  } = await svc.request({ action: "list" });
+  assert.equal(w.q, "Blue");
+  assert.equal(w.last, 0);
+  assert.equal(unread, 0);
+  items[0].price = "19 €";
+  await svc.run(id);
+  assert.equal((await svc.request({ action: "count" })).unread, 0);
+  items[0].price = "18 €";
+  await svc.run(id);
+  assert.equal((await svc.request({ action: "count" })).unread, 1);
+});

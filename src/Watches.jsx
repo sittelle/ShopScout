@@ -58,6 +58,7 @@ const date = (t) =>
 export default function Watches({
   api,
   groups,
+  disabled = new Set(),
   current,
   open,
   show,
@@ -242,7 +243,8 @@ export default function Watches({
         <SettingsDialog
           {...{ editing, error, busy, call }}
           running={data.watches.some((w) => w.id === editing.id && w.running)}
-          title={title(editing)}
+          groups={groups}
+          disabled={disabled}
           close={() => {
             warn("");
             edit(null);
@@ -254,7 +256,8 @@ export default function Watches({
 }
 function SettingsDialog({
   editing: w,
-  title,
+  groups,
+  disabled,
   close,
   error,
   busy,
@@ -265,7 +268,37 @@ function SettingsDialog({
   const [useFilters, setUseFilters] = useState(w.useFilters !== false);
   const [useWithin, setUseWithin] = useState(w.useWithin !== false);
   const [within, setWithin] = useState(w.facets?.within || "");
-  const summary = filterSummary(w.facets);
+  const [term, setTerm] = useState(w.q);
+  const [gid, setGroup] = useState(w.gid);
+  const [selection, select] = useState(
+    w.filter ? [w.filter] : (w.shops ?? null),
+  );
+  const shops = groups.find((g) => g.id === gid)?.shops ?? [];
+  const chosen = shops
+    .filter((s) => !selection || selection.includes(s.id))
+    .map((s) => s.id);
+  const [draft, setDraft] = useState(() => ({
+    ...w.facets,
+    ...Object.fromEntries(
+      Object.keys(fields).map((k) => [k, w.facets?.[k]?.join("; ") || ""]),
+    ),
+  }));
+  const update = (key, value) => setDraft({ ...draft, [key]: value });
+  const facets = { ...draft, within: within.trim() };
+  for (const key of Object.keys(fields))
+    facets[key] = draft[key]
+      .split(";")
+      .map((v) => v.trim())
+      .filter(Boolean);
+  if (!facets.currency && (facets.minPrice || facets.maxPrice))
+    facets.currency = "EUR";
+  const summary = filterSummary(facets);
+  const invalid =
+    useFilters &&
+    facets.minPrice &&
+    facets.maxPrice &&
+    Number(facets.minPrice) > Number(facets.maxPrice);
+  const changed = w.id && (term.trim() !== w.q || gid !== w.gid);
 
   useEffect(() => {
     const d = ref.current;
@@ -274,7 +307,7 @@ function SettingsDialog({
   }, []);
   return (
     <dialog
-      className="modal transferPanel"
+      className="modal transferPanel watchForm"
       ref={ref}
       onCancel={(e) => {
         e.preventDefault();
@@ -288,7 +321,6 @@ function SettingsDialog({
           <X />
         </button>
       </div>
-      <b>{w.q}</b> · {title}
       {running && (
         <p role="status">
           Die aktuelle Prüfung läuft mit den bisherigen Einstellungen weiter.
@@ -304,30 +336,231 @@ function SettingsDialog({
           e.preventDefault();
           const values = Object.fromEntries(new FormData(e.currentTarget));
           call({
-            ...w,
-            ...values,
+            id: w.id,
+            q: term.trim(),
+            gid,
+            filter: "",
+            shops: selection ? chosen : null,
+            sort: values.sort,
             hours: Number(values.hours),
             useFilters,
             useWithin,
-            facets: { ...w.facets, within: within.trim() },
+            facets,
 
             action: "save",
           });
         }}
       >
         <fieldset disabled={busy}>
-          {summary && (
-            <label className="pick">
-              <input
-                type="checkbox"
-                checked={useFilters}
-                onChange={(e) => setUseFilters(e.target.checked)}
-              />
-              <span>
-                Filter berücksichtigen
-                <small className="watchCriteria">{summary}</small>
-              </span>
-            </label>
+          <label>
+            Suchbegriff
+            <input
+              required
+              maxLength={512}
+              value={term}
+              onChange={(e) => setTerm(e.target.value)}
+            />
+          </label>
+          <label>
+            Shopgruppe
+            <select
+              required
+              value={gid}
+              onChange={(e) => {
+                setGroup(e.target.value);
+                select(null);
+              }}
+            >
+              {!groups.some((g) => g.id === gid) && (
+                <option value={gid} disabled>
+                  Gruppe auswählen
+                </option>
+              )}
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {changed && (
+            <p role="status">
+              Mit einem anderen Suchbegriff oder einer anderen Gruppe startet
+              der Preisvergleich neu. Der erste Lauf bleibt stumm.
+            </p>
+          )}
+          <details>
+            <summary>
+              Shops ·{" "}
+              {selection
+                ? chosen.length + " von " + shops.length
+                : "Alle (" + shops.length + ")"}
+            </summary>
+            <div className="pickAll">
+              <button type="button" onClick={() => select(null)}>
+                Alle auswählen
+              </button>
+              <button type="button" onClick={() => select([])}>
+                Keine auswählen
+              </button>
+            </div>
+            {shops.map((shop) => (
+              <label key={shop.id} className="pick">
+                <input
+                  type="checkbox"
+                  checked={chosen.includes(shop.id)}
+                  onChange={(e) =>
+                    select(
+                      e.target.checked
+                        ? [...chosen, shop.id]
+                        : chosen.filter((id) => id !== shop.id),
+                    )
+                  }
+                />
+                {shop.name}
+                {disabled.has(shop.id) && " (deaktiviert)"}
+              </label>
+            ))}
+          </details>
+          {!chosen.length ? (
+            <p role="alert">Bitte mindestens einen Shop auswählen.</p>
+          ) : (
+            chosen.every((id) => disabled.has(id)) && (
+              <p>Alle gewählten Shops sind deaktiviert.</p>
+            )
+          )}
+          <label>
+            Sortierung beim Öffnen
+            <select name="sort" defaultValue={w.sort || ""}>
+              <option value="">Relevanz</option>
+              <option value="1">Preis aufsteigend</option>
+              <option value="-1">Preis absteigend</option>
+              <option value="shop">Shop A–Z</option>
+            </select>
+          </label>
+          <label className="pick">
+            <input
+              type="checkbox"
+              checked={useFilters}
+              onChange={(e) => setUseFilters(e.target.checked)}
+            />
+            <span>
+              Filter berücksichtigen
+              <small className="watchCriteria">{summary}</small>
+            </span>
+          </label>
+          {useFilters && (
+            <details>
+              <summary>Filter bearbeiten</summary>
+              <label className="pick">
+                <input
+                  type="checkbox"
+                  checked={!!draft.allWords}
+                  onChange={(e) => update("allWords", e.target.checked)}
+                />
+                Alle Suchwörter
+              </label>
+              <p>Mehrere Werte pro Feld mit Semikolon trennen.</p>
+              {Object.entries(fields).map(([k, name]) => (
+                <label key={k}>
+                  {name}
+                  <input
+                    value={draft[k]}
+                    placeholder={
+                      k === "availability" ? "z. B. Auf Lager" : "Alle"
+                    }
+                    list={k === "availability" ? "watchStock" : undefined}
+                    onChange={(e) => update(k, e.target.value)}
+                  />
+                </label>
+              ))}
+              <datalist id="watchStock">
+                {[
+                  "Auf Lager",
+                  "Ausverkauft",
+                  "Vorbestellbar",
+                  "Nachbestellt",
+                  "Eingestellt",
+                  "Begrenzt verfügbar",
+                  "Vorverkauf",
+                  "Nur online",
+                  "Nur im Laden",
+                ].map((v) => (
+                  <option key={v} value={v} />
+                ))}
+              </datalist>
+              <div className="watchLimits">
+                {["minPrice", "maxPrice"].map((k, i) => (
+                  <label key={k}>
+                    {i ? "Preis bis" : "Preis ab"}
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      inputMode="decimal"
+                      value={draft[k] ?? ""}
+                      onChange={(e) => update(k, e.target.value)}
+                      placeholder="Offen"
+                    />
+                  </label>
+                ))}
+                <label>
+                  Währung
+                  <select
+                    value={facets.currency || ""}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        currency: e.target.value,
+                        ...(!e.target.value
+                          ? { minPrice: "", maxPrice: "" }
+                          : {}),
+                      })
+                    }
+                  >
+                    <option value="">Alle</option>
+                    {[
+                      ...new Set([
+                        "EUR",
+                        "GBP",
+                        "CHF",
+                        "USD",
+                        ...Intl.supportedValuesOf("currency"),
+                      ]),
+                    ].map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Bewertung
+                  <select
+                    value={draft.minRating || ""}
+                    onChange={(e) => update("minRating", e.target.value)}
+                  >
+                    <option value="">Alle</option>
+                    {[3, 4, 4.5, 5].map((n) => (
+                      <option key={n} value={n}>
+                        Ab {String(n).replace(".", ",")} ★
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setDraft(
+                    Object.fromEntries(Object.keys(fields).map((k) => [k, ""])),
+                  )
+                }
+              >
+                Filter zurücksetzen
+              </button>
+            </details>
+          )}
+          {invalid && (
+            <p role="alert">Der Mindestpreis liegt über dem Höchstpreis.</p>
           )}
           <label className="pick">
             <input
@@ -363,7 +596,12 @@ function SettingsDialog({
             nur passende Artikel mit neuem oder geändertem Preis.
           </p>
           {error && <p role="alert">{error}</p>}
-          <button className="primary">Speichern</button>
+          <button
+            className="primary"
+            disabled={!term.trim() || !chosen.length || !!invalid}
+          >
+            Speichern
+          </button>
         </fieldset>
       </form>
     </dialog>

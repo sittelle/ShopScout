@@ -192,7 +192,7 @@ export function useSearchTabs(ready, groups, cancel) {
       facets: saved?.facets ??
         previous?.facets ?? { allWords: current.facets.allWords },
       filter: saved?.filter ?? previous?.filter ?? "",
-      sort: previous?.sort ?? current.sort,
+      sort: saved?.sort ?? previous?.sort ?? current.sort,
     };
     revive(id);
     setData((d) => ({
