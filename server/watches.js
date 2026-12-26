@@ -139,12 +139,34 @@ export function watches(store, deliver = send) {
       runId: randomUUID(),
       release: Promise.withResolvers(),
       completion: !!completion,
+      checkKey: completion?.key,
     };
     active.set(id, job);
     const checkpoint = async () => {
       while (job.pause) await job.pause.promise;
       if (active.get(id) !== job) throw Error("Lauf beendet.");
     };
+    // A run owns its results, but settings may have changed during any await.
+    function saveResult() {
+      const current = get(id);
+      if (!current) return;
+      current.message = w.message;
+      current.summary = w.summary;
+      if (completion) {
+        current.pending = current.pending.filter(
+          (c) => c.key !== completion.key,
+        );
+      } else {
+        current.pending =
+          JSON.stringify(watchFacets(current)) ===
+          JSON.stringify(watchFacets(w))
+            ? w.pending
+            : [];
+        current.last = Date.now();
+        current.next = current.last + current.hours * 3600000;
+      }
+      save(current);
+    }
     let committed = false;
     try {
       // Drop the previous generation before the first network request.
@@ -295,13 +317,7 @@ export function watches(store, deliver = send) {
       try {
         inbox(w, events);
         for (const [sid, seen] of updates) prices.save(id, sid, seen);
-        if (completion)
-          w.pending = w.pending.filter((c) => c.key !== completion.key);
-        if (!completion) {
-          w.last = Date.now();
-          w.next = w.last + w.hours * 3600000;
-        }
-        save(w);
+        saveResult();
         db.exec("COMMIT");
         committed = true;
       } catch (e) {
@@ -318,11 +334,7 @@ export function watches(store, deliver = send) {
     } finally {
       const owns = active.get(id) === job;
       if (owns) active.delete(id);
-      if (owns && !completion && !committed) {
-        w.last = Date.now();
-        w.next = w.last + w.hours * 3600000;
-        save(w);
-      }
+      if (owns && !completion && !committed) saveResult();
     }
   }
   let working = false;
@@ -382,7 +394,7 @@ export function watches(store, deliver = send) {
       (id && !old)
     )
       throw Error("Ungültige Einstellungen.");
-    if (active.has(id)) throw Error("Bitte die laufende Prüfung abwarten.");
+    const job = active.get(id);
     const w = old || {
       ...query.parse(data),
       id: randomUUID(),
@@ -398,18 +410,22 @@ export function watches(store, deliver = send) {
       if (
         JSON.stringify(watchFacets(w)) !== JSON.stringify(watchFacets(updated))
       )
-        w.pending = [];
+        w.pending = job?.checkKey
+          ? w.pending.filter((c) => c.key === job.checkKey)
+          : [];
       Object.assign(w, {
         facets: updated.facets,
         useFilters: updated.useFilters,
         useWithin: updated.useWithin,
       });
     }
-    Object.assign(w, { hours, next: Date.now() });
+    if (!job) w.next = Date.now();
+    else if (hours !== w.hours) w.next = Date.now() + hours * 3600000;
+    w.hours = hours;
     db.prepare(
       "INSERT INTO watches (id,config,snapshot) VALUES (?,?,'[]') ON CONFLICT(id) DO UPDATE SET config=excluded.config",
     ).run(w.id, JSON.stringify(w));
-    if (hours) void tick();
+    if (hours && !job) void tick();
     return list();
   }
   return { request, tick, run, checkPending, resolveCheck };

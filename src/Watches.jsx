@@ -241,6 +241,7 @@ export default function Watches({
       {editing && (
         <SettingsDialog
           {...{ editing, error, busy, call }}
+          running={data.watches.some((w) => w.id === editing.id && w.running)}
           title={title(editing)}
           close={() => {
             warn("");
@@ -251,7 +252,15 @@ export default function Watches({
     </>
   );
 }
-function SettingsDialog({ editing: w, title, close, error, busy, call }) {
+function SettingsDialog({
+  editing: w,
+  title,
+  close,
+  error,
+  busy,
+  call,
+  running,
+}) {
   const ref = useRef(null);
   const [useFilters, setUseFilters] = useState(w.useFilters !== false);
   const [useWithin, setUseWithin] = useState(w.useWithin !== false);
@@ -280,6 +289,12 @@ function SettingsDialog({ editing: w, title, close, error, busy, call }) {
         </button>
       </div>
       <b>{w.q}</b> · {title}
+      {running && (
+        <p role="status">
+          Die aktuelle Prüfung läuft mit den bisherigen Einstellungen weiter.
+          Änderungen gelten ab dem nächsten Lauf.
+        </p>
+      )}
       <p>
         Die Shopauswahl wird mitgespeichert. Alle Nutzer dieser Instanz können
         Suchen und App-Meldungen sehen.

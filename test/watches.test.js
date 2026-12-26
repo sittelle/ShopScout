@@ -500,3 +500,71 @@ test("Watch filters and within-results text are independent and only matching pr
   assert.equal(sent.length, 3);
   assert.match(sent[2], /25 €/);
 });
+
+test("Editing a paused watch preserves its run and applies new settings next time", async (t) => {
+  const { store, items } = fixture(t);
+  const svc = watches(store);
+  const {
+    watches: [{ id }],
+  } = await svc.request(config);
+  await svc.run(id);
+  const current = async () =>
+    (await svc.request({ action: "list" })).watches[0];
+  const search = store.search;
+  const gate = Promise.withResolvers();
+  store.search = () => gate.promise;
+  items[0].price = "30 €";
+  const run = svc.run(id);
+  await new Promise((resolve) => setImmediate(resolve));
+  const { runId } = await current();
+  await svc.request({ action: "pause", id, runId });
+  await svc.request({
+    action: "save",
+    id,
+    hours: 6,
+    facets: { within: "blue" },
+  });
+  assert.equal((await current()).paused, true);
+  assert.equal((await current()).facets.within, "blue");
+  gate.resolve({ items });
+  await svc.request({ action: "resume", id, runId });
+  await run;
+  const result = await current();
+  assert.equal(result.next - result.last, 6 * 3600000);
+  assert.equal(result.summary.changes, 1);
+  assert.equal(result.facets.within, "blue");
+  store.search = search;
+  items[0].price = "25 €";
+  await svc.run(id);
+  assert.equal((await current()).summary.total, 0);
+  assert.equal((await svc.request({ action: "list" })).unread, 1);
+});
+
+test("Editing while a shop check finishes preserves its results and the new interval", async (t) => {
+  const { store, items } = fixture(t);
+  const svc = watches(store);
+  const {
+    watches: [{ id }],
+  } = await svc.request(config);
+  store.search = async () => ({ verification: true });
+  await svc.run(id);
+  const {
+    checks: [{ key, sid }],
+  } = await svc.request({ action: "count" });
+  const pending = svc.resolveCheck(key, sid, { items });
+  await svc.request({
+    action: "save",
+    id,
+    hours: 12,
+    facets: { within: "red" },
+  });
+  await pending;
+  const {
+    watches: [w],
+  } = await svc.request({ action: "list" });
+  assert.equal(w.hours, 12);
+  assert.equal(w.facets.within, "red");
+  assert.equal(w.summary.total, 1);
+  assert.deepEqual(w.pending, []);
+  assert.ok(w.next > Date.now());
+});
