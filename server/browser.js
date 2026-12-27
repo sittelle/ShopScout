@@ -1,4 +1,4 @@
-import { browserTrace, cookieSummary } from "./diagnostics.js";
+import { browserTrace, cookieSummary, cookieChanges } from "./diagnostics.js";
 import { publish, streamFrames } from "./live.js";
 import { traffic } from "./pacing.js";
 import { mkdirSync } from "node:fs";
@@ -311,11 +311,13 @@ export function browserService(store, start = launch) {
       context.setDefaultTimeout(7500);
       const tab = await context.newPage();
       const trace = browserTrace(tab);
+      let firstSnapshot;
       async function diagnostics() {
         const result = await trace();
         const cookies = await context.cookies().catch(() => null);
         const current =
           cookies && firstParty({ cookies, origins: [] }, domain).cookies;
+        firstSnapshot ??= current;
         return {
           ...result,
           session: {
@@ -325,6 +327,10 @@ export function browserService(store, start = launch) {
               saved?.origins?.reduce((n, o) => n + o.localStorage.length, 0) ??
               0,
             currentCookies: current ? cookieSummary(current) : null,
+            changesSinceSave: cookieChanges(saved?.cookies, current),
+            changesSinceOpen: interactive
+              ? cookieChanges(firstSnapshot, current)
+              : undefined,
           },
         };
       }

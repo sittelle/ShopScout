@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   navigation,
   cookieSummary,
+  cookieChanges,
   publicHeaders,
   browserTrace,
 } from "../server/diagnostics.js";
@@ -107,4 +108,41 @@ test("Cookie summaries distinguish session and persistent cookies without exposi
   assert.equal(data.entries[0].expires, "session");
   assert.equal(data.entries[1].expires, new Date(1800000000000).toISOString());
   assert.ok(!JSON.stringify(data).includes("secret"));
+});
+
+test("Compare cookie values without exporting values, private paths or partition keys", () => {
+  const a = { name: "id", domain: "shop.example", path: "/", value: "secret" };
+  const b = { ...a, path: "/secret" };
+  const c = { ...a, domain: ".shop.example" };
+  const d = { ...a, partitionKey: "https://secret.example" };
+  const before = [a, b, c];
+  const current = [{ ...a, expires: 1234 }, { ...b, value: "secret2" }, d];
+  const result = cookieChanges(before, current);
+  assert.deepEqual(result.counts, {
+    neu: 1,
+    geändert: 1,
+    gelöscht: 1,
+    unverändert: 1,
+  });
+  assert.equal(
+    result.entries.find((e) => e.status === "geändert").path,
+    "[redacted]",
+  );
+  assert.ok(!JSON.stringify(result).includes("secret"));
+  assert.equal(cookieChanges(null, current), null);
+  assert.equal(cookieChanges(before, null), null);
+  assert.equal(cookieChanges(before, []).counts.gelöscht, 3);
+});
+test("Cookie comparison counts all entries and prioritizes changes in the bounded report", () => {
+  const before = Array.from({ length: 52 }, (_, i) => ({
+    name: "id" + i,
+    value: "old",
+  }));
+  const result = cookieChanges(before, [
+    ...before.slice(0, -1),
+    { name: "id51", value: "new" },
+  ]);
+  assert.equal(result.counts.unverändert, 51);
+  assert.equal(result.entries.length, 40);
+  assert.equal(result.entries[0].status, "geändert");
 });

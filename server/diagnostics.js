@@ -38,6 +38,37 @@ export function cookieSummary(cookies) {
     })),
   };
 }
+// Compare full identities locally. Only the redacted metadata leaves this process.
+export function cookieChanges(before, current) {
+  if (!before || !current) return null;
+  const key = (c) =>
+    JSON.stringify([c.name, c.domain, c.path, c.partitionKey ?? null]);
+  const remaining = new Map(before.map((c) => [key(c), c]));
+  const groups = { neu: [], geändert: [], gelöscht: [], unverändert: [] };
+  for (const cookie of current) {
+    const id = key(cookie);
+    const old = remaining.get(id);
+    remaining.delete(id);
+    if (!old) groups.neu.push(cookie);
+    else if (old.value === cookie.value) groups.unverändert.push(cookie);
+    else groups.geändert.push(cookie);
+  }
+  groups.gelöscht = [...remaining.values()];
+  const counts = {};
+  const entries = [];
+  for (const [status, cookies] of Object.entries(groups)) {
+    counts[status] = cookies.length;
+    for (const c of cookies.slice(0, 40 - entries.length)) {
+      entries.push({
+        name: cookieName(c.name),
+        domain: c.domain,
+        path: c.path === "/" ? "/" : "[redacted]",
+        status,
+      });
+    }
+  }
+  return { counts, entries };
+}
 export function navigation(url, method, headers, status, time = Date.now()) {
   const u = new URL(url);
   const names = [...u.searchParams.keys()].filter((k) =>
