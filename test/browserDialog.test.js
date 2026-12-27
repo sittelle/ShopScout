@@ -73,6 +73,20 @@ test(
             },
           });
         }
+        if (data.action === "diagnostics")
+          return route.fulfill({
+            json: {
+              diagnostics: {
+                requests: [
+                  {
+                    status: 200,
+                    cookieNames: ["confirmed"],
+                    headers: { "user-agent": "Chromium" },
+                  },
+                ],
+              },
+            },
+          });
         if (data.action === "input") inputs.push(...data.events);
         return route.fulfill({ json: { skip: true } });
       }
@@ -113,9 +127,10 @@ test(
         .evaluate((el) => ({ width: el.clientWidth, height: el.clientHeight })),
     );
     await modal.getByRole("button", { name: "Diagnose kopieren" }).click();
+    await page.waitForFunction(() => !!window.report);
     const report = JSON.parse(await page.evaluate(() => window.report));
     assert.equal(report.sucheZumShop.requests[0].status, 503);
-    assert.equal(report.prueffensterZumShop.requests[0].status, 403);
+    assert.equal(report.prueffensterZumShop.requests[0].status, 200);
     assert.equal(report.geraetZuShopScout.headers["user-agent"], "Mobile");
     assert.equal(report.vergleich.suche.enthaeltShopScout, false);
     assert.ok(modal && (await modal.isVisible()));

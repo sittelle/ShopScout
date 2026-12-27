@@ -11,6 +11,33 @@ export function publicHeaders(headers) {
       .map(([k, v]) => [k.toLowerCase(), v.slice(0, 512)]),
   );
 }
+// Only parse name=value pairs. Never return an unparsed fragment or a value.
+function cookieName(name) {
+  return /^[a-zA-Z0-9._-]{1,64}$/.test(name) && !/[a-zA-Z0-9]{24}/.test(name)
+    ? name
+    : "[redacted]";
+}
+function namesOf(pairs) {
+  return pairs
+    .filter((pair) => pair.indexOf("=") > 0)
+    .map((pair) => cookieName(pair.slice(0, pair.indexOf("=")).trim()))
+    .slice(0, 40);
+}
+export function cookieSummary(cookies) {
+  return {
+    count: cookies.length,
+    entries: cookies.slice(0, 40).map((c) => ({
+      name: cookieName(c.name),
+      domain: c.domain,
+      path: c.path === "/" ? "/" : "[redacted]",
+      secure: c.secure,
+      httpOnly: c.httpOnly,
+      sameSite: c.sameSite,
+      expires:
+        c.expires > 0 ? new Date(c.expires * 1000).toISOString() : "session",
+    })),
+  };
+}
 export function navigation(url, method, headers, status, time = Date.now()) {
   const u = new URL(url);
   const names = [...u.searchParams.keys()].filter((k) =>
@@ -29,6 +56,7 @@ export function navigation(url, method, headers, status, time = Date.now()) {
     status,
     headers: publicHeaders(headers),
     hasCookie: !!headers.cookie,
+    cookieNames: namesOf((headers.cookie || "").split(";")),
     hasReferer: !!headers.referer,
   };
 }
@@ -46,13 +74,22 @@ export function browserTrace(tab) {
       responses.map(async ({ response, time }) => {
         const req = response.request();
         const headers = await req.allHeaders().catch(() => req.headers());
-        return navigation(
+        const record = navigation(
           req.url(),
           req.method(),
           headers,
           response.status(),
           time,
         );
+        if (response.headerValues) {
+          const setCookies = await response
+            .headerValues("set-cookie")
+            .catch(() => []);
+          record.setCookieNames = namesOf(
+            setCookies.map((c) => c.split(";")[0]),
+          );
+        }
+        return record;
       }),
     );
     return { engine: "Chromium", viewport: tab.viewportSize(), requests };

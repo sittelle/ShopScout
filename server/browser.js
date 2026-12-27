@@ -1,4 +1,4 @@
-import { browserTrace } from "./diagnostics.js";
+import { browserTrace, cookieSummary } from "./diagnostics.js";
 import { publish, streamFrames } from "./live.js";
 import { traffic } from "./pacing.js";
 import { mkdirSync } from "node:fs";
@@ -245,7 +245,9 @@ export function browserService(store, start = launch) {
     for (const { id } of db.prepare("SELECT id FROM browser_sessions").all())
       if (!active.has(id)) remove.run(id);
   };
-  const states = db.prepare("SELECT state FROM browser_sessions WHERE id=?");
+  const states = db.prepare(
+    "SELECT state, updated FROM browser_sessions WHERE id=?",
+  );
   const put = db.prepare(
     "INSERT OR REPLACE INTO browser_sessions VALUES (?,?,?)",
   );
@@ -297,17 +299,35 @@ export function browserService(store, start = launch) {
         engine = null;
         throw Error("Browser getrennt. Bitte erneut versuchen.");
       }
-      const saved = shop.id && states.get(key)?.state;
+      const row = shop.id && states.get(key);
+      const saved = row?.state ? JSON.parse(row.state) : undefined;
       context = await browser.newContext({
         viewport,
         locale: "de-DE",
         acceptDownloads: false,
         serviceWorkers: "block",
-        storageState: saved ? JSON.parse(saved) : undefined,
+        storageState: saved,
       });
       context.setDefaultTimeout(7500);
       const tab = await context.newPage();
-      const diagnostics = browserTrace(tab);
+      const trace = browserTrace(tab);
+      async function diagnostics() {
+        const result = await trace();
+        const cookies = await context.cookies().catch(() => null);
+        const current =
+          cookies && firstParty({ cookies, origins: [] }, domain).cookies;
+        return {
+          ...result,
+          session: {
+            savedAt: row?.updated ? new Date(row.updated).toISOString() : null,
+            savedCookies: cookieSummary(saved?.cookies ?? []),
+            savedLocalStorageEntries:
+              saved?.origins?.reduce((n, o) => n + o.localStorage.length, 0) ??
+              0,
+            currentCookies: current ? cookieSummary(current) : null,
+          },
+        };
+      }
       context.on("page", (p) => {
         if (p !== tab) void p.close().catch(() => {});
       });
@@ -636,6 +656,13 @@ export function browserService(store, start = launch) {
     )
       throw Error("Sitzung abgelaufen. Bitte erneut öffnen.");
     const current = manual;
+    if (data.action === "diagnostics") {
+      if (!current.job) return { skip: true };
+      current.job.verify();
+      const diagnostics = await current.job.diagnostics();
+      if (manual !== current) throw Error("Sitzung abgelaufen.");
+      return { diagnostics };
+    }
     // Passive frames must never extend the manual lease or block input.
     // Long-Poll: antwortet, sobald ein Bild neuer als `after` vorliegt (max. 8 s).
     if (data.action === "stream" && response) {

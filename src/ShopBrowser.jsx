@@ -22,7 +22,7 @@ function fitDialog(dialog) {
   }))
     dialog.style.setProperty("--visible-" + name, value + "px");
 }
-function CopyDiagnostics({ original, screen, dialog }) {
+function CopyDiagnostics({ original, screen, dialog, readLive }) {
   const [copied, setCopied] = useState(false);
   const [manual, setManual] = useState("");
   useEffect(() => {
@@ -30,9 +30,11 @@ function CopyDiagnostics({ original, screen, dialog }) {
     const timer = setTimeout(() => setCopied(false), 2200);
     return () => clearTimeout(timer);
   }, [copied]);
-  async function copy() {
+  async function report() {
     const search = original ?? screen?.original;
-    const live = screen?.diagnostics;
+    const update =
+      screen && readLive ? await readLive().catch(() => null) : null;
+    const live = update?.diagnostics ?? screen?.diagnostics;
     const client = screen?.appHeaders?.["user-agent"] || navigator.userAgent;
     const compare = (trace) => {
       const ua = trace?.requests?.at(-1)?.headers?.["user-agent"];
@@ -42,10 +44,11 @@ function CopyDiagnostics({ original, screen, dialog }) {
         gleicherUserAgentWieApp: ua === client,
       };
     };
-    const text = JSON.stringify(
+    return JSON.stringify(
       {
         vergleich: { suche: compare(search), prueffenster: compare(live) },
         sucheZumShop: search ?? "Keine Aufzeichnung vorhanden",
+        prueffensterAktualisiert: !!update?.diagnostics,
         prueffensterZumShop: live ?? "Keine Aufzeichnung vorhanden",
         geraetZuShopScout: {
           hinweis: "POST /api/browser an ShopScout, kein direkter Shopabruf",
@@ -58,9 +61,22 @@ function CopyDiagnostics({ original, screen, dialog }) {
       null,
       2,
     );
+  }
+  async function copy() {
+    // Start the clipboard operation within the tap, before the live query resolves.
+    const pending = report();
     try {
-      await navigator.clipboard.writeText(text);
+      if (navigator.clipboard?.write && typeof ClipboardItem === "function") {
+        const blob = pending.then(
+          (text) => new Blob([text], { type: "text/plain" }),
+        );
+        await navigator.clipboard.write([
+          new ClipboardItem({ "text/plain": blob }),
+        ]);
+      } else await navigator.clipboard.writeText(await pending);
     } catch {
+      const text = await pending;
+      if (!dialog.current) return;
       const field = document.createElement("textarea");
       field.value = text;
       field.style.cssText =
@@ -484,6 +500,7 @@ export default function ShopBrowser({
           <CopyDiagnostics
             original={verification?.diagnostics}
             screen={screen}
+            readLive={() => send("diagnostics")}
             dialog={dialog}
           />
           <button

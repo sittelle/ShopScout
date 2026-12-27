@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   navigation,
+  cookieSummary,
   publicHeaders,
   browserTrace,
 } from "../server/diagnostics.js";
@@ -23,6 +24,7 @@ test("Diagnostics exclude secrets from URLs, cookies, headers and referrers", ()
   );
   assert.deepEqual(publicHeaders(headers), { "user-agent": "Chromium" });
   assert.equal(request.hasCookie, true);
+  assert.deepEqual(request.cookieNames, ["x"]);
   assert.deepEqual(request.queryFields, ["qs"]);
   assert.ok(!JSON.stringify(request).includes("secret"));
 });
@@ -39,6 +41,10 @@ test("Record only main-frame navigation responses, retaining redirects", async (
   ]) {
     page.emit("response", {
       status: () => status,
+      headerValues: async () => [
+        "confirmed=secret; HttpOnly",
+        "other=secret; Secure",
+      ],
       frame: () => (main ? page : null),
       request: () => ({
         isNavigationRequest: () => nav,
@@ -52,6 +58,7 @@ test("Record only main-frame navigation responses, retaining redirects", async (
     });
   }
   const trace = await read();
+  assert.deepEqual(trace.requests[0].setCookieNames, ["confirmed", "other"]);
   assert.deepEqual(
     trace.requests.map((r) => r.status),
     [302, 403],
@@ -83,4 +90,21 @@ test("HTTP checks carry only the safe headers of the original request", async (t
   assert.equal(result.verification, true);
   assert.equal(result.diagnostics.requests[0].headers["user-agent"], "node");
   assert.ok(!JSON.stringify(result.diagnostics).includes("secret"));
+});
+
+test("Cookie summaries distinguish session and persistent cookies without exposing values", () => {
+  const data = cookieSummary([
+    {
+      name: "sid",
+      value: "secret",
+      path: "/secret",
+      expires: -1,
+      secure: true,
+      httpOnly: true,
+    },
+    { name: "consent", value: "secret", path: "/", expires: 1800000000 },
+  ]);
+  assert.equal(data.entries[0].expires, "session");
+  assert.equal(data.entries[1].expires, new Date(1800000000000).toISOString());
+  assert.ok(!JSON.stringify(data).includes("secret"));
 });
