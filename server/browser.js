@@ -1,4 +1,9 @@
-import { browserTrace, cookieSummary, cookieChanges } from "./diagnostics.js";
+import {
+  compatibilityTrace,
+  browserTrace,
+  cookieSummary,
+  cookieChanges,
+} from "./diagnostics.js";
 import { publish, streamFrames } from "./live.js";
 import { traffic } from "./pacing.js";
 import { mkdirSync } from "node:fs";
@@ -311,6 +316,7 @@ export function browserService(store, start = launch) {
       context.setDefaultTimeout(7500);
       const tab = await context.newPage();
       const trace = browserTrace(tab);
+      const compatibility = compatibilityTrace(tab);
       let firstSnapshot;
       async function diagnostics() {
         const result = await trace();
@@ -320,6 +326,7 @@ export function browserService(store, start = launch) {
         firstSnapshot ??= current;
         return {
           ...result,
+          compatibility: compatibility.snapshot(),
           session: {
             savedAt: row?.updated ? new Date(row.updated).toISOString() : null,
             savedCookies: cookieSummary(saved?.cookies ?? []),
@@ -337,29 +344,36 @@ export function browserService(store, start = launch) {
       context.on("page", (p) => {
         if (p !== tab) void p.close().catch(() => {});
       });
-      await context.routeWebSocket("**/*", (ws) => ws.close());
+      await context.routeWebSocket("**/*", (ws) => {
+        compatibility.blockSocket();
+        return ws.close();
+      });
       await context.route("**/*", async (route) => {
+        const req = route.request();
+        const abort = (reason) => {
+          compatibility.block(req, reason);
+          return route.abort();
+        };
         try {
-          const req = route.request();
           const destination = host(req.url());
           if (destination === domain && traffic.blocked(domain))
-            return await route.abort();
+            return await abort("rateLimit");
           if (
             req.isNavigationRequest() &&
             !req.frame().parentFrame() &&
             destination !== domain
           )
-            return await route.abort();
+            return await abort("externalNavigation");
           if (
             ["media", "font"].includes(req.resourceType()) ||
             (!interactive &&
               !shop.interactive &&
               req.resourceType() === "image")
           )
-            return await route.abort();
+            return await abort("policy");
           return await route.continue();
         } catch {
-          await route.abort().catch(() => {});
+          await abort("routingError").catch(() => {});
         }
       });
       tab.on("response", (response) => {

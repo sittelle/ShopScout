@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  compatibilityTrace,
   navigation,
   cookieSummary,
   cookieChanges,
@@ -146,3 +147,116 @@ test("Cookie comparison counts all entries and prioritizes changes in the bounde
   assert.equal(result.entries.length, 40);
   assert.equal(result.entries[0].status, "geändert");
 });
+
+test("Separate policy blocks from network, HTTP and script errors without exporting details", () => {
+  const tab = new EventEmitter();
+  const trace = compatibilityTrace(tab);
+  const req = {
+    resourceType: () => "font",
+    failure: () => ({ errorText: "net::ERR_FAILED" }),
+  };
+  trace.block(req, "policy");
+  tab.emit("requestfailed", req);
+  trace.blockSocket();
+  const first = trace.snapshot();
+  tab.emit("requestfailed", {
+    resourceType: () => "fetch",
+    failure: () => ({ errorText: "secret" }),
+  });
+  tab.emit("response", {
+    status: () => 404,
+    request: () => ({ resourceType: () => "script" }),
+  });
+  tab.emit("pageerror", new TypeError("secret"));
+  tab.emit("pageerror", { name: "secret" });
+  tab.emit("console", { type: () => "error", text: () => "secret" });
+  const data = trace.snapshot();
+  assert.deepEqual(first.networkFailures, {});
+  assert.deepEqual(data.blocked, { "font:policy": 1, "websocket:policy": 1 });
+  assert.deepEqual(data.networkFailures, { "fetch:other": 1 });
+  assert.deepEqual(data.httpErrors, { "script:404": 1 });
+  assert.deepEqual(data.javascriptErrors, { TypeError: 1, other: 1 });
+  assert.equal(data.consoleErrors, 1);
+  assert.ok(!JSON.stringify(data).includes("secret"));
+});
+
+test(
+  "Chromium reports resource and script failures separately for search and dialog",
+  {
+    skip: !process.env.CHROMIUM_PATH,
+  },
+  async (t) => {
+    const { chromium } = await import("playwright-core");
+    const { openStore } = await import("../server/store.js");
+    const { browserService } = await import("../server/browser.js");
+    const store = openStore(":memory:");
+    t.after(() => store.close());
+    const shop = {
+      id: "diagnostic",
+      name: "Test",
+      url: "https://diagnostic.example/",
+      path: "/?qs={q}",
+      mode: "browser",
+    };
+    store.write({
+      ...store.read(),
+      groups: [{ id: "g", name: "Test", shops: [shop] }],
+    });
+    const browser = await chromium.launch({
+      executablePath: process.env.CHROMIUM_PATH,
+    });
+    const service = browserService(store, async () => ({
+      isConnected: () => browser.isConnected(),
+      close: () => browser.close(),
+      async newContext(options) {
+        const context = await browser.newContext(options);
+        const newPage = context.newPage.bind(context);
+        context.newPage = async () => {
+          const page = await newPage();
+          await page.route("**/*", (route) => {
+            const req = route.request();
+            switch (req.resourceType()) {
+              case "document":
+                return route.fulfill({
+                  contentType: "text/html",
+                  body: `<title>Security Check</title>
+           <style>@font-face{font-family:demo;src:url('/private.woff')}body{font-family:demo}</style>
+           <body>Test<script>throw new TypeError("private")</script>
+           <script src="/private.js"></script><script>fetch("/private").catch(()=>{})</script></body>`,
+                });
+              case "font":
+                return route.fallback();
+              case "script":
+                return route.fulfill({ status: 404, body: "" });
+              case "fetch":
+                return route.abort("connectionreset");
+              default:
+                return route.fulfill({ status: 204 });
+            }
+          });
+          return page;
+        };
+        return context;
+      },
+    }));
+    t.after(async () => {
+      await service.dispose();
+      await browser.close();
+    });
+    const failure = await service.query(shop, "Test").catch((e) => e);
+    assert.equal(failure.verification, true);
+    const dialog = await service.request({
+      action: "open",
+      id: shop.id,
+      q: "Test",
+    });
+    for (const trace of [failure.diagnostics, dialog.diagnostics]) {
+      const c = trace.compatibility;
+      assert.equal(c.blocked["font:policy"], 1);
+      assert.deepEqual(c.networkFailures, { "fetch:ERR_CONNECTION_RESET": 1 });
+      assert.equal(c.httpErrors["script:404"], 1);
+      assert.equal(c.javascriptErrors.TypeError, 1);
+      assert.ok(!JSON.stringify(trace).includes("private"));
+    }
+  },
+);

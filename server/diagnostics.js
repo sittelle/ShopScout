@@ -126,3 +126,75 @@ export function browserTrace(tab) {
     return { engine: "Chromium", viewport: tab.viewportSize(), requests };
   };
 }
+
+// Keep aggregate categories only. URLs, exception messages and console text
+// may contain query terms, user data or credentials.
+export function compatibilityTrace(tab) {
+  const classified = new WeakSet();
+  const counts = {
+    blocked: {},
+    networkFailures: {},
+    httpErrors: {},
+    javascriptErrors: {},
+    consoleErrors: 0,
+  };
+  function count(group, key) {
+    const bucket = counts[group];
+    if (!Object.hasOwn(bucket, key) && Object.keys(bucket).length >= 32)
+      key = "other";
+    bucket[key] = (bucket[key] ?? 0) + 1;
+  }
+  tab.on("pageerror", (error) => {
+    const type = [
+      "Error",
+      "TypeError",
+      "ReferenceError",
+      "SyntaxError",
+      "RangeError",
+      "URIError",
+      "EvalError",
+      "SecurityError",
+      "NetworkError",
+    ].includes(error.name)
+      ? error.name
+      : "other";
+    count("javascriptErrors", type);
+  });
+  tab.on("console", (entry) => {
+    if (entry.type() === "error") counts.consoleErrors++;
+  });
+  tab.on("requestfailed", (req) => {
+    if (classified.has(req)) return;
+    const failure = req.failure()?.errorText ?? "";
+    const reason =
+      /^net::ERR_(?:ABORTED|FAILED|TIMED_OUT|CONNECTION_RESET|CONNECTION_REFUSED|NAME_NOT_RESOLVED|BLOCKED_BY_CLIENT|BLOCKED_BY_RESPONSE|CONNECTION_CLOSED|TUNNEL_CONNECTION_FAILED)$/.test(
+        failure,
+      )
+        ? failure.slice(5)
+        : "other";
+    count("networkFailures", req.resourceType() + ":" + reason);
+  });
+  tab.on("response", (response) => {
+    if (response.status() >= 400) {
+      // Chromium can also report a failed script load after its 404 response.
+      classified.add(response.request());
+      count(
+        "httpErrors",
+        response.request().resourceType() + ":" + response.status(),
+      );
+    }
+  });
+  return {
+    block(req, reason) {
+      if (classified.has(req)) return;
+      classified.add(req);
+      count("blocked", req.resourceType() + ":" + reason);
+    },
+    blockSocket() {
+      count("blocked", "websocket:policy");
+    },
+    snapshot() {
+      return structuredClone(counts);
+    },
+  };
+}
