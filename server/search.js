@@ -43,7 +43,7 @@ async function download(u, json = false, trace) {
         res.on("error", reject);
         if (trace)
           trace.requests.push(
-            navigation(u, "GET", req.getHeaders(), res.statusCode),
+            navigation(u, "GET", res.req?.getHeaders?.() ?? {}, res.statusCode),
           );
         const pause =
           !json &&

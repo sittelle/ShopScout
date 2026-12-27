@@ -58,3 +58,29 @@ test("Record only main-frame navigation responses, retaining redirects", async (
   );
   assert.ok(!JSON.stringify(trace).includes("secret"));
 });
+
+test("HTTP checks carry only the safe headers of the original request", async (t) => {
+  const { default: https } = await import("node:https");
+  const { PassThrough } = await import("node:stream");
+  const { page } = await import("../server/search.js");
+  t.mock.method(https, "get", (_u, opts, cb) => {
+    const response = new PassThrough();
+    response.req = {
+      getHeaders: () => ({
+        "user-agent": opts.headers["User-Agent"],
+        cookie: "secret",
+      }),
+    };
+    response.statusCode = 403;
+    response.headers = { "content-type": "text/html" };
+    cb(response);
+    response.end("<title>Security Check</title>");
+    return response;
+  });
+  const result = await page("https://www.testshop.example/?qs=secret").catch(
+    (e) => e,
+  );
+  assert.equal(result.verification, true);
+  assert.equal(result.diagnostics.requests[0].headers["user-agent"], "node");
+  assert.ok(!JSON.stringify(result.diagnostics).includes("secret"));
+});
