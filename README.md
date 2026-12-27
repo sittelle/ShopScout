@@ -73,6 +73,10 @@ ShopScout speichert die Preise je Auftrag, Shop und Artikel-URL in SQLite und ü
 
 ## Offene Shopprüfungen
 
+Über das Zwischenablage-Symbol im Prüffenster kopierst du die Diagnose als JSON. Sie unterscheidet den ursprünglichen Suchabruf, den Aufruf im Prüffenster und die Anfrage deines Geräts an ShopScout. Dein Gerät ruft den Shop im Servermodus nicht selbst auf. Beim Kopieren wird keine weitere Anfrage ausgelöst.
+
+Die Diagnose enthält ausgewählte Header, HTTP-Status und Zeitpunkt der erfassten Seitenaufrufe sowie bei Chromium die Fenstergröße. Sie zeigt an, ob der User-Agent „ShopScout“ enthält. Cookie-Werte, Zugangsschlüssel, Suchwerte und Seiteninhalte werden ausgelassen. Prüfe den Bericht vor dem Teilen, da Shopdomain und Browserkennung enthalten sind. Für ältere Prüfungen kann die ursprüngliche Aufzeichnung fehlen.
+
 Braucht ein Shop eine manuelle Bestätigung, läuft die Suche bei den übrigen Shops weiter. Auf allen Seiten zeigt ShopScout offene Prüfungen an. Bei mehreren Einträgen kannst du Shop und Suchbegriff auswählen. Mit **Öffnen** startest du die Prüfung im Serverbrowser. **Suche fortsetzen** übernimmt die Ergebnisse, × überspringt die Prüfung.
 
 Offene Suchtabs behalten die Prüfungen im selben Browser. Bei Suchaufträgen speichert der Server die Prüfungen des letzten Laufs für alle Nutzer. Sobald ein neuer Lauf beginnt, verfallen die bisherigen Prüfungen dieses Auftrags. Die Vergleichsdaten der übersprungenen Shops bleiben erhalten. Nach einer Bestätigung verarbeitet ShopScout nur den betroffenen Shop und behält den Zeitplan bei.

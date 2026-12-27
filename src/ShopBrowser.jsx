@@ -1,6 +1,14 @@
 import { readFrames, enqueue } from "./live.js";
 import React, { useEffect, useRef, useState } from "react";
-import { Monitor, RefreshCw, ArrowUp, ArrowDown, X } from "lucide-react";
+import {
+  ClipboardCopy,
+  Check,
+  Monitor,
+  RefreshCw,
+  ArrowUp,
+  ArrowDown,
+  X,
+} from "lucide-react";
 // A mobile browser can expose only part of its layout viewport, e.g. on zoom
 // or with the on-screen keyboard open. Keep the dialog inside that rectangle.
 function fitDialog(dialog) {
@@ -13,6 +21,111 @@ function fitDialog(dialog) {
     height: view.height,
   }))
     dialog.style.setProperty("--visible-" + name, value + "px");
+}
+function CopyDiagnostics({ original, screen, dialog }) {
+  const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState("");
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2200);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  async function copy() {
+    const search = original ?? screen?.original;
+    const live = screen?.diagnostics;
+    const client = screen?.appHeaders?.["user-agent"] || navigator.userAgent;
+    const compare = (trace) => {
+      const ua = trace?.requests?.at(-1)?.headers?.["user-agent"];
+      if (!ua) return "Keine Messung";
+      return {
+        enthaeltShopScout: /shopscout/i.test(ua),
+        gleicherUserAgentWieApp: ua === client,
+      };
+    };
+    const text = JSON.stringify(
+      {
+        vergleich: { suche: compare(search), prueffenster: compare(live) },
+        sucheZumShop: search ?? "Keine Aufzeichnung vorhanden",
+        prueffensterZumShop: live ?? "Keine Aufzeichnung vorhanden",
+        geraetZuShopScout: {
+          hinweis: "POST /api/browser an ShopScout, kein direkter Shopabruf",
+          headers: screen?.appHeaders,
+          browser: navigator.userAgent,
+          sprache: navigator.language,
+          viewport: { width: window.innerWidth, height: window.innerHeight },
+        },
+      },
+      null,
+      2,
+    );
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const field = document.createElement("textarea");
+      field.value = text;
+      field.style.cssText =
+        "position:fixed;opacity:0;inset:0;width:1px;height:1px";
+      dialog.current.append(field);
+      field.select();
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch {
+      } finally {
+        field.remove();
+      }
+      if (!ok) {
+        setManual(text);
+        return;
+      }
+    }
+    setCopied(true);
+  }
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={copied ? "Diagnose kopiert" : "Diagnose kopieren"}
+        title="Diagnose kopieren"
+        disabled={!screen && !original}
+        onClick={copy}
+      >
+        {copied ? (
+          <Check aria-hidden="true" />
+        ) : (
+          <ClipboardCopy aria-hidden="true" />
+        )}
+      </button>
+      {manual && (
+        <dialog
+          ref={(node) => {
+            if (node && !node.open) node.showModal();
+          }}
+          className="modal transferPanel"
+          aria-label="Diagnose manuell kopieren"
+          onClose={() => setManual("")}
+        >
+          <p>
+            Automatisches Kopieren ist gesperrt. Bitte den Text manuell
+            kopieren.
+          </p>
+          <textarea
+            readOnly
+            rows={8}
+            style={{ width: "100%" }}
+            value={manual}
+            onFocus={(e) => e.target.select()}
+          />
+          <button
+            type="button"
+            onClick={(e) => e.currentTarget.closest("dialog").close()}
+          >
+            Schließen
+          </button>
+        </dialog>
+      )}
+    </>
+  );
 }
 export default function ShopBrowser({
   shop,
@@ -29,6 +142,7 @@ export default function ShopBrowser({
     sending = useRef(false),
     last = useRef({ at: 0, x: 0, y: 0 }),
     session = useRef(verification?.session),
+    diagnostic = useRef(null),
     expired = useRef(false),
     mounted = useRef(false);
   const [typed, setTyped] = useState("");
@@ -52,7 +166,9 @@ export default function ShopBrowser({
   const discardExpired = (error) => {
     if (
       !verification ||
-      !/Sitzung abgelaufen|Prüfung nicht mehr aktuell/i.test(error?.message || "")
+      !/Sitzung abgelaufen|Prüfung nicht mehr aktuell/i.test(
+        error?.message || "",
+      )
     )
       return false;
     if (expired.current) return true;
@@ -227,6 +343,17 @@ export default function ShopBrowser({
         return;
       }
       if (result.image) {
+        if (action === "open" || !diagnostic.current)
+          diagnostic.current = {
+            original: result.original,
+            appHeaders: result.appHeaders,
+            diagnostics: result.diagnostics,
+          };
+        else {
+          if (result.diagnostics)
+            diagnostic.current.diagnostics = result.diagnostics;
+          Object.assign(result, diagnostic.current);
+        }
         setLive(true);
         setImageError(false);
         setImageVersion((version) => version + 1);
@@ -271,6 +398,12 @@ export default function ShopBrowser({
           </p>
           {!busy && !screen && (
             <div className="browserActions">
+              {verification.diagnostics && (
+                <CopyDiagnostics
+                  original={verification.diagnostics}
+                  dialog={dialog}
+                />
+              )}
               <button
                 type="button"
                 onClick={() => run("open", { q: verification.term })}
@@ -348,6 +481,11 @@ export default function ShopBrowser({
             {screen?.domain || shop.name}
             {verification && " · " + verification.term}
           </b>
+          <CopyDiagnostics
+            original={verification?.diagnostics}
+            screen={screen}
+            dialog={dialog}
+          />
           <button
             type="button"
             aria-label={

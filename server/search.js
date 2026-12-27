@@ -1,3 +1,4 @@
+import { navigation } from "./diagnostics.js";
 import { collectPages } from "./pagination.js";
 import { traffic } from "./pacing.js";
 import {
@@ -24,7 +25,7 @@ export function decodePage(bytes, type = "") {
     ? new TextDecoder("windows-1252").decode(bytes)
     : bytes.toString("utf8");
 }
-async function download(u, json = false) {
+async function download(u, json = false, trace) {
   const agent = json ? false : await shopAgent();
   return new Promise((resolve, reject) => {
     const req = https.get(
@@ -40,6 +41,10 @@ async function download(u, json = false) {
       },
       (res) => {
         res.on("error", reject);
+        if (trace)
+          trace.requests.push(
+            navigation(u, "GET", req.getHeaders(), res.statusCode),
+          );
         const pause =
           !json &&
           traffic.observe(host(u), res.statusCode, res.headers["retry-after"]);
@@ -140,13 +145,24 @@ async function download(u, json = false) {
     req.on("error", reject);
   });
 }
+const httpTrace = new WeakMap();
 export async function page(url, restrictedHost) {
+  const trace = { engine: "Node.js", requests: [] };
   for (let i = 0; i < 4; i++) {
     let u = check(url);
     if (restrictedHost && host(u) !== restrictedHost)
       throw Error("Fremde Domain");
-    const r = await traffic.schedule(host(u), () => download(u));
-    if (!r.next) return [u, load(r.html)];
+    const r = await traffic
+      .schedule(host(u), () => download(u, false, trace))
+      .catch((e) => {
+        if (e.verification) e.diagnostics = trace;
+        throw e;
+      });
+    if (!r.next) {
+      const $ = load(r.html);
+      httpTrace.set($, trace);
+      return [u, $];
+    }
     url = r.next;
   }
   throw Error("Zu viele Weiterleitungen");
@@ -181,6 +197,7 @@ export function checkAccess($) {
   if (needsVerification($))
     throw Object.assign(Error("Manuelle Prüfung erforderlich."), {
       verification: true,
+      diagnostics: httpTrace.get($),
     });
   if (/access denied|zugriff verweigert/i.test($("title,h1").text()))
     throw Error("Shop verweigert den Zugriff.");

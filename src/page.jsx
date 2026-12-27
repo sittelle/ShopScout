@@ -97,6 +97,7 @@ function shopResult(shop, d) {
   if (!d.items?.length)
     return {
       verification: d.verification,
+      diagnostics: d.diagnostics,
       session: d.session,
       error: d.error || "Keine Produktdaten erkannt.",
       path: d.path,
@@ -919,6 +920,7 @@ export default function App() {
               n,
               error: d.error,
               verification: d.verification,
+              diagnostics: d.diagnostics,
               session: d.session,
             },
           ]
@@ -988,6 +990,7 @@ export default function App() {
         .map((e) => ({
           n: tab.id,
           term: tab.submitted,
+          diagnostics: e.diagnostics,
           key: tab.id + ":" + e.s.id,
           s: findShop(tab.gid, e.s.id),
         })),

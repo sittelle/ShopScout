@@ -59,6 +59,15 @@ test(
             json: {
               domain: "shop.example",
               token: "test",
+              diagnostics: {
+                requests: [
+                  { status: 403, headers: { "user-agent": "Chromium" } },
+                ],
+              },
+              appHeaders: { "user-agent": "Mobile" },
+              original: {
+                requests: [{ status: 503, headers: { "user-agent": "node" } }],
+              },
               viewport: requested,
               image,
             },
@@ -82,6 +91,15 @@ test(
             : "text/html",
       });
     });
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (text) => {
+            window.report = text;
+          },
+        },
+      }),
+    );
     await page.goto("https://app.example/");
 
     await page.addStyleTag({ content: ".browserDialog{max-height:520px}" });
@@ -94,6 +112,13 @@ test(
         .locator(".browserCanvas")
         .evaluate((el) => ({ width: el.clientWidth, height: el.clientHeight })),
     );
+    await modal.getByRole("button", { name: "Diagnose kopieren" }).click();
+    const report = JSON.parse(await page.evaluate(() => window.report));
+    assert.equal(report.sucheZumShop.requests[0].status, 503);
+    assert.equal(report.prueffensterZumShop.requests[0].status, 403);
+    assert.equal(report.geraetZuShopScout.headers["user-agent"], "Mobile");
+    assert.equal(report.vergleich.suche.enthaeltShopScout, false);
+    assert.ok(modal && (await modal.isVisible()));
     const imageBox = await modal.locator("img").boundingBox();
     await page.mouse.move(
       imageBox.x + imageBox.width / 2,
@@ -109,9 +134,7 @@ test(
     const wheel = inputs.find((event) => event.t === "wheel");
     assert.ok(wheel);
     assert.equal(wheel.dy, 120);
-    assert.ok(
-      Math.abs(wheel.x - 0.5) < 0.01 && Math.abs(wheel.y - 0.5) < 0.01,
-    );
+    assert.ok(Math.abs(wheel.x - 0.5) < 0.01 && Math.abs(wheel.y - 0.5) < 0.01);
     await modal.locator(".browserCanvas").evaluate((area) => {
       const bounds = area.getBoundingClientRect();
       area.dispatchEvent(

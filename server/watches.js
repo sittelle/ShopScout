@@ -130,7 +130,11 @@ export function watches(store, deliver = send) {
     if (!pending) throw Error("Prüfung nicht mehr aktuell.");
     if (active.has(pending.watch))
       throw Error("Auftrag läuft noch. Bitte kurz warten.");
-    return pending;
+    return {
+      ...pending,
+      diagnostics: get(pending.watch).pending.find((c) => c.key === key)
+        ?.diagnostics,
+    };
   }
   async function resolveCheck(key, sid, result) {
     const target = checkPending(key, sid);
@@ -213,7 +217,10 @@ export function watches(store, deliver = send) {
           const result = completion?.result ?? (await store.search(shop, w.q));
           await checkpoint();
           if (result.verification)
-            throw Object.assign(Error(), { verification: true });
+            throw Object.assign(Error(), {
+              verification: true,
+              diagnostics: result.diagnostics,
+            });
           if (result.partial || result.limited) partial++;
           const { items } = result;
           const before = prices.initialized(id, shop.id);
@@ -264,7 +271,12 @@ export function watches(store, deliver = send) {
           if (active.get(id) !== job) return;
           if (completion) throw e;
           if (e.verification)
-            w.pending.push({ key: randomUUID(), sid: shop.id, url: shop.url });
+            w.pending.push({
+              key: randomUUID(),
+              sid: shop.id,
+              url: shop.url,
+              diagnostics: e.diagnostics,
+            });
           else errors++;
         }
       }

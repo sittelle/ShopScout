@@ -1,3 +1,4 @@
+import { browserTrace } from "./diagnostics.js";
 import { publish, streamFrames } from "./live.js";
 import { traffic } from "./pacing.js";
 import { mkdirSync } from "node:fs";
@@ -306,6 +307,7 @@ export function browserService(store, start = launch) {
       });
       context.setDefaultTimeout(7500);
       const tab = await context.newPage();
+      const diagnostics = browserTrace(tab);
       context.on("page", (p) => {
         if (p !== tab) void p.close().catch(() => {});
       });
@@ -433,7 +435,7 @@ export function browserService(store, start = launch) {
           return [check(tab.url()), load(html)];
         });
       read.browser = true;
-      return { tab, read, verify, visit, close, key };
+      return { tab, read, verify, visit, close, key, diagnostics };
     } catch (e) {
       await close(false);
       throw e;
@@ -463,6 +465,8 @@ export function browserService(store, start = launch) {
         browser: true,
       };
     } catch (e) {
+      if (e.verification)
+        e.diagnostics = await job.diagnostics().catch(() => undefined);
       if (e.verification && shop.interactive && !manual && shop.id) {
         const token = randomUUID();
         manual = {
@@ -815,6 +819,13 @@ export function browserService(store, start = launch) {
         seq: current.seq,
         image: current.frame,
         domain: check(tab.url()).hostname,
+        ...(data.action === "open" || data.action === "refresh"
+          ? {
+              diagnostics: await current.job
+                .diagnostics()
+                .catch(() => undefined),
+            }
+          : {}),
         viewport,
       };
     } catch (e) {

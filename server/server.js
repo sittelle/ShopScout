@@ -1,3 +1,4 @@
+import { publicHeaders } from "./diagnostics.js";
 import { advice, aiEnabled } from "./advice.js";
 import { extensionStore } from "./firefox-package.js";
 import { browserService } from "./browser.js";
@@ -116,11 +117,17 @@ createServer(async (req, res) => {
         return res.end(JSON.stringify({ text: await advice(data) }));
       if (route === "/api/browser") {
         if (data.action === "stream") return await browsers.request(data, res);
+        let original;
         if (data.checkId && ["open", "resume"].includes(data.action)) {
           const pending = saved.checkPending(data.checkId, data.id);
           data.q = pending.term;
+          original = pending.diagnostics;
         }
         const response = await browsers.request(data);
+        if (data.action === "open" || data.action === "refresh") {
+          response.original = original;
+          response.appHeaders = publicHeaders(req.headers);
+        }
         if (data.checkId && data.action === "resume" && response.result) {
           await saved.resolveCheck(data.checkId, data.id, response.result);
           return res.end(JSON.stringify({ result: { completed: true } }));
@@ -181,6 +188,7 @@ createServer(async (req, res) => {
               error: e.message.slice(0, 150),
               searchUrl: e.searchUrl,
               verification: e.verification || undefined,
+              diagnostics: e.verification ? e.diagnostics : undefined,
             }),
           );
         }
@@ -241,6 +249,7 @@ createServer(async (req, res) => {
       JSON.stringify({
         error: e.message.slice(0, 150),
         verification: e.verification || undefined,
+        diagnostics: e.verification ? e.diagnostics : undefined,
         session: e.session,
         searchUrl: req.url === "/api/search" ? e.searchUrl : undefined,
       }),

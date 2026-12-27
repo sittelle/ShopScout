@@ -34,6 +34,7 @@ export function snapshot(t) {
       .filter((e) => e.verification && e.s?.id)
       .map((e) => ({
         verification: true,
+        ...(e.diagnostics ? { diagnostics: e.diagnostics } : {}),
         s: { id: e.s.id },
         error: "Manuelle Prüfung erforderlich.",
       })),
