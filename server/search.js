@@ -14,7 +14,7 @@ import { render } from "./render.js";
 import { amount, withCurrency } from "../shared/offers.js";
 import { micro, product } from "./metadata.js";
 import { rank } from "../shared/rank.js";
-import { load } from "cheerio";
+import { load } from "./html.js";
 import https from "node:https";
 import { check, lookup, shopAgent } from "./network.js";
 export { check, external } from "./network.js";

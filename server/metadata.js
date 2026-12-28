@@ -1,17 +1,21 @@
-import { load } from "cheerio";
+import { load } from "./html.js";
 import { gtin } from "../shared/offers.js";
 const clean = (v) =>
   typeof v === "string" || typeof v === "number"
     ? String(v).replace(/\s+/g, " ").trim().slice(0, 512)
     : "";
 // Descriptions are only searched, never displayed. Shops often embed HTML.
-const plain = (v) =>
-  typeof v !== "string"
-    ? ""
-    : (/[<&]/.test(v) ? load(v.replace(/</g, " <")).text() : v)
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 5000);
+function plain(v) {
+  if (typeof v !== "string") return "";
+  let text = v;
+  if (/[<&]/.test(v))
+    try {
+      text = load(v.replace(/</g, " <")).text();
+    } catch {
+      return "";
+    }
+  return text.replace(/\s+/g, " ").trim().slice(0, 5000);
+}
 const filled = (obj) =>
   Object.fromEntries(Object.entries(obj).filter(([, v]) => v));
 export function product(v) {

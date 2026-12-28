@@ -10,7 +10,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright-core";
-import { load } from "cheerio";
+import { load } from "./html.js";
 import { randomUUID } from "node:crypto";
 import { check, gateway } from "./network.js";
 import { formPath } from "./detect.js";
