@@ -242,6 +242,7 @@ export function watches(store, deliver = send) {
           if (result.partial || result.limited) partial++;
           const { items } = result;
           const before = prices.initialized(id, shop.id);
+          const unpriced = prices.unpriced(id, shop.id);
           const seen = new Map();
           const found = [];
           let failures = 0;
@@ -258,11 +259,13 @@ export function watches(store, deliver = send) {
             );
             let match = matches(item, criteria);
             if (match) total++;
-            const price = String(item.price ?? "").trim();
-            if (price.length > 80 || !parsePrice(price)) continue;
+            const raw = String(item.price ?? "").trim();
+            const price = raw.length <= 80 && parsePrice(raw) ? raw : "";
             const old = prices.price(id, shop.id, key);
-            const change = priceChange(old, price);
-            // Only a new or changed price can cause an alert and justify a page.
+            // Keep the last known price while the shop omits it.
+            if (!price && old) continue;
+            const change = price || unpriced ? priceChange(old, price) : "";
+            // Only a new article or changed price can cause an alert and justify a page.
             if (
               !match &&
               before &&
@@ -289,7 +292,7 @@ export function watches(store, deliver = send) {
             // Keep the last known currency when a page temporarily omits it.
             seen.set(
               key,
-              old && !change && !parsePrice(price).currency ? old : price,
+              old && !change && !parsePrice(price)?.currency ? old : price,
             );
             if (before && match && change)
               found.push({
@@ -350,7 +353,7 @@ export function watches(store, deliver = send) {
             " · " +
             e.name +
             " · " +
-            e.price +
+            (e.price || "Preis unbekannt") +
             "\n" +
             e.change +
             "\n" +

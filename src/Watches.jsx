@@ -597,8 +597,8 @@ function SettingsDialog({
               <span>
                 Artikelseiten durchsuchen
                 <small className="watchCriteria">
-                  Nur bei neuem oder geändertem Preis, wenn alle Suchbegriffe
-                  passen und verfeinernde Begriffe noch fehlen.
+                  Nur bei neuen Artikeln oder geändertem Preis, wenn alle
+                  Suchbegriffe passen und verfeinernde Begriffe noch fehlen.
                 </small>
               </span>
             </label>
@@ -622,7 +622,8 @@ function SettingsDialog({
           <p>Benachrichtigungen verwaltest du zentral unter „Einstellungen“.</p>
           <p>
             Der erste Lauf je Shop dient als Vergleich. Danach meldet ShopScout
-            nur passende Artikel mit neuem oder geändertem Preis.
+            passende neue Artikel und Preisänderungen, auch wenn der Preis
+            fehlt.
           </p>
           {error && <p role="alert">{error}</p>}
           <button

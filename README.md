@@ -69,13 +69,13 @@ Suchbegriffe vergleicht ShopScout mit Artikelname, Marke, Hersteller, Farbe, Gr�
 
 **In den Ergebnissen suchen** verfeinert die Treffer mit weiteren Begriffen. Dieselben Angaben und bereits geladene Beschreibungen werden durchsucht, der Shopname nicht. Mit **Artikelseiten durchsuchen** lädt ShopScout zusätzlich die Artikelseite. Das geschieht nur, wenn ein Artikel alle Suchbegriffe enthält, die übrigen Filter erfüllt und verfeinernde Begriffe noch fehlen. Aus anderen Gründen öffnet die Suche keine Artikelseiten, auch nicht bei fehlendem Preis oder fehlender Verfügbarkeit.
 
-Suchaufträge laden Artikelseiten außerdem nur bei neuem oder geändertem Preis. Kann eine Seite nicht geladen werden, versucht es der nächste Lauf erneut. Die Trefferzahl enthält nur Artikel, die ohne weiteren Seitenaufruf als passend erkannt wurden, sowie neu geprüfte Artikel. Ändern sich Suchkriterien, Shopauswahl oder Shopgruppe eines Auftrags, entfernt ShopScout dessen bisherige Meldungen.
+Suchaufträge laden Artikelseiten außerdem nur bei neuen Artikeln oder geändertem Preis. Kann eine Seite nicht geladen werden, versucht es der nächste Lauf erneut. Die Trefferzahl enthält nur Artikel, die ohne weiteren Seitenaufruf als passend erkannt wurden, sowie neu geprüfte Artikel. Ändern sich Suchkriterien, Shopauswahl oder Shopgruppe eines Auftrags, entfernt ShopScout dessen bisherige Meldungen.
 
 ## Gespeicherte Suchen und Preisvergleich
 
 Beim Speichern und Bearbeiten eines Auftrags kannst du die aktiven Filter und die Suche innerhalb der Ergebnisse unabhängig voneinander ein- oder ausschalten. Den Suchtext für die Ergebnisse kannst du im Auftrag ändern. Beim Öffnen der Suche gelten die ausgewählten Kriterien auch in der App.
 
-Der erste erfolgreiche Durchlauf je Shop legt ohne Meldung die Vergleichspreise fest. Danach melden App oder Telegram neue Artikel mit erkennbarem Preis und Preisänderungen, sofern der Treffer aktuell die gewählten Kriterien erfüllt. Änderungen an Titel oder Verfügbarkeit allein lösen keine Meldung aus. Fehlt vorübergehend der Preis, bleibt der letzte bekannte Wert erhalten.
+Der erste erfolgreiche Durchlauf je Shop legt ohne Meldung die Vergleichspreise fest. Danach melden App oder Telegram neue Artikel und Preisänderungen, sofern der Treffer aktuell die gewählten Kriterien erfüllt. Änderungen an Titel oder Verfügbarkeit allein lösen keine Meldung aus. Neue Artikel ohne erkennbaren Preis werden ebenfalls einmal gemeldet, außer ein Preisfilter ist gesetzt. Wird der Preis später bekannt, folgt eine weitere Meldung. Fehlt vorübergehend der Preis, bleibt der letzte bekannte Wert erhalten. Bei Aufträgen aus älteren Versionen übernimmt der erste Lauf vorhandene Artikel ohne Preis still.
 
 ShopScout speichert die Preise je Auftrag, Shop und Artikel-URL in SQLite und übernimmt vorhandene Vergleichsdaten automatisch. Durch die frühere Begrenzung auf 300 Artikel je Shop können bereits vergessene URLs einmalig als neu erscheinen. Beim Löschen eines Auftrags werden seine Vergleichsdaten entfernt.
 

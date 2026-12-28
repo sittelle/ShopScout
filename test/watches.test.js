@@ -737,3 +737,50 @@ test("Watches open product pages only for refining terms on new or changed price
   assert.equal(opened.length, 2);
   assert.equal((await list()).alerts.length, 0);
 });
+
+test("Articles without a price are reported once, silently adopted after an upgrade and respect price filters", async (t) => {
+  const { store, items } = fixture(t);
+  const sent = [];
+  const svc = watches(store, async (_, msg) => sent.push(msg));
+  const {
+    watches: [{ id }],
+  } = await svc.request(config);
+  const alerts = async () => (await svc.request({ action: "list" })).alerts;
+  await svc.run(id);
+  // Baselines from older versions did not record articles without a price.
+  store.connection.exec("UPDATE watch_baselines SET unpriced=0");
+  items.push({ name: "Deck B", price: "", url: "https://example.org/2" });
+  await svc.run(id);
+  assert.equal((await alerts()).length, 0);
+  items.push({
+    name: "Deck C",
+    price: "Preis auf Anfrage",
+    url: "https://example.org/3",
+  });
+  await svc.run(id);
+  await svc.run(id);
+  assert.deepEqual(
+    (await alerts()).map((a) => [a.name, a.price, a.change]),
+    [["Deck C", "", "Neu"]],
+  );
+  await svc.request({ action: "telegramSave", token, chat: "-234" });
+  items[2].price = "20 €";
+  await svc.run(id);
+  items[2].price = "";
+  await svc.run(id);
+  items[2].price = "20 €";
+  items.push({ name: "Deck D", url: "https://example.org/4" });
+  await svc.run(id);
+  assert.equal(sent.length, 2);
+  assert.match(sent[0], /Deck C · 20 €\nPreis jetzt bekannt/);
+  assert.match(sent[1], /Deck D · Preis unbekannt\nNeu/);
+  assert.doesNotMatch(sent[1], /Deck C/);
+  await svc.request({
+    ...config,
+    id,
+    facets: { maxPrice: "50", currency: "EUR" },
+  });
+  items.push({ name: "Deck E", url: "https://example.org/5" });
+  await svc.run(id);
+  assert.equal(sent.length, 2);
+});
