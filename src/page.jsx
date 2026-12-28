@@ -70,9 +70,11 @@ async function api(url, data, signal) {
             ? 60000
             : url === "/api/browser"
               ? 60000
-              : url === "/api/transfer" || url === "/api/advice"
-                ? 32000
-                : 12000,
+              : data?.action === "recheckCheck"
+                ? 115000
+                : url === "/api/transfer" || url === "/api/advice"
+                  ? 32000
+                  : 12000,
         ),
   });
   if (r.status === 429 && url === "/api/details") throw pauseApp(r);
@@ -528,6 +530,9 @@ export default function App() {
   const [chosenCheck, chooseCheck] = state("");
   const [openedCheck, openCheck] = state("");
   const [checkError, setCheckError] = state("");
+  // Shops whose remaining checks are being tested again after a solved one.
+  const [rechecking, setRechecking] = state([]);
+  const openChecks = useRef([]);
   const countSeq = useRef(0);
   async function syncChecks() {
     const seq = ++countSeq.current;
@@ -999,7 +1004,11 @@ export default function App() {
     })),
   ].filter((c) => c.s && enabled(c.s));
   const nextCheck =
-    checkQueue.find((c) => c.key === chosenCheck) || checkQueue[0];
+    checkQueue.find((c) => c.key === chosenCheck) ||
+    checkQueue.find((c) => !rechecking.includes(c.s.id)) ||
+    checkQueue[0];
+  const nextRechecking = !!nextCheck && rechecking.includes(nextCheck.s.id);
+  openChecks.current = checkQueue;
   const pendingCheck = checkQueue.find((c) => c.key === openedCheck);
   async function completeCheck(check, result) {
     openCheck("");
@@ -1020,6 +1029,45 @@ export default function App() {
     } else {
       model.revive(check.n);
       receive(check.s, check.term, check.n, shopResult(check.s, result));
+    }
+    if (!result.error) await recheckShop(check);
+  }
+  // One solved check usually unlocks the whole shop. Test its other pending
+  // checks one by one, because the server allows one browser per shop.
+  async function recheckShop(solved) {
+    const sid = solved.s.id;
+    const find = (key) => openChecks.current.find((c) => c.key === key);
+    const keys = openChecks.current
+      .filter((c) => c.s.id === sid && c.key !== solved.key)
+      .map((c) => c.key);
+    if (!keys.length) return;
+    setRechecking((ids) => [...ids, sid]);
+    try {
+      for (const key of keys) {
+        // The search may have been closed or repeated in the meantime.
+        const check = find(key);
+        if (!check) continue;
+        // Any failure leaves the check open for the user.
+        if (check.checkId) {
+          await api("/api/watches", { action: "recheckCheck", key, sid }).catch(
+            () => {},
+          );
+          await syncChecks();
+        } else {
+          model.revive(check.n);
+          const { signal } = model.job(check.n).controller;
+          const active = () => !signal.aborted && !!find(key);
+          const result = await pacedCall(
+            active,
+            () => query(check.s, check.term, undefined, signal),
+            false,
+          );
+          if (result && !result.error && active())
+            receive(check.s, check.term, check.n, result);
+        }
+      }
+    } finally {
+      setRechecking((ids) => ids.filter((id) => id !== sid));
     }
   }
   const hidden = current.hidden || [];
@@ -1182,7 +1230,13 @@ export default function App() {
             </i>
             ShopScout
           </strong>
-          {["Suche", "Shopgruppen", "Merkliste", "Aufträge", "Einstellungen"].map((l, i) => (
+          {[
+            "Suche",
+            "Shopgruppen",
+            "Merkliste",
+            "Aufträge",
+            "Einstellungen",
+          ].map((l, i) => (
             <button
               key={i}
               className={page == i ? "on" : ""}
@@ -1220,6 +1274,7 @@ export default function App() {
                     <small>
                       {nextCheck.s.name} · {nextCheck.term}
                       {nextCheck.checkId ? " · Auftrag" : ""}
+                      {nextRechecking ? " · wird erneut geprüft …" : ""}
                     </small>
                   ) : (
                     <select
@@ -1231,6 +1286,9 @@ export default function App() {
                         <option key={c.key} value={c.key}>
                           {c.s.name} · {c.term}
                           {c.checkId ? " · Auftrag" : " · Suche"}
+                          {rechecking.includes(c.s.id)
+                            ? " · wird erneut geprüft …"
+                            : ""}
                         </option>
                       ))}
                     </select>
@@ -1239,6 +1297,7 @@ export default function App() {
               </div>
               <button
                 type="button"
+                disabled={nextRechecking}
                 onClick={() => {
                   setCheckError("");
                   openCheck(nextCheck.key);
@@ -1478,7 +1537,9 @@ export default function App() {
             )}
           </span>
         )}
-        {page === 4 ? <TelegramSettings api={api} /> : page === 3 ? null : page == 1 ? (
+        {page === 4 ? (
+          <TelegramSettings api={api} />
+        ) : page === 3 ? null : page == 1 ? (
           <>
             <div className="bar groupHeading">
               <h2>Shopgruppen</h2>

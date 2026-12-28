@@ -362,6 +362,31 @@ test("A new run clears pending checks immediately. Skipped and deleted checks di
   await service.request({ action: "remove", id });
   assert.deepEqual(await checks(), []);
 });
+test("Rechecking completes a pending check only when the shop no longer asks", async (t) => {
+  const { store, items } = fixture(t);
+  const service = watches(store);
+  const {
+    watches: [{ id }],
+  } = await service.request(config);
+  const blocked = async () => {
+    throw Object.assign(Error("Prüfung"), { verification: true });
+  };
+  store.search = blocked;
+  await service.run(id);
+  const [{ key, sid }] = (await service.request({ action: "count" })).checks;
+  const recheck = () => service.request({ action: "recheckCheck", key, sid });
+  assert.equal((await recheck()).checks.length, 1);
+  store.search = async () => {
+    throw Error("Zeitlimit");
+  };
+  await assert.rejects(recheck(), /Zeitlimit/);
+  assert.equal((await service.request({ action: "count" })).checks.length, 1);
+  store.search = async () => ({ items });
+  assert.deepEqual((await recheck()).checks, []);
+  const { watches: list } = await service.request({ action: "list" });
+  assert.equal(list[0].summary.total, items.length);
+  await assert.rejects(recheck(), /nicht mehr aktuell/);
+});
 test("Paused run resumes once, cancellation ignores late results and keeps the schedule", async (t) => {
   const { store, items } = fixture(t);
   const svc = watches(store);

@@ -67,6 +67,8 @@ Preise erscheinen mit Dezimalkomma und zwei Nachkommastellen. Bei fehlender Wäh
 
 Braucht ein Shop eine manuelle Bestätigung, läuft die Suche bei den übrigen Shops weiter. Auf allen Seiten zeigt ShopScout offene Prüfungen an. Bei mehreren Einträgen kannst du Shop und Suchbegriff auswählen. Mit **Öffnen** startest du die Prüfung im Serverbrowser. **Suche fortsetzen** übernimmt die Ergebnisse, × überspringt die Prüfung.
 
+Nach einer gelösten Prüfung testet ShopScout die übrigen offenen Prüfungen desselben Shops automatisch erneut. Ist keine Bestätigung mehr nötig, übernimmt ShopScout die Ergebnisse und entfernt den Eintrag. Andernfalls bleibt die Prüfung offen.
+
 Offene Suchtabs behalten die Prüfungen im selben Browser. Bei Suchaufträgen speichert der Server die Prüfungen des letzten Laufs für alle Nutzer. Sobald ein neuer Lauf beginnt, verfallen die bisherigen Prüfungen dieses Auftrags. Die Vergleichsdaten der übersprungenen Shops bleiben erhalten. Nach einer Bestätigung verarbeitet ShopScout nur den betroffenen Shop und behält den Zeitplan bei.
 
 ## Telegram für Suchaufträge
