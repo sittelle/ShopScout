@@ -25,6 +25,13 @@
   },
   "devDependencies": {
     "prettier": "^3.6.0",
-    "vite": "8.0.13"
+    "vite": "8.4.5"
+  },
+  "overrides": {
+    "css-what": "^8.1.0",
+    "parse5": "^8.1.1",
+    "linkedom": {
+      "htmlparser2": "^12.0.0"
+    }
   }
 }
