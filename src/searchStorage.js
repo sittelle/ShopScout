@@ -85,7 +85,15 @@ export function persist(data) {
   let budget = 1800000,
     truncated = false;
   for (const tab of ordered) {
-    const size = JSON.stringify(tab.rows).length;
+    let size = JSON.stringify(tab.rows).length;
+    if (size > budget) {
+      // Descriptions can be loaded again, results cannot.
+      tab.rows = tab.rows.map(({ description, ...row }) => {
+        if (description) delete row.detailStatus;
+        return row;
+      });
+      size = JSON.stringify(tab.rows).length;
+    }
     if (size > budget) {
       let used = 0;
       tab.rows = tab.rows.filter(

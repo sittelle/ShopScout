@@ -17,16 +17,15 @@ import Watches from "./Watches.jsx";
 import TelegramSettings from "./TelegramSettings.jsx";
 import Transfer from "./Transfer.jsx";
 import Filters from "./Filters.jsx";
-import { matches, label, watchFacets } from "../shared/filters.js";
+import { matches, needsPage, label, watchFacets } from "../shared/filters.js";
 import {
   formatPrice,
   parsePrice,
   withCurrency,
   comparisons,
-  detailNeeds,
   enrich,
 } from "../shared/offers.js";
-import { rank, compare } from "../shared/rank.js";
+import { compare } from "../shared/rank.js";
 import React from "react";
 import { useState as state, useEffect, useRef } from "react";
 import {
@@ -373,7 +372,7 @@ function SearchProgress({ shops, term, details, tab, model, repeat }) {
       )}
       {details > 0 && (
         <div className="searchProgressDetails">
-          Produktdetails werden ergänzt · noch {details}
+          Artikelseiten werden durchsucht · noch {details}
         </div>
       )}
     </div>
@@ -661,6 +660,81 @@ export default function App() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, []);
+  // Search product pages of the open tab, once the user has stopped typing.
+  const refining =
+    ready && page === 0 && facets.descriptions && facets.within?.trim();
+  const criteria = JSON.stringify([facets, current.hidden, disabledIds]);
+  useEffect(() => {
+    if (!refining || !current.id) return;
+    const n = current.id;
+    let stopped = false;
+    const timer = setTimeout(() => {
+      const byShop = new Map();
+      for (const p of rows) {
+        const shop = group.shops.find((s) => s.id === p.sid);
+        if (
+          !shop ||
+          p.local ||
+          !enabled(shop) ||
+          current.hidden?.includes(p.sid) ||
+          !safeSearchUrl(shop, p.url) ||
+          !needsPage(p, facets)
+        )
+          continue;
+        byShop.set(shop, [...(byShop.get(shop) || []), p]);
+      }
+      let left = [...byShop.values()].flat().length;
+      if (!left) return;
+      model.revive(n);
+      const job = model.job(n),
+        signal = job.controller.signal;
+      const active = () => !stopped && !signal.aborted && valid(n);
+      const progress = (done) => {
+        left -= done;
+        if (active()) patch(n, "loadingDetails", left);
+      };
+      progress(0);
+      for (const [s, items] of byShop) void loadPages(s, items);
+      async function loadPages(s, items) {
+        for (const [i, p] of items.entries()) {
+          const meta = await pacedCall(
+            active,
+            () => api("/api/details", { url: p.url, sid: s.id }, signal),
+            true,
+            job,
+          ).catch(() => ({
+            detailStatus: Date.now() < appUntil ? "paused" : "unavailable",
+          }));
+          if (!meta || signal.aborted || !valid(n)) return;
+          if (["paused", "busy"].includes(meta.detailStatus)) {
+            progress(items.length - i);
+            const error =
+              "Artikelseiten vorübergehend pausiert. Treffer bleiben sichtbar.";
+            patch(n, "errors", (a) => [
+              ...a.filter((e) => e.s.id !== s.id || e.error !== error),
+              { s, error },
+            ]);
+            return;
+          }
+          // Keep a page that arrives after the filter changed.
+          patch(n, "rows", (a) =>
+            a.map((x) =>
+              x.id === p.id
+                ? { ...enrich(x, meta), relevance: x.relevance }
+                : x,
+            ),
+          );
+          progress(1);
+        }
+      }
+    }, 800);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      patch(n, "loadingDetails", 0);
+      pumpCalls();
+    };
+  }, [refining, current.id, criteria, rows.length]);
   useEffect(() => {
     if (!modal || saving) return;
     const escape = (e) => {
@@ -932,56 +1006,10 @@ export default function App() {
         : []),
     ]);
     if (d.error) return;
-    {
-      patch(n, "rows", (a) => [...a, ...d.items]);
-      const host = (v) => new URL(v).hostname.replace(/^www\./, "");
-      if (d.local) return;
-      const jobs = d.items.filter(
-        (p) => host(p.url) === host(s.url) && detailNeeds(p).length,
-      );
-      patch(n, "loadingDetails", (count) => count + jobs.length);
-      const job = model.job(n),
-        signal = job.controller.signal;
-      async function enrichRows() {
-        for (const p of jobs) {
-          if (signal.aborted || !valid(n)) return;
-          let meta;
-          try {
-            meta = await pacedCall(
-              () => !signal.aborted && valid(n),
-              () => api("/api/details", { url: p.url, sid: s.id }, signal),
-              true,
-              job,
-            );
-          } catch {
-            meta = {
-              detailStatus: Date.now() < appUntil ? "paused" : "unavailable",
-            };
-          }
-          if (signal.aborted || !valid(n)) return;
-          while (job.paused && !signal.aborted) await job.pause;
-          if (signal.aborted) return;
-          if (meta.detailStatus === "paused") {
-            patch(n, "loadingDetails", (count) =>
-              Math.max(0, count - (jobs.length - jobs.indexOf(p))),
-            );
-            patch(n, "errors", (a) => [
-              ...a,
-              {
-                s,
-                error:
-                  "Produktdetails vorübergehend pausiert. Treffer bleiben sichtbar.",
-              },
-            ]);
-            return;
-          }
-          const updated = rank([enrich(p, meta)], term)[0];
-          patch(n, "rows", (a) => a.map((x) => (x.id === p.id ? updated : x)));
-          patch(n, "loadingDetails", (count) => Math.max(0, count - 1));
-        }
-      }
-      void enrichRows();
-    }
+    patch(n, "rows", (a) => [
+      ...a,
+      ...(d.local ? d.items.map((p) => ({ ...p, local: true })) : d.items),
+    ]);
   }
   const visibleReports = errors.filter(({ s }) => enabled(s));
   const checks = visibleReports.filter((r) => r.verification);
@@ -1762,7 +1790,7 @@ export default function App() {
             )}
             {page === 0 && loadingDetails > 0 && !shopProgress.length && (
               <div className="progress">
-                Produktdetails werden ergänzt · noch {loadingDetails}
+                Artikelseiten werden durchsucht · noch {loadingDetails}
               </div>
             )}
             {page === 0 && reports.length > 0 && (
@@ -1868,9 +1896,14 @@ export default function App() {
                     <button
                       aria-label="Merken"
                       aria-pressed={liked}
-                      onClick={() =>
-                        F(liked ? fav.filter((f) => f.id != p.id) : [...fav, p])
-                      }
+                      onClick={() => {
+                        const { description, ...item } = p;
+                        F(
+                          liked
+                            ? fav.filter((f) => f.id != p.id)
+                            : [...fav, item],
+                        );
+                      }}
                     >
                       <Heart fill={liked ? "coral" : "none"} />
                     </button>

@@ -128,7 +128,7 @@ test("JSON-LD hat Vorrang vor Selektorwerten, ohne Preisverlust", async () => {
   assert.equal(abc.name, "Baker Deck");
   assert.equal(abc.brand, "Baker");
   assert.equal(abc.price, "42 EUR");
-  assert.equal(abc.description, undefined);
+  assert.equal(abc.description, "Ahorn");
   assert.equal(ohne.price, "39 €");
 });
 test("Produktgruppe in JSON-LD liefert den günstigsten Variantenpreis", async () => {

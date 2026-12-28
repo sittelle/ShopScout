@@ -4,13 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { load } from "cheerio";
 import { extract } from "../server/metadata.js";
 import { detailCache } from "../server/details.js";
-import {
-  gtin,
-  comparisons,
-  enrich,
-  amount,
-  detailNeeds,
-} from "../shared/offers.js";
+import { gtin, comparisons, enrich, amount } from "../shared/offers.js";
 import { rank } from "../shared/rank.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -165,6 +159,8 @@ test("MCP liefert sortierte Angebote aus zwei Shops", async () => {
         {
           name: "Deck",
           url: s.url + "/deck",
+          brand: "Baker",
+          mpn: "AB123",
           price: s.name === "a" ? "42 €" : "39 €",
         },
       ],
@@ -195,21 +191,25 @@ test("MCP liefert sortierte Angebote aus zwei Shops", async () => {
   );
   await client.close();
 });
-test("Artikelseite nur bei Mehrwert", async () => {
-  const full = rank([{ name: "Baker Deck", price: "39 €" }], "Baker Deck")[0];
-  assert.deepEqual(detailNeeds(full), []);
-  assert.deepEqual(detailNeeds({ ...full, price: "" }), ["price"]);
-  assert.deepEqual(detailNeeds({ ...full, ambiguous: true }), ["variant"]);
-  assert.deepEqual(
-    detailNeeds(rank([{ name: "Baker", price: "39 €" }], "Baker 8.25")[0]),
-    ["terms"],
+test("Descriptions are read as plain text and survive variant conflicts", () => {
+  const p = extract(
+    html({
+      ...product,
+      manufacturer: { name: "Woodworks" },
+      description: "<p>Sieben Lagen</p><p>Ahorn &amp; Harz</p>",
+    }),
+    url,
   );
-  assert.deepEqual(
-    detailNeeds(rank([{ name: "Zero", price: "39 €" }], "Baker")[0]),
-    [],
-  );
-  assert.deepEqual(detailNeeds(full, { availability: true }), ["availability"]);
-  let opened = 0;
+  assert.equal(p.description, "Sieben Lagen Ahorn & Harz");
+  assert.equal(p.brand, "Baker");
+  assert.equal(p.manufacturer, "Woodworks");
+  const item = enrich({ name: "Deck", mpn: "other" }, p);
+  assert.equal(item.ambiguous, true);
+  assert.equal(item.description, p.description);
+  assert.equal(item.brand, undefined);
+});
+test("MCP öffnet Artikelseiten nur für verfeinernde Begriffe auf Wunsch", async () => {
+  const opened = [];
   const server = makeServer(
     {
       read: () => ({
@@ -220,11 +220,17 @@ test("Artikelseite nur bei Mehrwert", async () => {
           },
         ],
       }),
-      details: async () => (opened++, {}),
+      details: async (link) => {
+        opened.push(link);
+        return { description: "Aus Ahorn", detailStatus: "ok" };
+      },
     },
     async (s, q) => ({
       items: rank(
-        [{ name: "Baker Deck", url: s.url + "/d", price: "39 €" }],
+        [
+          { name: "Baker Deck", url: s.url + "/d" },
+          { name: "Baker Shirt", url: s.url + "/s", price: "39 €" },
+        ],
         q,
       ),
     }),
@@ -232,10 +238,21 @@ test("Artikelseite nur bei Mehrwert", async () => {
   const client = new Client({ name: "test", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([client.connect(a), server.connect(b)]);
-  await client.callTool({
-    name: "search_products",
-    arguments: { groupId: "one", q: "Baker Deck" },
-  });
-  assert.equal(opened, 0);
+  const call = async (args) =>
+    JSON.parse(
+      (
+        await client.callTool({
+          name: "search_products",
+          arguments: { groupId: "one", q: "Baker Deck", ...args },
+        })
+      ).content[0].text,
+    )[0].items;
+  assert.equal((await call({ details: true })).length, 2);
+  assert.equal((await call({ filters: { within: "ahorn" } })).length, 0);
+  assert.deepEqual(opened, []);
+  const items = await call({ details: true, filters: { within: "ahorn" } });
+  assert.deepEqual(opened, ["https://a.example/d"]);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].description, undefined);
   await client.close();
 });

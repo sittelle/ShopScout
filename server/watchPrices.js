@@ -8,11 +8,13 @@ export function articleUrl(url) {
   return url.href;
 }
 
+// An empty string is a known article without a price, undefined a new article.
 export function priceChange(old, price) {
+  if (old === undefined) return "Neu";
   const next = parsePrice(price);
   if (!next) return "";
   const previous = parsePrice(old);
-  if (!previous) return "Neu";
+  if (!previous) return "Preis jetzt bekannt";
   if (
     previous.value === next.value &&
     (!previous.currency ||
@@ -36,18 +38,30 @@ export function watchPrices(db) {
       FOREIGN KEY(watch, shop) REFERENCES watch_baselines(watch, shop) ON DELETE CASCADE
     ) WITHOUT ROWID;
   `);
+  // Older baselines never recorded articles without a price.
+  if (
+    !db
+      .prepare("PRAGMA table_info(watch_baselines)")
+      .all()
+      .some((c) => c.name === "unpriced")
+  )
+    db.exec(
+      "ALTER TABLE watch_baselines ADD COLUMN unpriced INTEGER NOT NULL DEFAULT 0",
+    );
   const baseline = db.prepare(
-    "SELECT 1 FROM watch_baselines WHERE watch=? AND shop=?",
+    "SELECT unpriced FROM watch_baselines WHERE watch=? AND shop=?",
   );
   const lookup = db.prepare(
     "SELECT price FROM watch_prices WHERE watch=? AND shop=? AND url=?",
   );
-  const mark = db.prepare("INSERT OR IGNORE INTO watch_baselines VALUES (?,?)");
+  const mark = db.prepare(`INSERT INTO watch_baselines (watch,shop,unpriced)
+    VALUES (?,?,?) ON CONFLICT(watch,shop) DO UPDATE SET unpriced=excluded.unpriced
+    WHERE unpriced<excluded.unpriced`);
   const write = db.prepare(`INSERT INTO watch_prices VALUES (?,?,?,?)
     ON CONFLICT(watch,shop,url) DO UPDATE SET price=excluded.price
     WHERE price<>excluded.price`);
-  function save(id, shop, prices) {
-    mark.run(id, shop);
+  function save(id, shop, prices, unpriced = 1) {
+    mark.run(id, shop, unpriced);
     for (const [url, price] of prices) write.run(id, shop, url, price);
   }
 
@@ -64,7 +78,7 @@ export function watchPrices(db) {
           for (const [url, item] of entries)
             if (parsePrice(item.price))
               prices.set(articleUrl(new URL(url)), item.price);
-          save(row.id, sid, prices);
+          save(row.id, sid, prices, 0);
         }
         db.prepare("UPDATE watches SET snapshot='[]' WHERE id=?").run(row.id);
       }
@@ -76,6 +90,7 @@ export function watchPrices(db) {
   }
   return {
     initialized: (id, sid) => !!baseline.get(id, sid),
+    unpriced: (id, sid) => !!baseline.get(id, sid)?.unpriced,
     price: (id, sid, url) => lookup.get(id, sid, url)?.price,
     save,
   };

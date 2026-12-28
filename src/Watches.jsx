@@ -25,7 +25,11 @@ function Criteria({ watch }) {
   const summary = filterSummary(f);
   return summary || f.within ? (
     <p className="watchCriteria">
-      {[summary, f.within && "Ergebnissuche „" + f.within + "“"]
+      {[
+        summary,
+        f.within && "Ergebnissuche „" + f.within + "“",
+        f.descriptions && "Artikelseiten durchsuchen",
+      ]
         .filter(Boolean)
         .join(" · ")}
     </p>
@@ -550,9 +554,12 @@ function SettingsDialog({
               <button
                 type="button"
                 onClick={() =>
-                  setDraft(
-                    Object.fromEntries(Object.keys(fields).map((k) => [k, ""])),
-                  )
+                  setDraft({
+                    ...Object.fromEntries(
+                      Object.keys(fields).map((k) => [k, ""]),
+                    ),
+                    descriptions: draft.descriptions,
+                  })
                 }
               >
                 Filter zurücksetzen
@@ -580,6 +587,28 @@ function SettingsDialog({
               placeholder="Weitere Suchbegriffe (optional)"
             />
           )}
+          {useWithin && within.trim() && (
+            <label className="pick">
+              <input
+                type="checkbox"
+                checked={!!draft.descriptions}
+                onChange={(e) => update("descriptions", e.target.checked)}
+              />
+              <span>
+                Artikelseiten durchsuchen
+                <small className="watchCriteria">
+                  Nur bei neuen Artikeln oder geändertem Preis, wenn alle
+                  Suchbegriffe passen und verfeinernde Begriffe noch fehlen.
+                </small>
+              </span>
+            </label>
+          )}
+          {w.id && (
+            <p>
+              Geänderte Suchkriterien entfernen die bisherigen Meldungen dieses
+              Auftrags.
+            </p>
+          )}
           <label>
             Serverseitig prüfen
             <select name="hours" defaultValue={w.hours || 0}>
@@ -593,7 +622,8 @@ function SettingsDialog({
           <p>Benachrichtigungen verwaltest du zentral unter „Einstellungen“.</p>
           <p>
             Der erste Lauf je Shop dient als Vergleich. Danach meldet ShopScout
-            nur passende Artikel mit neuem oder geändertem Preis.
+            passende neue Artikel und Preisänderungen, auch wenn der Preis
+            fehlt.
           </p>
           {error && <p role="alert">{error}</p>}
           <button

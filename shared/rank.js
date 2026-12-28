@@ -27,10 +27,17 @@ export function rank(items, q) {
   const terms = [...new Set(words(q))];
   return items
     .map((item) => {
-      const title = words([item.brand, item.name, item.detailTitle].join(" ")),
+      const title = words([item.brand, item.manufacturer, item.name].join(" ")),
         // Structured attributes (schema.org) count as a second source.
         attributes = words(
-          [item.color, item.size, item.material, item.mpn, item.sku].join(" "),
+          [
+            item.color,
+            item.size,
+            item.material,
+            item.mpn,
+            item.sku,
+            item.gtin,
+          ].join(" "),
         );
       const inTitle = [],
         inAttributes = [],

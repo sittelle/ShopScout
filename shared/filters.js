@@ -65,7 +65,8 @@ const fold = (v) =>
     .normalize("NFKC")
     .toLowerCase()
     .replaceAll("ß", "ss");
-// Free-text search within results: every word must appear somewhere.
+// Refining terms: every word must appear in the name, an attribute or an
+// already loaded description. The shop name says nothing about the article.
 export function contains(item, text) {
   const words = fold(text).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
@@ -74,12 +75,14 @@ export function contains(item, text) {
       item.name,
       item.detailTitle,
       item.brand,
-      item.shop,
+      item.manufacturer,
       item.color,
       item.size,
       item.material,
       item.mpn,
       item.sku,
+      item.gtin,
+      item.description,
     ].join(" "),
   );
   return words.every((w) => haystack.includes(w));
@@ -107,15 +110,33 @@ export function matches(item, f = {}) {
   return true;
 }
 
+// The only reason to open a product page: the user wants descriptions searched,
+// the article has every search term, and only refining terms are still missing.
+export function needsPage(item, f = {}) {
+  const r = item.relevance;
+  return !!(
+    f.descriptions &&
+    f.within?.trim() &&
+    r?.total &&
+    r.matched === r.total &&
+    !item.description &&
+    !item.detailStatus &&
+    !contains(item, f.within) &&
+    matches(item, { ...f, within: "" })
+  );
+}
+
 // Both the scheduler and the interactive tab use the same enabled criteria.
 export function watchFacets({
   facets = {},
   useFilters = true,
   useWithin = true,
 }) {
-  const { within, ...filters } = facets;
+  const { within, descriptions, ...filters } = facets;
   return {
     ...(useFilters ? filters : {}),
-    ...(useWithin && within?.trim() ? { within: within.trim() } : {}),
+    ...(useWithin && within?.trim()
+      ? { within: within.trim(), ...(descriptions ? { descriptions } : {}) }
+      : {}),
   };
 }

@@ -151,7 +151,13 @@ export function enrich(item, meta) {
       (k) => item[k] && meta[k] && norm(item[k]) !== norm(meta[k]),
     )
   )
-    return { ...item, ambiguous: true };
+    return {
+      ...item,
+      ...(meta.description ? { description: meta.description } : {}),
+      detailStatus: meta.detailStatus,
+      checkedAt: meta.checkedAt,
+      ambiguous: true,
+    };
   // An unambiguous price from the product page's structured data wins.
   const verified =
     !meta.ambiguous &&
@@ -160,14 +166,4 @@ export function enrich(item, meta) {
   if (!verified && (amount(item.price) || (item.price && !amount(meta.price))))
     result.price = item.price;
   return result;
-}
-// Open a product page only when it can add what the result list lacks.
-export function detailNeeds(item, { availability = false } = {}) {
-  const r = item.relevance,
-    needs = [];
-  if (!amount(item.price)) needs.push("price");
-  if (item.ambiguous) needs.push("variant");
-  if (r?.total && r.matched > 0 && r.matched < r.total) needs.push("terms");
-  if (availability && !item.availability) needs.push("availability");
-  return needs;
 }

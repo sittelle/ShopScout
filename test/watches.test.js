@@ -697,3 +697,90 @@ test("Changing the term mid-run discards stale results and starts a silent price
   await svc.run(id);
   assert.equal((await svc.request({ action: "count" })).unread, 1);
 });
+
+test("Watches open product pages only for refining terms on new or changed prices", async (t) => {
+  const { store, items } = fixture(t);
+  const svc = watches(store);
+  const opened = [];
+  let page = { detailStatus: "ok", description: "Aus Ahorn", price: "1 €" };
+  store.details = async (url) => (opened.push(url), page);
+  const facets = { allWords: true, within: "ahorn", descriptions: true };
+  const {
+    watches: [{ id }],
+  } = await svc.request({ ...config, facets });
+  const list = () => svc.request({ action: "list" });
+  await svc.run(id);
+  await svc.run(id);
+  assert.deepEqual(opened, []);
+  items[0].price = "30 €";
+  items.push({ name: "Hose", price: "9 €", url: "https://example.org/2" });
+  page = { detailStatus: "unavailable" };
+  await svc.run(id);
+  assert.equal((await list()).unread, 0);
+  assert.match((await list()).watches[0].message, /1 Artikelseite/);
+  page = { detailStatus: "ok", description: "Aus Ahorn", price: "1 €" };
+  await svc.run(id);
+  await svc.run(id);
+  assert.deepEqual(opened, [items[0].url, items[0].url]);
+  const { alerts } = await list();
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].change, "35 € → 30 €");
+  // Without the option the page stays closed.
+  await svc.request({
+    ...config,
+    id,
+    facets: { ...facets, descriptions: false },
+  });
+  assert.equal((await list()).alerts.length, 0);
+  items[0].price = "20 €";
+  await svc.run(id);
+  assert.equal(opened.length, 2);
+  assert.equal((await list()).alerts.length, 0);
+});
+
+test("Articles without a price are reported once, silently adopted after an upgrade and respect price filters", async (t) => {
+  const { store, items } = fixture(t);
+  const sent = [];
+  const svc = watches(store, async (_, msg) => sent.push(msg));
+  const {
+    watches: [{ id }],
+  } = await svc.request(config);
+  const alerts = async () => (await svc.request({ action: "list" })).alerts;
+  await svc.run(id);
+  // Baselines from older versions did not record articles without a price.
+  store.connection.exec("UPDATE watch_baselines SET unpriced=0");
+  items.push({ name: "Deck B", price: "", url: "https://example.org/2" });
+  await svc.run(id);
+  assert.equal((await alerts()).length, 0);
+  items.push({
+    name: "Deck C",
+    price: "Preis auf Anfrage",
+    url: "https://example.org/3",
+  });
+  await svc.run(id);
+  await svc.run(id);
+  assert.deepEqual(
+    (await alerts()).map((a) => [a.name, a.price, a.change]),
+    [["Deck C", "", "Neu"]],
+  );
+  await svc.request({ action: "telegramSave", token, chat: "-234" });
+  items[2].price = "20 €";
+  await svc.run(id);
+  items[2].price = "";
+  await svc.run(id);
+  items[2].price = "20 €";
+  items.push({ name: "Deck D", url: "https://example.org/4" });
+  await svc.run(id);
+  assert.equal(sent.length, 2);
+  assert.match(sent[0], /Deck C · 20 €\nPreis jetzt bekannt/);
+  assert.match(sent[1], /Deck D · Preis unbekannt\nNeu/);
+  assert.doesNotMatch(sent[1], /Deck C/);
+  await svc.request({
+    ...config,
+    id,
+    facets: { maxPrice: "50", currency: "EUR" },
+  });
+  items.push({ name: "Deck E", url: "https://example.org/5" });
+  await svc.run(id);
+  assert.equal(sent.length, 2);
+});
