@@ -146,6 +146,22 @@ export function watches(store, deliver = send) {
     }
     return run(target.watch, { ...target, result });
   }
+  // Try again without the user, e.g. after another check unlocked the shop.
+  async function recheck(key, sid) {
+    const { gid, term } = checkPending(key, sid);
+    const shop = store
+      .read()
+      .groups.find((g) => g.id === gid)
+      .shops.find((s) => s.id === sid);
+    let result;
+    try {
+      result = await store.search(shop, term);
+    } catch (e) {
+      if (e.verification) return;
+      throw e;
+    }
+    if (!result.verification) await resolveCheck(key, sid, result);
+  }
   async function run(id, completion) {
     const w = get(id);
     if (!w || active.has(id)) return;
@@ -383,6 +399,10 @@ export function watches(store, deliver = send) {
       return { unread: unread(), checks: pendingChecks() };
     if (action === "skipCheck") {
       await resolveCheck(data.key, data.sid);
+      return { unread: unread(), checks: pendingChecks() };
+    }
+    if (action === "recheckCheck") {
+      await recheck(data.key, data.sid);
       return { unread: unread(), checks: pendingChecks() };
     }
     if (action === "list") return list();
