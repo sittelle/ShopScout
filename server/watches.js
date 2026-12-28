@@ -2,14 +2,15 @@ import { articleUrl, priceChange, watchPrices } from "./watchPrices.js";
 import { send, telegramSettings } from "./telegram.js";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { matches, fields, label, watchFacets } from "../shared/filters.js";
-import { rank } from "../shared/rank.js";
 import {
-  parsePrice,
-  withCurrency,
-  detailNeeds,
-  enrich,
-} from "../shared/offers.js";
+  matches,
+  needsPage,
+  fields,
+  label,
+  watchFacets,
+} from "../shared/filters.js";
+import { rank } from "../shared/rank.js";
+import { parsePrice, withCurrency, enrich } from "../shared/offers.js";
 import { check } from "./search.js";
 
 const text = z.string().trim().max(512);
@@ -19,6 +20,7 @@ const filters = z.object({
   ),
   allWords: z.boolean().optional(),
   within: text.optional(),
+  descriptions: z.boolean().optional(),
   minRating: text.optional(),
   currency: text.optional(),
   minPrice: text.optional(),
@@ -226,7 +228,7 @@ export function watches(store, deliver = send) {
       const updates = new Map(),
         events = [];
       const criteria = watchFacets(w);
-      let { partial, errors, total, changes } = w.summary;
+      let { partial, errors, total, changes, pages = 0 } = w.summary;
       for (const shop of shops) {
         await checkpoint();
         try {
@@ -242,28 +244,48 @@ export function watches(store, deliver = send) {
           const before = prices.initialized(id, shop.id);
           const seen = new Map();
           const found = [];
+          let failures = 0;
           for (let item of items) {
             if (active.get(id) !== job) return;
             const u = check(item.url);
             if (u.href.length > 2048) continue;
-            if (
-              host(u) === host(shop.url) &&
-              detailNeeds(item, { availability: true }).length
-            ) {
-              await checkpoint();
-              const meta = await store.details(u.href);
-              await checkpoint();
-              item = rank([enrich(item, meta)], w.q)[0];
-            }
+            const link = u.href;
             const key = articleUrl(u);
             if (seen.has(key)) continue;
-            item = { ...item, price: withCurrency(item.price, shop.currency) };
-            const match = matches({ ...item, shop: shop.name }, criteria);
+            [item] = rank(
+              [{ ...item, price: withCurrency(item.price, shop.currency) }],
+              w.q,
+            );
+            let match = matches(item, criteria);
             if (match) total++;
             const price = String(item.price ?? "").trim();
             if (price.length > 80 || !parsePrice(price)) continue;
             const old = prices.price(id, shop.id, key);
             const change = priceChange(old, price);
+            // Only a new or changed price can cause an alert and justify a page.
+            if (
+              !match &&
+              before &&
+              change &&
+              host(u) === host(shop.url) &&
+              needsPage(item, criteria)
+            ) {
+              const meta =
+                failures < 3 ? await store.details(link) : { detailStatus: "" };
+              await checkpoint();
+              if (!["ok", "empty"].includes(meta.detailStatus)) {
+                // Keep the old price, so the next run tries this article again.
+                failures =
+                  meta.detailStatus === "unavailable" ? failures + 1 : 3;
+                pages++;
+                continue;
+              }
+              match = matches(
+                { ...enrich(item, meta), price: item.price },
+                criteria,
+              );
+              if (match) total++;
+            }
             // Keep the last known currency when a page temporarily omits it.
             seen.set(
               key,
@@ -304,14 +326,15 @@ export function watches(store, deliver = send) {
       if (completion && !pendingChecks().some((c) => c.key === completion.key))
         throw Error("Prüfung nicht mehr aktuell.");
       changes += events.length;
-      w.summary = { partial, errors, total, changes };
+      w.summary = { partial, errors, total, changes, pages };
       w.message =
         total +
         " Treffer · " +
         changes +
         " Meldungen" +
         (partial ? " · " + partial + " Shop(s) mit Teilergebnissen" : "") +
-        (errors ? " · " + errors + " Shop(s) fehlgeschlagen" : "");
+        (errors ? " · " + errors + " Shop(s) fehlgeschlagen" : "") +
+        (pages ? " · " + pages + " Artikelseite(n) nicht geladen" : "");
       const bot =
         telegram.current() ||
         JSON.parse(
@@ -474,6 +497,9 @@ export function watches(store, deliver = send) {
     try {
       if (replaced)
         db.prepare("DELETE FROM watch_baselines WHERE watch=?").run(w.id);
+      // Alerts found with other criteria would look like wrong matches.
+      if (old && criteriaKey(old) !== criteriaKey(w))
+        db.prepare("DELETE FROM alerts WHERE watch=?").run(w.id);
       db.prepare(
         "INSERT INTO watches (id,config,snapshot) VALUES (?,?,'[]') ON CONFLICT(id) DO UPDATE SET config=excluded.config",
       ).run(w.id, JSON.stringify(w));

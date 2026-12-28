@@ -1,6 +1,6 @@
 import { resolveName } from "./shopname.js";
-import { matches } from "../shared/filters.js";
-import { comparisons, detailNeeds, enrich } from "../shared/offers.js";
+import { matches, needsPage } from "../shared/filters.js";
+import { comparisons, enrich } from "../shared/offers.js";
 import { compare, rank } from "../shared/rank.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -121,13 +121,19 @@ export function makeServer(db, run = db.search || search) {
       q,
       details: z
         .boolean()
-        .default(true)
+        .default(false)
         .describe(
-          "Artikelseiten nur öffnen, wenn sie fehlende Angaben liefern können",
+          "Artikelseiten durchsuchen: Beschreibungen nur laden, wenn ein Artikel alle Suchbegriffe enthält und Begriffe aus filters.within noch fehlen",
         ),
       filters: z
         .object({
           allWords: z.boolean().optional(),
+          within: z
+            .string()
+            .trim()
+            .max(512)
+            .optional()
+            .describe("Verfeinernde Begriffe, alle müssen vorkommen"),
           brand: z.array(name).optional(),
           size: z.array(name).optional(),
           color: z.array(name).optional(),
@@ -158,18 +164,18 @@ export function makeServer(db, run = db.search || search) {
             if (r.pages) row.pages = r.pages;
             if (r.partial) row.partial = r.partial;
             if (r.limited) row.limited = true;
-            let items = r.items;
+            let items = rank(r.items, q);
+            const criteria = { ...filters, descriptions: details };
             if (details && db.details) {
               const end = Date.now() + 10000;
-              for (
-                let i = 0;
-                i < Math.min(10, items.length) && Date.now() < end;
-                i++
-              ) {
-                const item = items[i];
-                const host = (v) => new URL(v).hostname.replace(/^www\./, "");
-                if (host(item.url) !== host(s.url) || !detailNeeds(item).length)
-                  continue;
+              const host = (v) => new URL(v).hostname.replace(/^www\./, "");
+              const missing = items
+                .filter(
+                  (p) => host(p.url) === host(s.url) && needsPage(p, criteria),
+                )
+                .slice(0, 10);
+              for (const item of missing) {
+                if (Date.now() >= end) break;
                 try {
                   const meta = await Promise.race([
                     db.details(item.url),
@@ -178,14 +184,18 @@ export function makeServer(db, run = db.search || search) {
                     ),
                   ]);
                   if (!meta) break;
-                  items[i] = enrich(item, meta);
+                  items[items.indexOf(item)] = enrich(item, meta);
                 } catch {}
               }
             }
-            row.items = rank(items, q)
-              .filter((item) => matches(item, filters))
+            row.items = items
+              .filter((item) => matches(item, criteria))
               .slice(0, limit)
-              .map((item) => ({ ...item, shop: s.name, sid: s.id }));
+              .map(({ description, ...item }) => ({
+                ...item,
+                shop: s.name,
+                sid: s.id,
+              }));
           } catch (e) {
             row.error = e.message;
           }

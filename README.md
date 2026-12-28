@@ -63,6 +63,14 @@ Die Shopliste im Suchstatus klappt nach dem letzten Shop automatisch ein. **Erne
 
 Preise erscheinen mit Dezimalkomma und zwei Nachkommastellen. Bei fehlender Währung verwendet ShopScout die Angabe unter **Shop bearbeiten → Manuelle Konfiguration → Währung**. Ohne Zuordnung erscheint ¤, bei fehlendem Betrag ein Strich. Es findet keine Umrechnung statt.
 
+## Suchbegriffe, Verfeinerung und Artikelseiten
+
+Suchbegriffe vergleicht ShopScout mit Artikelname, Marke, Hersteller, Farbe, Größe, Material und Artikelnummern aus der Trefferliste. **Alle Suchwörter** blendet Artikel aus, denen ein Begriff fehlt. Ohne diese Option erscheinen alle Ergebnisse der Shops.
+
+**In den Ergebnissen suchen** verfeinert die Treffer mit weiteren Begriffen. Dieselben Angaben und bereits geladene Beschreibungen werden durchsucht, der Shopname nicht. Mit **Artikelseiten durchsuchen** lädt ShopScout zusätzlich die Artikelseite. Das geschieht nur, wenn ein Artikel alle Suchbegriffe enthält, die übrigen Filter erfüllt und verfeinernde Begriffe noch fehlen. Aus anderen Gründen öffnet die Suche keine Artikelseiten, auch nicht bei fehlendem Preis oder fehlender Verfügbarkeit.
+
+Suchaufträge laden Artikelseiten außerdem nur bei neuem oder geändertem Preis. Kann eine Seite nicht geladen werden, versucht es der nächste Lauf erneut. Die Trefferzahl enthält nur Artikel, die ohne weiteren Seitenaufruf als passend erkannt wurden, sowie neu geprüfte Artikel. Ändern sich Suchkriterien, Shopauswahl oder Shopgruppe eines Auftrags, entfernt ShopScout dessen bisherige Meldungen.
+
 ## Gespeicherte Suchen und Preisvergleich
 
 Beim Speichern und Bearbeiten eines Auftrags kannst du die aktiven Filter und die Suche innerhalb der Ergebnisse unabhängig voneinander ein- oder ausschalten. Den Suchtext für die Ergebnisse kannst du im Auftrag ändern. Beim Öffnen der Suche gelten die ausgewählten Kriterien auch in der App.

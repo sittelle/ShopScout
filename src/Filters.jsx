@@ -19,7 +19,7 @@ export default function Filters({
   const count =
     Object.entries(f).filter(
       ([k, v]) =>
-        !["allWords", "within"].includes(k) &&
+        !["allWords", "within", "descriptions"].includes(k) &&
         (Array.isArray(v) ? v.length : v !== ""),
     ).length + (hidden.length ? 1 : 0);
   const currencies = [
@@ -75,6 +75,19 @@ export default function Filters({
             </button>
           )}
         </label>
+        {f.within?.trim() && (
+          <label
+            className="allwords"
+            title="Lädt Artikelseiten nur, wenn ein Artikel alle Suchbegriffe enthält und verfeinernde Begriffe noch fehlen."
+          >
+            <input
+              type="checkbox"
+              checked={!!f.descriptions}
+              onChange={(e) => update({ descriptions: e.target.checked })}
+            />
+            Artikelseiten durchsuchen
+          </label>
+        )}
         {(f.allWords || f.within || count > 0) && (
           <button className="clear" onClick={reset}>
             Zurücksetzen

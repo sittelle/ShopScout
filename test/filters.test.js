@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { rank } from "../shared/rank.js";
-import { matches, options } from "../shared/filters.js";
+import { matches, needsPage, options } from "../shared/filters.js";
 const item = {
   brand: "Spitfire",
   name: "Formula Four 97A",
@@ -59,11 +59,30 @@ test("Preisgrenzen, Währungen und Mindestbewertung", () => {
   assert.ok(!matches(item, { maxPrice: 59 }));
   assert.ok(!matches({ ...item, price: "unbekannt" }, { minPrice: 0 }));
 });
-test("Suche in den Ergebnissen über Name, Marke, Shop und Merkmale", () => {
+test("Suche in den Ergebnissen über Name, Hersteller, Merkmale und geladene Beschreibung, nicht den Shop", () => {
   const p = { ...item, shop: "Beispielshop" };
   assert.ok(matches(p, { within: "" }));
   assert.ok(matches(p, { within: "formula spitfire" }));
-  assert.ok(matches(p, { within: "BEISPIEL" }));
+  assert.ok(!matches(p, { within: "BEISPIEL" }));
+  assert.ok(matches({ ...p, manufacturer: "Deluxe" }, { within: "deluxe" }));
+  assert.ok(!matches(p, { within: "ahorn" }));
+  assert.ok(matches({ ...p, description: "Aus Ahorn" }, { within: "ahorn" }));
   assert.ok(matches(p, { within: "white 54" }));
   assert.ok(!matches(p, { within: "spitfire schwarz" }));
+});
+test("Artikelseite nur für fehlende verfeinernde Begriffe bei vollständigem Treffer", () => {
+  const f = { within: "ahorn", descriptions: true };
+  const [full] = rank([item], "Spitfire 97a 54mm");
+  assert.equal(needsPage(full, f), true);
+  assert.equal(needsPage({ ...full, price: "" }, f), true);
+  for (const [p, filter] of [
+    [full, { within: "ahorn" }],
+    [full, { descriptions: true }],
+    [full, { ...f, within: "white" }],
+    [full, { ...f, maxPrice: 10 }],
+    [{ ...full, description: "Kern aus Esche" }, f],
+    [{ ...full, detailStatus: "unavailable" }, f],
+    [rank([item], "Spitfire 97a 60mm")[0], f],
+  ])
+    assert.equal(needsPage(p, filter), false);
 });

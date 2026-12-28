@@ -697,3 +697,43 @@ test("Changing the term mid-run discards stale results and starts a silent price
   await svc.run(id);
   assert.equal((await svc.request({ action: "count" })).unread, 1);
 });
+
+test("Watches open product pages only for refining terms on new or changed prices", async (t) => {
+  const { store, items } = fixture(t);
+  const svc = watches(store);
+  const opened = [];
+  let page = { detailStatus: "ok", description: "Aus Ahorn", price: "1 €" };
+  store.details = async (url) => (opened.push(url), page);
+  const facets = { allWords: true, within: "ahorn", descriptions: true };
+  const {
+    watches: [{ id }],
+  } = await svc.request({ ...config, facets });
+  const list = () => svc.request({ action: "list" });
+  await svc.run(id);
+  await svc.run(id);
+  assert.deepEqual(opened, []);
+  items[0].price = "30 €";
+  items.push({ name: "Hose", price: "9 €", url: "https://example.org/2" });
+  page = { detailStatus: "unavailable" };
+  await svc.run(id);
+  assert.equal((await list()).unread, 0);
+  assert.match((await list()).watches[0].message, /1 Artikelseite/);
+  page = { detailStatus: "ok", description: "Aus Ahorn", price: "1 €" };
+  await svc.run(id);
+  await svc.run(id);
+  assert.deepEqual(opened, [items[0].url, items[0].url]);
+  const { alerts } = await list();
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].change, "35 € → 30 €");
+  // Without the option the page stays closed.
+  await svc.request({
+    ...config,
+    id,
+    facets: { ...facets, descriptions: false },
+  });
+  assert.equal((await list()).alerts.length, 0);
+  items[0].price = "20 €";
+  await svc.run(id);
+  assert.equal(opened.length, 2);
+  assert.equal((await list()).alerts.length, 0);
+});

@@ -1,8 +1,17 @@
+import { load } from "cheerio";
 import { gtin } from "../shared/offers.js";
 const clean = (v) =>
   typeof v === "string" || typeof v === "number"
     ? String(v).replace(/\s+/g, " ").trim().slice(0, 512)
     : "";
+// Descriptions are only searched, never displayed. Shops often embed HTML.
+const plain = (v) =>
+  typeof v !== "string"
+    ? ""
+    : (/[<&]/.test(v) ? load(v.replace(/</g, " <")).text() : v)
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 5000);
 const filled = (obj) =>
   Object.fromEntries(Object.entries(obj).filter(([, v]) => v));
 export function product(v) {
@@ -10,8 +19,12 @@ export function product(v) {
     o = offers[0] || {},
     r = v.aggregateRating || {};
   const price = o.price ?? o.priceSpecification?.price;
+  const brand = clean(v.brand?.name || v.brand),
+    manufacturer = clean(v.manufacturer?.name || v.manufacturer);
   return filled({
-    brand: clean(v.brand?.name || v.brand || v.manufacturer?.name),
+    brand: brand || manufacturer,
+    manufacturer: brand && manufacturer !== brand ? manufacturer : "",
+    description: plain(v.description),
     mpn: clean(v.mpn),
     sku: clean(v.sku),
     gtin: gtin(v.gtin14 || v.gtin13 || v.gtin12 || v.gtin8 || v.gtin || v.ean),
@@ -42,7 +55,7 @@ export function micro(node) {
     return el.attr("content") || el.attr("href") || el.text().trim();
   }
   const v = Object.fromEntries(
-    "sku mpn gtin gtin8 gtin12 gtin13 gtin14 brand size color material"
+    "sku mpn gtin gtin8 gtin12 gtin13 gtin14 brand manufacturer size color material description"
       .split(" ")
       .map((k) => [k, get(k)]),
   );
@@ -107,6 +120,11 @@ export function extract($, url) {
   const info = filled({
     name: meta("og:title") || clean(first("name")?.text()),
     brand: meta("product:brand"),
+    description: plain(
+      $('meta[property="og:description"],meta[name="description"]')
+        .first()
+        .attr("content"),
+    ),
     availability: meta("product:availability"),
     gtin: gtin(meta("product:gtin") || meta("product:ean")),
     sku: meta("product:retailer_item_id"),
