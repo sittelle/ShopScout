@@ -1,3 +1,4 @@
+import { refinement, testRefinement } from "./refinement.js";
 import { amount } from "./offers.js";
 
 export const fields = {
@@ -65,11 +66,11 @@ const fold = (v) =>
     .normalize("NFKC")
     .toLowerCase()
     .replaceAll("ß", "ss");
-// Refining terms: every word must appear in the name, an attribute or an
-// already loaded description. The shop name says nothing about the article.
+// A leaf matches all of its words across the available product fields.
 export function contains(item, text) {
-  const words = fold(text).split(/\s+/).filter(Boolean);
-  if (!words.length) return true;
+  if (!text?.trim()) return true;
+  const { tree, error } = refinement(text);
+  if (error) return false;
   const haystack = fold(
     [
       item.name,
@@ -85,7 +86,11 @@ export function contains(item, text) {
       item.description,
     ].join(" "),
   );
-  return words.every((w) => haystack.includes(w));
+  return testRefinement(tree, (term) =>
+    fold(term)
+      .split(/\s+/)
+      .every((w) => haystack.includes(w)),
+  );
 }
 export function matches(item, f = {}) {
   const r = item.relevance;
@@ -117,6 +122,7 @@ export function needsPage(item, f = {}) {
   return !!(
     f.descriptions &&
     f.within?.trim() &&
+    !refinement(f.within).error &&
     r?.total &&
     r.matched === r.total &&
     !item.description &&

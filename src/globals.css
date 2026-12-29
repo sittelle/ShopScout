@@ -1608,3 +1608,186 @@ body:has(.shade, dialog[open]) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 12px;
 }
+
+.refineBox {
+  display: flex;
+  flex: 1 1 350px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.refineBox .within {
+  flex: 1 1 165px;
+  min-height: 44px;
+  max-width: none;
+}
+.refineBox .within input {
+  border: none;
+  margin: 0;
+  width: 0;
+  padding: 10px 4px 10px 34px;
+}
+.refineBox .within:focus-within {
+  outline: 2px solid #c54413;
+}
+.refineBox [role="alert"] {
+  flex-basis: 100%;
+}
+.logicOpen,
+.logicExample,
+.logicAdd button {
+  color: #963608;
+  font-size: 13px;
+  gap: 5px;
+}
+.logicOpen {
+  background: #fff1e9;
+  border-radius: 10px;
+  min-height: 44px;
+}
+.logicDialog {
+  width: min(520px, 96vw);
+  max-width: none;
+  max-height: 90dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  color: #20201e;
+  background: white;
+  overscroll-behavior: contain;
+}
+.logicDialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.logicDialog::backdrop {
+  background: #17161377;
+}
+.logicHeading,
+.logicBar,
+.logicAdd,
+.logicRow,
+.logicSwitch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.logicDialog button {
+  min-height: 44px;
+  flex-shrink: 0;
+}
+.logicDialog button[aria-label] {
+  width: 44px;
+  padding: 0;
+}
+.logicHeading {
+  padding: 8px 10px 8px 18px;
+  border-bottom: 1px solid #eee;
+}
+.logicHeading h2 {
+  margin: 0;
+  font-size: 19px;
+  letter-spacing: -0.4px;
+}
+.logicScroll {
+  padding: 0 12px 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.logicScroll p {
+  font-size: 14px;
+  margin: 12px 4px;
+}
+.logicExample {
+  padding: 4px;
+  text-align: left;
+}
+.logicGroup {
+  border-radius: 14px;
+  padding: 8px 4px 2px 9px;
+  background: #f6f6f3;
+  border-left: 3px solid #888880;
+}
+.logicGroup[data-op="or"] {
+  border-color: #ed652b;
+  background: #fff1e9;
+}
+.logicJoin {
+  font-size: 12px;
+  font-weight: 700;
+  color: #64645f;
+  padding: 5px 8px;
+}
+.logicBar {
+  margin-bottom: 6px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.logicSwitch {
+  background: #fff;
+  border-radius: 10px;
+  padding: 2px;
+}
+.logicSwitch button {
+  padding: 6px 12px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+.logicSwitch [aria-pressed="true"] {
+  background: #292925;
+  color: white;
+}
+.logicGroup[data-op="or"] > .logicBar [aria-pressed="true"] {
+  background: #af3e0b;
+}
+.logicRow input {
+  background: white;
+  border: 1px solid #d5d5ce;
+  border-radius: 9px;
+  font-size: 16px;
+  padding: 10px;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+}
+.logicAdd {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.logicAdd button {
+  padding: 5px;
+}
+.logicAdd svg {
+  width: 16px;
+}
+.logicFoot {
+  padding: 12px 16px max(6px, env(safe-area-inset-bottom));
+  border-top: 1px solid #eee;
+}
+.logicPreview {
+  font-size: 14px;
+  max-height: 12dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  margin-bottom: 8px;
+}
+.logicFoot button:disabled {
+  opacity: 0.5;
+}
+@media (max-width: 600px) {
+  .logicDialog {
+    margin: auto 0 0;
+    width: 100%;
+    border-radius: 20px 20px 0 0;
+    max-height: 94dvh;
+  }
+  .refineBox {
+    flex-basis: 100%;
+  }
+  .logicGroup .logicGroup {
+    padding-left: 6px;
+    padding-right: 2px;
+  }
+}

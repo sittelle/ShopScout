@@ -67,6 +67,14 @@ Preise erscheinen mit Dezimalkomma und zwei Nachkommastellen. Bei fehlender Wäh
 
 Suchbegriffe vergleicht ShopScout mit Artikelname, Marke, Hersteller, Farbe, Größe, Material und Artikelnummern aus der Trefferliste. **Alle Suchwörter** blendet Artikel aus, denen ein Begriff fehlt. Ohne diese Option erscheinen alle Ergebnisse der Shops.
 
+**UND / ODER** neben der Ergebnissuche öffnet einen Editor für verschachtelte Gruppen. Du kannst dieselben Ausdrücke direkt in die Subsuche eingeben. Verwende Großbuchstaben für AND, OR, UND und ODER. Leerzeichen bedeuten UND. UND bindet stärker als ODER. Klammern legen fest, welche Begriffe zusammengehören.
+
+- `TSG (Meta OR Evolution)` verlangt TSG und mindestens einen der beiden Modellnamen.
+- `(TSG OR Pro-Tec) AND (schwarz OR blau)` kombiniert zwei unabhängige Gruppen.
+- `TSG AND (Meta OR (Evolution AND blau))` verlangt die Farbe nur bei Evolution.
+
+Du kannst bis zu fünf Klammerpaare ineinander verschachteln und 512 Zeichen verwenden. Die Bedingungen gelten ebenso für gespeicherte Aufträge. An die Shops geht weiterhin nur die Hauptsuche.
+
 **In den Ergebnissen suchen** verfeinert die Treffer mit weiteren Begriffen. Dieselben Angaben und bereits geladene Beschreibungen werden durchsucht, der Shopname nicht. Mit **Artikelseiten durchsuchen** lädt ShopScout zusätzlich die Artikelseite. Das geschieht nur, wenn ein Artikel alle Suchbegriffe enthält, die übrigen Filter erfüllt und verfeinernde Begriffe noch fehlen. Aus anderen Gründen öffnet die Suche keine Artikelseiten, auch nicht bei fehlendem Preis oder fehlender Verfügbarkeit.
 
 Suchaufträge laden Artikelseiten außerdem nur bei neuen Artikeln oder geändertem Preis. Kann eine Seite nicht geladen werden, versucht es der nächste Lauf erneut. Die Trefferzahl enthält nur Artikel, die ohne weiteren Seitenaufruf als passend erkannt wurden, sowie neu geprüfte Artikel. Ändern sich Suchkriterien, Shopauswahl oder Shopgruppe eines Auftrags, entfernt ShopScout dessen bisherige Meldungen.

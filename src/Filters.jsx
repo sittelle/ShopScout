@@ -1,6 +1,7 @@
+import Refinement from "./Refinement.jsx";
 import { useDismiss } from "./useDismiss.js";
 import React, { useState } from "react";
-import { SlidersHorizontal, ChevronDown, Search, X } from "lucide-react";
+import { SlidersHorizontal, ChevronDown } from "lucide-react";
 import { fields, options } from "../shared/filters.js";
 import { amount } from "../shared/offers.js";
 
@@ -56,25 +57,7 @@ export default function Filters({
           />
           Alle Suchwörter
         </label>
-        <label className="within">
-          <Search />
-          <input
-            type="text"
-            aria-label="In den Ergebnissen suchen"
-            placeholder="In den Ergebnissen suchen"
-            value={f.within || ""}
-            onChange={(e) => update({ within: e.target.value })}
-          />
-          {f.within && (
-            <button
-              type="button"
-              aria-label="Suche in den Ergebnissen leeren"
-              onClick={() => update({ within: "" })}
-            >
-              <X />
-            </button>
-          )}
-        </label>
+        <Refinement value={f.within} change={(within) => update({ within })} />
         {f.within?.trim() && (
           <label
             className="allwords"

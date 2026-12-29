@@ -1,3 +1,4 @@
+import { refinement, formatRefinement } from "../shared/refinement.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { rank } from "../shared/rank.js";
@@ -85,4 +86,57 @@ test("Artikelseite nur für fehlende verfeinernde Begriffe bei vollständigem Tr
     [rank([item], "Spitfire 97a 60mm")[0], f],
   ])
     assert.equal(needsPage(p, filter), false);
+});
+
+test("Nested AND/OR refinement combines attributes, title and description", () => {
+  const f = { within: "TSG (Meta OR Evolution)" };
+  assert.ok(matches({ brand: "TSG", name: "Meta" }, f));
+  assert.ok(matches({ name: "Evolution", brand: "tsg" }, f));
+  assert.ok(!matches({ name: "Meta Evolution", shop: "TSG" }, f));
+  assert.ok(!matches({ name: "TSG Helm" }, f));
+  const [helmet] = rank([{ name: "TSG Helm" }], "Helm");
+  assert.ok(needsPage(helmet, { ...f, descriptions: true }));
+  assert.ok(
+    !needsPage({ ...helmet, color: "Meta" }, { ...f, descriptions: true }),
+  );
+  assert.ok(matches({ ...helmet, description: "Evolution" }, f));
+  assert.ok(matches({ name: "Meta" }, { within: "Meta OR TSG AND Blau" }));
+  assert.ok(!matches({ name: "Meta" }, { within: "(Meta ODER TSG) UND Blau" }));
+  assert.ok(
+    matches(
+      { name: "TSG", color: "Blau", description: "Evolution" },
+      { within: "TSG AND (Meta OR (Evolution AND blau))" },
+    ),
+  );
+  assert.ok(
+    !matches(
+      { name: "TSG Evolution" },
+      { within: "TSG AND (Meta OR (Evolution AND blau))" },
+    ),
+  );
+  assert.ok(matches({ name: "Black or White" }, { within: "black or white" }));
+});
+test("Refinements round-trip, fail closed for bad syntax and do not request descriptions on errors", () => {
+  for (const value of [
+    "TSG (Meta OR Evolution)",
+    "(a OR b) AND (c OR d)",
+    "a OR b AND c",
+    "x UND (a ODER (b UND c))",
+  ]) {
+    const { tree } = refinement(value);
+    assert.deepEqual(refinement(formatRefinement(tree)).tree, tree);
+  }
+  for (const within of [
+    "TSG OR",
+    "(a OR b",
+    "a AND ()",
+    "a AND OR b",
+    "a OR b)",
+    "((((((a OR b))))))",
+  ]) {
+    assert.ok(refinement(within).error);
+    const [helmet] = rank([{ name: "TSG" }], "TSG");
+    assert.ok(!matches(helmet, { within }));
+    assert.ok(!needsPage(helmet, { within, descriptions: true }));
+  }
 });

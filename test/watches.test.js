@@ -784,3 +784,41 @@ test("Articles without a price are reported once, silently adopted after an upgr
   await svc.run(id);
   assert.equal(sent.length, 2);
 });
+
+test("Only the main term is sent to shops and nested refinements restrict price alerts", async (t) => {
+  const { store, items } = fixture(t);
+  const svc = watches(store);
+  const calls = [];
+  store.search = async (_shop, q) => {
+    calls.push(q);
+    return { items };
+  };
+  const facets = { within: "TSG (Meta OR (Evolution AND red))" };
+  await assert.rejects(
+    svc.request({ ...config, facets: { within: "TSG OR" } }),
+    /Begriff/,
+  );
+  const {
+    watches: [{ id }],
+  } = await svc.request({ ...config, facets });
+  await svc.run(id);
+  for (const name of [
+    "TSG Meta",
+    "TSG Evolution red",
+    "TSG Evolution blue",
+    "Meta",
+  ]) {
+    items.push({
+      name,
+      price: "28 €",
+      url: "https://example.org/helmet-" + items.length,
+    });
+  }
+  await svc.run(id);
+  const { alerts } = await svc.request({ action: "list" });
+  assert.deepEqual(calls, ["Deck", "Deck"]);
+  assert.deepEqual(alerts.map((a) => a.name).sort(), [
+    "TSG Evolution red",
+    "TSG Meta",
+  ]);
+});

@@ -1,3 +1,5 @@
+import Refinement from "./Refinement.jsx";
+import { refinement } from "../shared/refinement.js";
 import { fields, watchFacets } from "../shared/filters.js";
 import { formatPrice, parsePrice } from "../shared/offers.js";
 import React, { useEffect, useRef, useState } from "react";
@@ -577,16 +579,7 @@ function SettingsDialog({
             />
             In den Ergebnissen suchen
           </label>
-          {useWithin && (
-            <input
-              aria-label="Ergebnissuche für diesen Auftrag"
-              type="text"
-              maxLength={512}
-              value={within}
-              onChange={(e) => setWithin(e.target.value)}
-              placeholder="Weitere Suchbegriffe (optional)"
-            />
-          )}
+          {useWithin && <Refinement value={within} change={setWithin} watch />}
           {useWithin && within.trim() && (
             <label className="pick">
               <input
@@ -628,7 +621,12 @@ function SettingsDialog({
           {error && <p role="alert">{error}</p>}
           <button
             className="primary"
-            disabled={!term.trim() || !chosen.length || !!invalid}
+            disabled={
+              !term.trim() ||
+              !chosen.length ||
+              !!invalid ||
+              (useWithin && !!refinement(within).error)
+            }
           >
             Speichern
           </button>

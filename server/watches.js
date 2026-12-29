@@ -1,3 +1,4 @@
+import { refinement } from "../shared/refinement.js";
 import { articleUrl, priceChange, watchPrices } from "./watchPrices.js";
 import { send, telegramSettings } from "./telegram.js";
 import { randomUUID } from "node:crypto";
@@ -466,6 +467,8 @@ export function watches(store, deliver = send) {
     const parsed = query.safeParse({ ...old, ...data });
     if (!parsed.success) throw Error("Suchbegriff und Suchoptionen prüfen.");
     const updated = parsed.data;
+    const problem = refinement(updated.facets.within).error;
+    if (updated.useWithin && problem) throw Error(problem);
     const group = store.read().groups.find((g) => g.id === updated.gid);
     if (!group) throw Error("Shopgruppe fehlt.");
     const ids = new Set(group.shops.map((s) => s.id));
