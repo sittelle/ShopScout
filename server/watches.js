@@ -1,5 +1,10 @@
 import { refinement } from "../shared/refinement.js";
-import { articleUrl, priceChange, watchPrices } from "./watchPrices.js";
+import {
+  articleUrl,
+  cleanSearchLink,
+  priceChange,
+  watchPrices,
+} from "./watchPrices.js";
 import { send, telegramSettings } from "./telegram.js";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -244,7 +249,12 @@ export function watches(store, deliver = send) {
           const { items } = result;
           const before = prices.initialized(id, shop.id);
           const unpriced = prices.unpriced(id, shop.id);
-          const seen = new Map();
+          const comparison = prices.comparison(
+            id,
+            shop.id,
+            state.articleModes?.[shop.id] !== "url",
+          );
+          const { seen } = comparison;
           const found = [];
           let failures = 0;
           for (let item of items) {
@@ -252,7 +262,8 @@ export function watches(store, deliver = send) {
             const u = check(item.url);
             if (u.href.length > 2048) continue;
             const link = u.href;
-            const key = articleUrl(u);
+            const alertLink = cleanSearchLink(u);
+            const key = comparison.key(item, articleUrl(u));
             if (seen.has(key)) continue;
             [item] = rank(
               [{ ...item, price: withCurrency(item.price, shop.currency) }],
@@ -264,7 +275,7 @@ export function watches(store, deliver = send) {
             const price = raw.length <= 80 && parsePrice(raw) ? raw : "";
             const old = prices.price(id, shop.id, key);
             // Keep the last known price while the shop omits it.
-            if (!price && old) continue;
+            if (!price && (old || old === null)) continue;
             const change = price || unpriced ? priceChange(old, price) : "";
             // Only a new article or changed price can cause an alert and justify a page.
             if (
@@ -301,13 +312,13 @@ export function watches(store, deliver = send) {
                 price,
                 availability: label("availability", item.availability),
                 change,
-                url: item.url,
+                url: alertLink,
                 shop: shop.name,
                 q: w.q,
                 time: Date.now(),
               });
           }
-          updates.set(shop.id, seen);
+          updates.set(shop.id, comparison);
           events.push(...found);
         } catch (e) {
           if (active.get(id) !== job) return;
@@ -379,7 +390,7 @@ export function watches(store, deliver = send) {
       db.exec("BEGIN IMMEDIATE");
       try {
         inbox(w, events);
-        for (const [sid, seen] of updates) prices.save(id, sid, seen);
+        for (const comparison of updates.values()) comparison.commit();
         saveResult();
         db.exec("COMMIT");
         committed = true;

@@ -822,3 +822,158 @@ test("Only the main term is sent to shops and nested refinements restrict price 
     "TSG Meta",
   ]);
 });
+
+test("Shopify search IDs and positions do not repeat alerts in Telegram or the inbox", async (t) => {
+  const { store, items } = fixture(t);
+  const sent = [];
+  const start = () => watches(store, async (_, msg) => sent.push(msg));
+  let svc = start();
+  await svc.request({ action: "telegramSave", token, chat: "-234" });
+  const {
+    watches: [{ id }],
+  } = await svc.request({ ...config, q: "TSG" });
+  items.length = 0;
+  await svc.run(id);
+  const url =
+    "https://blowoutshop.de/products/tsg-evolution-solid-colors-helm-injected-black";
+  const first = {
+    name: "TSG Evolution",
+    price: "€39,90",
+    url: url + "?_pos=1&_sid=658fa126a&_ss=r",
+  };
+  const next = { ...first, url: url + "?_pos=7&_sid=998af9f33&_ss=r" };
+  items.push(first, next);
+  await svc.run(id);
+  assert.equal(sent.length, 1);
+  assert.doesNotMatch(sent[0], /_sid|_pos|_ss/);
+  svc = start();
+  items.shift();
+  await svc.run(id);
+  assert.equal(sent.length, 1);
+  next.price = "€37,90";
+  await svc.run(id);
+  await svc.run(id);
+  assert.equal(sent.length, 2);
+  assert.match(sent[1], /39,90 → €37,90/);
+  items.push({ ...first, url: first.url + "&variant=23" });
+  await svc.run(id);
+  assert.equal(sent.length, 3);
+  assert.match(sent[2], /variant=23/);
+  await svc.request({ action: "telegramRemove" });
+  items[0].price = "€31,90";
+  await svc.run(id);
+  items[0].url = first.url;
+  await svc.run(id);
+  const { alerts } = await svc.request({ action: "list" });
+  assert.deepEqual(
+    alerts.map((a) => a.url),
+    [url],
+  );
+});
+
+test("Existing Shopify price duplicates migrate once, conflicting prices reset silently", async (t) => {
+  const { store, items } = fixture(t);
+  let svc = watches(store);
+  const {
+    watches: [{ id }],
+  } = await svc.request(config);
+  items.length = 0;
+  await svc.run(id);
+  const db = store.connection;
+  db.exec(
+    "DROP TABLE watch_price_aliases; ALTER TABLE watch_prices DROP COLUMN uncertain",
+  );
+  const insert = db.prepare(
+    "INSERT INTO watch_prices(watch,shop,url,price) VALUES (?,?,?,?)",
+  );
+  for (const slug of ["a", "b"]) {
+    const url = "https://example.org/products/" + slug;
+    insert.run(id, "s", url + "?_pos=1&_sid=old&_ss=r", "35 €");
+    insert.run(
+      id,
+      "s",
+      url + "?_pos=3&_sid=new&_ss=r",
+      slug === "a" ? "35 €" : "40 €",
+    );
+    items.push({
+      name: "Deck " + slug,
+      url: url + "?_sid=next",
+      price: "30 €",
+    });
+  }
+  svc = watches(store);
+  await svc.run(id);
+  const alerts = async () => (await svc.request({ action: "list" })).alerts;
+  assert.deepEqual(
+    (await alerts()).map((a) => a.change),
+    ["35 € → 30 €"],
+  );
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM watch_prices").get().n, 2);
+  items[1].price = "25 €";
+  await svc.run(id);
+  assert.equal((await alerts())[0].change, "30 € → 25 €");
+});
+
+test("Shop SKU survives link changes, missing metadata and restarts, retaining separate variants", async (t) => {
+  const { store, items } = fixture(t);
+  let svc = watches(store);
+  const {
+    watches: [{ id }],
+  } = await svc.request(config);
+  await svc.run(id);
+  items[0].sku = "ABC-1";
+  await svc.run(id);
+  svc = watches(store);
+  items[0].url = "https://example.org/new";
+  await svc.run(id);
+  delete items[0].sku;
+  await svc.run(id);
+  const alerts = async () => (await svc.request({ action: "list" })).alerts;
+  assert.equal((await alerts()).length, 0);
+  items[0].price = "30 €";
+  await svc.run(id);
+  items[0].sku = "ABC-1";
+  items[0].url = "https://example.org/newer";
+  await svc.run(id);
+  assert.deepEqual(
+    (await alerts()).map((a) => a.change),
+    ["35 € → 30 €"],
+  );
+  items.push(
+    { ...items[0], size: "XL", url: "https://example.org/large" },
+    { ...items[0], url: items[0].url + "?variant=42" },
+    { ...items[0], sku: "ABC-2" },
+  );
+  await svc.run(id);
+  await svc.run(id);
+  assert.equal((await alerts()).length, 4);
+  await svc.request({ action: "remove", id });
+  assert.equal(
+    store.connection
+      .prepare("SELECT COUNT(*) AS n FROM watch_price_aliases")
+      .get().n,
+    0,
+  );
+});
+
+test("URL-only shops, ambiguous results and placeholder SKUs use separate product links", async (t) => {
+  const { store, items } = fixture(t);
+  store.write({ ...store.read(), articleModes: { s: "url" } });
+  const svc = watches(store);
+  const {
+    watches: [{ id }],
+  } = await svc.request(config);
+  items[0].sku = "ABC";
+  await svc.run(id);
+  items.push({ ...items[0], url: "https://example.org/2" });
+  await svc.run(id);
+  assert.equal((await svc.request({ action: "list" })).alerts.length, 1);
+  store.write({ ...store.read(), articleModes: {} });
+  for (const i of [3, 4])
+    items.push(
+      { ...items[0], sku: "N/A", url: "https://example.org/" + i },
+      { ...items[0], ambiguous: true, url: "https://example.org/group" + i },
+    );
+  await svc.run(id);
+  assert.equal((await svc.request({ action: "list" })).alerts.length, 5);
+});

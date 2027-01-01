@@ -449,6 +449,7 @@ export default function App() {
   let [groups, G] = state([]),
     [page, P] = state(0),
     [fav, F] = state([]),
+    [articleModes, setArticleModes] = state({}),
     [modes, setModes] = state({}),
     [paired, setPaired] = state([]),
     [disabledIds, setDisabled] = state([]),
@@ -518,6 +519,7 @@ export default function App() {
     } catch {}
   }, [excluded]);
   const encoded = JSON.stringify({
+    articleModes,
     browserModes: modes,
     disabledShopIds: groups.flatMap((g) =>
       g.shops.filter((s) => disabled.has(s.id)).map((s) => s.id),
@@ -574,8 +576,10 @@ export default function App() {
         g.shops.filter((s) => off.has(s.id)).map((s) => s.id),
       );
       setDisabled(ids);
+      setArticleModes(data.articleModes || {});
       setModes(data.browserModes || {});
       snapshot.current = JSON.stringify({
+        articleModes: data.articleModes || {},
         browserModes: data.browserModes || {},
         disabledShopIds: ids,
         groups: data.groups,
@@ -784,7 +788,12 @@ export default function App() {
     trial.current++;
     M(
       m.kind === "shop"
-        ? { ...m, listMode: m.mode, mode: modes[m.id] || m.mode || "auto" }
+        ? {
+            ...m,
+            articleMode: articleModes[m.id] || "sku",
+            listMode: m.mode,
+            mode: modes[m.id] || m.mode || "auto",
+          }
         : m,
     );
     T(null);
@@ -1165,7 +1174,7 @@ export default function App() {
   }
   async function save(e) {
     e.preventDefault();
-    let { kind, mode, listMode, ...m } = modal;
+    let { kind, mode, listMode, articleMode, ...m } = modal;
     if (listMode) m.mode = listMode;
     else delete m.mode;
     if (saving) return;
@@ -1205,6 +1214,12 @@ export default function App() {
         }
       }
       const shopId = m.id || uid();
+      setArticleModes((prev) => {
+        const next = { ...prev };
+        if (articleMode === "url") next[shopId] = "url";
+        else delete next[shopId];
+        return next;
+      });
       setModes((prev) => {
         const next = { ...prev };
         // Nur Abweichungen von der Vorgabe der Liste lokal merken.
@@ -2021,6 +2036,29 @@ export default function App() {
                           M({ ...modal, mode });
                         }}
                       />
+                      <details>
+                        <summary>Artikelvergleich für Suchaufträge</summary>
+                        <label>
+                          Artikel erkennen über
+                          <select
+                            value={modal.articleMode || "sku"}
+                            onChange={(e) =>
+                              M({ ...modal, articleMode: e.target.value })
+                            }
+                          >
+                            <option value="sku">
+                              Shop-Artikelnummer (SKU)
+                            </option>
+                            <option value="url">Nur Produktlink</option>
+                          </select>
+                        </label>
+                        <p>
+                          Fehlt die Artikelnummer, nutzt ShopScout den
+                          bereinigten Produktlink. Wähle „Nur Produktlink“, wenn
+                          der Shop Artikelnummern mehrfach vergibt. Die
+                          Einstellung bleibt bei der Synchronisierung erhalten.
+                        </p>
+                      </details>
                       <details open={!!test?.error || !!modal.path}>
                         <summary>Manuelle Konfiguration</summary>
                         <p>
