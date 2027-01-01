@@ -2,21 +2,22 @@ import { parsePrice } from "../shared/offers.js";
 
 // Shopify search links carry the position and a different search ID on each run.
 // Keep product options (notably variant, size, color) and unrelated URL parameters.
-export function cleanSearchLink(url) {
+export function cleanSearchLink(url, params = []) {
   const product = /\/products\/[^/]+\/?$/i.test(url.pathname);
   const search = url.searchParams.has("_pos") && url.searchParams.has("_ss");
   if (product || search) {
     for (const key of ["_pos", "_sid", "_ss", "_psq", "_fid"])
-      if (url.searchParams.has(key)) url.searchParams.delete(key);
+      if (!params.includes(key) && url.searchParams.has(key))
+        url.searchParams.delete(key);
   }
   return url.href;
 }
 
-export function articleUrl(url) {
-  cleanSearchLink(url);
+// Keep the clickable link separate: a shop may need other parameters to open it.
+export function articleUrl(url, params = []) {
   url.hash = "";
-  for (const key of [...url.searchParams.keys()])
-    if (/^(utm_|gclid$|fbclid$)/i.test(key)) url.searchParams.delete(key);
+  for (const key of new Set(url.searchParams.keys()))
+    if (!params.includes(key)) url.searchParams.delete(key);
   url.searchParams.sort();
   return url.href;
 }
@@ -31,11 +32,7 @@ function skuKey(item, url) {
     /^(unknown|n\/?a|none|null|undefined|generic|0+|-+)$/i.test(sku)
   )
     return;
-  const options = [...new URL(url).searchParams].filter(([name]) =>
-    /^(variant(_id)?|variation_id|size|farbe|colou?r|option|attribute_.*|options?\[.*\])$/i.test(
-      name,
-    ),
-  );
+  const options = [...new URL(url).searchParams];
   const traits = [item.size, item.color, item.material].map((v) =>
     String(v ?? "")
       .trim()
@@ -62,54 +59,91 @@ export function priceChange(old, price) {
   return old + " → " + price;
 }
 
-// Legacy rows lack timestamps. Never infer the latest price from a random search ID.
-function migrateSearchLinks(db) {
-  if (
-    db
-      .prepare("PRAGMA table_info(watch_prices)")
-      .all()
-      .some((c) => c.name === "uncertain")
-  )
-    return;
+// Rekey existing prices and aliases together on upgrade or a change of shop rules.
+// Legacy prices have no timestamps, so conflicting values need a fresh observation.
+function migrateKeys(db, id, shop, params, policy) {
+  function normalize(value, link) {
+    if (!value.startsWith("sku:")) return articleUrl(new URL(value), params);
+    const signature = JSON.parse(value.slice(4));
+    signature[4] = link.startsWith("sku:")
+      ? signature[4].filter(([name]) => params.includes(name))
+      : [...new URL(articleUrl(new URL(link), params)).searchParams];
+    return "sku:" + JSON.stringify(signature);
+  }
   db.exec("BEGIN IMMEDIATE");
   try {
-    db.exec(
-      "ALTER TABLE watch_prices ADD COLUMN uncertain INTEGER NOT NULL DEFAULT 0",
+    const aliases = db
+      .prepare(
+        "SELECT alias,url FROM watch_price_aliases WHERE watch=? AND shop=?",
+      )
+      .all(id, shop);
+    db.prepare("DELETE FROM watch_price_aliases WHERE watch=? AND shop=?").run(
+      id,
+      shop,
     );
+    // When multiple paths collapse to one, retain distinct SKU histories.
+    const owners = new Map(),
+      targets = new Map();
+    for (const { alias, url } of aliases) {
+      if (!alias.startsWith("sku:")) continue;
+      const sku = normalize(alias, url),
+        key = normalize(url, url);
+      if (!owners.has(key) || key === url) owners.set(key, sku);
+      targets.set(url, sku);
+    }
+    function destination(url) {
+      const key = normalize(url, url),
+        sku = targets.get(url);
+      return sku && owners.get(key) !== sku ? sku : key;
+    }
     const find = db.prepare(
       "SELECT price,uncertain FROM watch_prices WHERE watch=? AND shop=? AND url=?",
+    );
+    const put = db.prepare(
+      "INSERT OR REPLACE INTO watch_prices(watch,shop,url,price,uncertain) VALUES (?,?,?,?,?)",
     );
     const remove = db.prepare(
       "DELETE FROM watch_prices WHERE watch=? AND shop=? AND url=?",
     );
-    const put = db.prepare(
-      "INSERT OR REPLACE INTO watch_prices (watch,shop,url,price,uncertain) VALUES (?,?,?,?,?)",
+    const batch = db.prepare(
+      "SELECT url,price,uncertain FROM watch_prices WHERE watch=? AND shop=? AND url>? AND (instr(url,'?') OR url GLOB 'sku:*' OR instr(url,'#')) ORDER BY url LIMIT 500",
     );
-    const batch = db.prepare(`SELECT watch,shop,url,price FROM watch_prices
-      WHERE (watch,shop,url) > (?,?,?) AND url GLOB '*[?&]_*'
-      ORDER BY watch,shop,url LIMIT 500`);
-    let cursor = ["", "", ""];
+    let cursor = "";
     for (;;) {
-      const rows = batch.all(...cursor);
+      const rows = batch.all(id, shop, cursor);
       if (!rows.length) break;
-      for (const { watch, shop, url, price } of rows) {
-        cursor = [watch, shop, url];
-        if (!URL.canParse(url)) continue;
-        const target = new URL(url);
-        if (cleanSearchLink(target) === url) continue;
-        const key = articleUrl(target);
-        const old = find.get(watch, shop, key);
+      for (const { url, price, uncertain } of rows) {
+        cursor = url;
+        const key = destination(url);
+        if (key === url) continue;
+        const old = find.get(id, shop, key);
         const conflict =
+          uncertain ||
           old?.uncertain ||
           (old?.price && price && priceChange(old.price, price));
         const best =
           old?.price && (!price || parsePrice(old.price)?.currency)
             ? old.price
             : price;
-        put.run(watch, shop, key, best, conflict ? 1 : 0);
-        remove.run(watch, shop, url);
+        put.run(id, shop, key, best, conflict ? 1 : 0);
+        remove.run(id, shop, url);
       }
     }
+    const bind = db.prepare(
+      "INSERT OR IGNORE INTO watch_price_aliases(watch,shop,alias,url) VALUES(?,?,?,?)",
+    );
+    for (const { alias, url } of aliases) {
+      const next = normalize(alias, url),
+        key = destination(url);
+      if (
+        next.startsWith("sku:") ||
+        (next !== key && !find.get(id, shop, next))
+      )
+        bind.run(id, shop, next, key);
+    }
+    db.prepare(
+      "UPDATE watch_baselines SET params=? WHERE watch=? AND shop=?",
+    ).run(policy, id, shop);
     db.exec("COMMIT");
   } catch (error) {
     db.exec("ROLLBACK");
@@ -140,7 +174,22 @@ export function watchPrices(db) {
     db.exec(
       "ALTER TABLE watch_baselines ADD COLUMN unpriced INTEGER NOT NULL DEFAULT 0",
     );
-  migrateSearchLinks(db);
+  if (
+    !db
+      .prepare("PRAGMA table_info(watch_prices)")
+      .all()
+      .some((c) => c.name === "uncertain")
+  )
+    db.exec(
+      "ALTER TABLE watch_prices ADD COLUMN uncertain INTEGER NOT NULL DEFAULT 0",
+    );
+  if (
+    !db
+      .prepare("PRAGMA table_info(watch_baselines)")
+      .all()
+      .some((c) => c.name === "params")
+  )
+    db.exec("ALTER TABLE watch_baselines ADD COLUMN params TEXT");
   db.exec(`CREATE TABLE IF NOT EXISTS watch_price_aliases (
     watch TEXT NOT NULL, shop TEXT NOT NULL, alias TEXT NOT NULL, url TEXT NOT NULL,
     PRIMARY KEY(watch,shop,alias),
@@ -157,7 +206,11 @@ export function watchPrices(db) {
     `INSERT OR IGNORE INTO watch_price_aliases (watch,shop,alias,url) VALUES (?,?,?,?)`,
   );
   // Stage aliases alongside prices. Failed or cancelled runs must leave no bindings.
-  function comparison(id, shop, useSku) {
+  function comparison(id, shop, useSku, params) {
+    const policy = JSON.stringify([...new Set(params)].sort());
+    const previousPolicy = baseline.get(id, shop);
+    if (previousPolicy && previousPolicy.params !== policy)
+      migrateKeys(db, id, shop, params, policy);
     const aliases = new Map(),
       owners = new Map(),
       seen = new Map();
@@ -187,6 +240,10 @@ export function watchPrices(db) {
     }
     function commit() {
       save(id, shop, seen);
+      if (!previousPolicy)
+        db.prepare(
+          "UPDATE watch_baselines SET params=? WHERE watch=? AND shop=?",
+        ).run(policy, id, shop);
       for (const [alias, url] of aliases)
         if (seen.has(url) || lookup.get(id, shop, url))
           bind.run(id, shop, alias, url);
@@ -194,7 +251,7 @@ export function watchPrices(db) {
     return { seen, key, commit };
   }
   const baseline = db.prepare(
-    "SELECT unpriced FROM watch_baselines WHERE watch=? AND shop=?",
+    "SELECT unpriced,params FROM watch_baselines WHERE watch=? AND shop=?",
   );
   const lookup = db.prepare(
     "SELECT CASE WHEN uncertain THEN NULL ELSE price END AS price FROM watch_prices WHERE watch=? AND shop=? AND url=?",
@@ -223,7 +280,7 @@ export function watchPrices(db) {
           const prices = new Map();
           for (const [url, item] of entries)
             if (parsePrice(item.price))
-              prices.set(articleUrl(new URL(url)), item.price);
+              prices.set(new URL(url).href, item.price);
           save(row.id, sid, prices, 0);
         }
         db.prepare("UPDATE watches SET snapshot='[]' WHERE id=?").run(row.id);

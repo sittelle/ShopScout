@@ -249,10 +249,12 @@ export function watches(store, deliver = send) {
           const { items } = result;
           const before = prices.initialized(id, shop.id);
           const unpriced = prices.unpriced(id, shop.id);
+          const params = state.articleParams?.[shop.id] ?? [];
           const comparison = prices.comparison(
             id,
             shop.id,
             state.articleModes?.[shop.id] !== "url",
+            params,
           );
           const { seen } = comparison;
           const found = [];
@@ -262,8 +264,8 @@ export function watches(store, deliver = send) {
             const u = check(item.url);
             if (u.href.length > 2048) continue;
             const link = u.href;
-            const alertLink = cleanSearchLink(u);
-            const key = comparison.key(item, articleUrl(u));
+            const alertLink = cleanSearchLink(new URL(link), params);
+            const key = comparison.key(item, articleUrl(u, params));
             if (seen.has(key)) continue;
             [item] = rank(
               [{ ...item, price: withCurrency(item.price, shop.currency) }],

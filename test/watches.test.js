@@ -455,6 +455,7 @@ test("Price memory survives large shop pages, missing prices and reordering, and
 });
 test("Migrate old snapshots without duplicate alerts and distinguish variants from tracking parameters", async (t) => {
   const { store, items } = fixture(t);
+  store.write({ ...store.read(), articleParams: { s: ["variant", "size"] } });
   const {
     watches: [{ id }],
   } = await watches(store).request(config);
@@ -825,6 +826,7 @@ test("Only the main term is sent to shops and nested refinements restrict price 
 
 test("Shopify search IDs and positions do not repeat alerts in Telegram or the inbox", async (t) => {
   const { store, items } = fixture(t);
+  store.write({ ...store.read(), articleParams: { s: ["variant", "size"] } });
   const sent = [];
   const start = () => watches(store, async (_, msg) => sent.push(msg));
   let svc = start();
@@ -881,7 +883,7 @@ test("Existing Shopify price duplicates migrate once, conflicting prices reset s
   await svc.run(id);
   const db = store.connection;
   db.exec(
-    "DROP TABLE watch_price_aliases; ALTER TABLE watch_prices DROP COLUMN uncertain",
+    "DROP TABLE watch_price_aliases; ALTER TABLE watch_prices DROP COLUMN uncertain; ALTER TABLE watch_baselines DROP COLUMN params",
   );
   const insert = db.prepare(
     "INSERT INTO watch_prices(watch,shop,url,price) VALUES (?,?,?,?)",
@@ -916,6 +918,7 @@ test("Existing Shopify price duplicates migrate once, conflicting prices reset s
 
 test("Shop SKU survives link changes, missing metadata and restarts, retaining separate variants", async (t) => {
   const { store, items } = fixture(t);
+  store.write({ ...store.read(), articleParams: { s: ["variant", "size"] } });
   let svc = watches(store);
   const {
     watches: [{ id }],
@@ -976,4 +979,95 @@ test("URL-only shops, ambiguous results and placeholder SKUs use separate produc
     );
   await svc.run(id);
   assert.equal((await svc.request({ action: "list" })).alerts.length, 5);
+});
+
+test("Default watch keys ignore all query parameters with and without SKU, while links remain usable", async (t) => {
+  const { store, items } = fixture(t);
+  const svc = watches(store);
+  const {
+    watches: [{ id }],
+  } = await svc.request(config);
+  for (const [i, sku] of ["A", ""].entries()) {
+    items[i] = {
+      name: "Deck",
+      sku,
+      price: "30 €",
+      url: "https://example.org/p" + i + "?variant=a&id=1&session=alpha",
+    };
+  }
+  await svc.run(id);
+  for (const item of items)
+    item.url = item.url.split("?")[0] + "?variant=b&id=2&session=beta";
+  await svc.run(id);
+  const list = () => svc.request({ action: "list" });
+  assert.equal((await list()).unread, 0);
+  items[0].price = "25 €";
+  await svc.run(id);
+  const { alerts } = await list();
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].change, "30 € → 25 €");
+  assert.equal(alerts[0].url, items[0].url);
+});
+
+test("Only selected shop parameters split identical SKUs, clearing the list merges prices and aliases", async (t) => {
+  const { store, items } = fixture(t);
+  store.write({ ...store.read(), articleParams: { s: ["pid", "option[]"] } });
+  const svc = watches(store);
+  const {
+    watches: [{ id }],
+  } = await svc.request(config);
+  const base = "https://example.org/product?";
+  Object.assign(items[0], {
+    sku: "ABC",
+    url: base + "pid=1&option[]=X&variant=3",
+  });
+  await svc.run(id);
+  items[0].url = base + "option%5B%5D=X&pid=1&variant=9";
+  items.push(
+    { ...items[0], url: base + "pid=2&option[]=X" },
+    { ...items[0], url: base + "pid=1&option[]=Y" },
+  );
+  await svc.run(id);
+  await watches(store).run(id);
+  const list = () => svc.request({ action: "list" });
+  assert.equal((await list()).unread, 2);
+  store.write({ ...store.read(), articleParams: {} });
+  await svc.run(id);
+  assert.equal((await list()).unread, 2);
+  items.length = 1;
+  items[0].url = "https://example.org/renamed?pid=12";
+  items[0].price = "28 €";
+  await svc.run(id);
+  assert.equal((await list()).alerts[0].change, "35 € → 28 €");
+  assert.equal(
+    store.connection.prepare("SELECT COUNT(*) AS n FROM watch_prices").get().n,
+    1,
+  );
+});
+test("Removing identifying parameters does not merge different shop SKUs", async (t) => {
+  const { store, items } = fixture(t);
+  store.write({ ...store.read(), articleParams: { s: ["id"] } });
+  const svc = watches(store);
+  const {
+    watches: [{ id }],
+  } = await svc.request(config);
+  Object.assign(items[0], {
+    sku: "ABC",
+    url: "https://example.org/product?id=1",
+  });
+  items.push({
+    ...items[0],
+    sku: "DEF",
+    price: "15 €",
+    url: "https://example.org/product?id=2",
+  });
+  await svc.run(id);
+  store.write({ ...store.read(), articleParams: {} });
+  await svc.run(id);
+  items[1].price = "10 €";
+  await svc.run(id);
+  assert.deepEqual(
+    (await svc.request({ action: "list" })).alerts.map((a) => a.change),
+    ["15 € → 10 €"],
+  );
 });

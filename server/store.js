@@ -88,6 +88,19 @@ const favorite = z.object({
   img: url.optional(),
 });
 const schema = z.object({
+  articleParams: z.record(
+    id,
+    z
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1)
+          .max(128)
+          .regex(/^[^\s,;&=?#]+$/),
+      )
+      .max(32),
+  ),
   articleModes: z.record(id, z.literal("url")),
   browserModes: z.record(id, z.enum(["auto", "http", "browser"])),
   disabledShopIds: z.array(id).max(20000),
@@ -101,6 +114,7 @@ export function openStore(file) {
   function read() {
     let row = db.prepare("SELECT * FROM state WHERE id=1").get();
     return {
+      articleParams: {},
       articleModes: {},
       browserModes: {},
       disabledShopIds: [],
@@ -112,6 +126,7 @@ export function openStore(file) {
     const current = read();
     let v = schema.parse({
         ...data,
+        articleParams: data.articleParams ?? current.articleParams,
         articleModes: data.articleModes ?? current.articleModes,
         browserModes: data.browserModes ?? current.browserModes,
         disabledShopIds: data.disabledShopIds ?? current.disabledShopIds,
@@ -119,6 +134,9 @@ export function openStore(file) {
       ids = [...v.groups, ...v.groups.flatMap((g) => g.shops)].map((i) => i.id);
     if (new Set(ids).size !== ids.length) throw Error("Doppelte ID");
     const shopIds = new Set(v.groups.flatMap((g) => g.shops.map((s) => s.id)));
+    v.articleParams = Object.fromEntries(
+      Object.entries(v.articleParams).filter(([id]) => shopIds.has(id)),
+    );
     v.articleModes = Object.fromEntries(
       Object.entries(v.articleModes).filter(([id]) => shopIds.has(id)),
     );

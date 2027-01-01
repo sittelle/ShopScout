@@ -449,6 +449,7 @@ export default function App() {
   let [groups, G] = state([]),
     [page, P] = state(0),
     [fav, F] = state([]),
+    [articleParams, setArticleParams] = state({}),
     [articleModes, setArticleModes] = state({}),
     [modes, setModes] = state({}),
     [paired, setPaired] = state([]),
@@ -519,6 +520,7 @@ export default function App() {
     } catch {}
   }, [excluded]);
   const encoded = JSON.stringify({
+    articleParams,
     articleModes,
     browserModes: modes,
     disabledShopIds: groups.flatMap((g) =>
@@ -576,9 +578,11 @@ export default function App() {
         g.shops.filter((s) => off.has(s.id)).map((s) => s.id),
       );
       setDisabled(ids);
+      setArticleParams(data.articleParams || {});
       setArticleModes(data.articleModes || {});
       setModes(data.browserModes || {});
       snapshot.current = JSON.stringify({
+        articleParams: data.articleParams || {},
         articleModes: data.articleModes || {},
         browserModes: data.browserModes || {},
         disabledShopIds: ids,
@@ -790,6 +794,7 @@ export default function App() {
       m.kind === "shop"
         ? {
             ...m,
+            paramNames: articleParams[m.id]?.join(", ") || "",
             articleMode: articleModes[m.id] || "sku",
             listMode: m.mode,
             mode: modes[m.id] || m.mode || "auto",
@@ -1174,7 +1179,7 @@ export default function App() {
   }
   async function save(e) {
     e.preventDefault();
-    let { kind, mode, listMode, articleMode, ...m } = modal;
+    let { kind, mode, listMode, articleMode, paramNames, ...m } = modal;
     if (listMode) m.mode = listMode;
     else delete m.mode;
     if (saving) return;
@@ -1214,6 +1219,25 @@ export default function App() {
         }
       }
       const shopId = m.id || uid();
+      const names = [
+        ...new Set((paramNames || "").split(/[\s,;]+/).filter(Boolean)),
+      ];
+      if (
+        names.length > 32 ||
+        names.some((name) => name.length > 128 || /[&=?#]/.test(name))
+      ) {
+        T({
+          error:
+            "Bitte höchstens 32 Parameternamen mit je maximal 128 Zeichen eingeben, ohne ?, &, # oder Werte.",
+        });
+        return;
+      }
+      setArticleParams((prev) => {
+        const next = { ...prev };
+        if (names.length) next[shopId] = names;
+        else delete next[shopId];
+        return next;
+      });
       setArticleModes((prev) => {
         const next = { ...prev };
         if (articleMode === "url") next[shopId] = "url";
@@ -2052,6 +2076,26 @@ export default function App() {
                             <option value="url">Nur Produktlink</option>
                           </select>
                         </label>
+                        <label>
+                          URL-Parameter zur Artikelerkennung
+                          <input
+                            type="text"
+                            autoCapitalize="none"
+                            autoCorrect="off"
+                            spellCheck={false}
+                            placeholder="z. B. id, variant"
+                            value={modal.paramNames || ""}
+                            onChange={(e) =>
+                              M({ ...modal, paramNames: e.target.value })
+                            }
+                          />
+                        </label>
+                        <p>
+                          Leer lassen, um alle URL-Parameter beim Vergleich zu
+                          ignorieren. Nur Namen durch Komma trennen. Die Werte
+                          der eingetragenen Parameter unterscheiden Artikel auch
+                          bei gleicher SKU.
+                        </p>
                         <p>
                           Fehlt die Artikelnummer, nutzt ShopScout den
                           bereinigten Produktlink. Wähle „Nur Produktlink“, wenn
