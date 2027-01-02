@@ -200,7 +200,9 @@ export function useSearchTabs(ready, groups, cancel) {
       tabs: previous
         ? d.tabs.map((t) => (t.id === previous.id ? tab : t))
         : [...d.tabs, tab],
-      history: [term, ...d.history.filter((v) => normalized(v) !== key)],
+      history: saved?.listing
+        ? d.history
+        : [term, ...d.history.filter((v) => normalized(v) !== key)],
     }));
     Q(term);
     return true;
@@ -307,7 +309,8 @@ export function SearchTabs({ model, groups, add }) {
           aria-label="Offene Suchen"
         >
           {model.tabs.map((t) => {
-            const group = groups.find((g) => g.id === t.gid)?.name;
+            const selected = groups.find((g) => g.id === t.gid);
+            const group = selected?.listing ? "Filterseiten" : selected?.name;
             const label = t.submitted + " · " + group;
             return (
               <div

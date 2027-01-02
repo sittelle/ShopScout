@@ -7,6 +7,7 @@ import { amount } from "../shared/offers.js";
 
 export default function Filters({
   rows,
+  listing = false,
   f,
   set,
   reset,
@@ -49,14 +50,16 @@ export default function Filters({
           Filter{count > 0 ? " (" + count + ")" : ""}
           <ChevronDown />
         </button>
-        <label className="allwords">
-          <input
-            type="checkbox"
-            checked={!!f.allWords}
-            onChange={(e) => update({ allWords: e.target.checked })}
-          />
-          Alle Suchwörter
-        </label>
+        {!listing && (
+          <label className="allwords">
+            <input
+              type="checkbox"
+              checked={!!f.allWords}
+              onChange={(e) => update({ allWords: e.target.checked })}
+            />
+            Alle Suchwörter
+          </label>
+        )}
         <Refinement value={f.within} change={(within) => update({ within })} />
         {f.within?.trim() && (
           <label

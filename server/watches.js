@@ -125,6 +125,84 @@ export function watches(store, deliver = send) {
     db
       .prepare("UPDATE watches SET config=? WHERE id=?")
       .run(JSON.stringify(w), w.id);
+  db.exec(`CREATE TABLE IF NOT EXISTS page_groups(id TEXT PRIMARY KEY, name TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS page_members(
+    collection TEXT REFERENCES page_groups(id) ON DELETE CASCADE,
+    watch TEXT REFERENCES watches(id) ON DELETE CASCADE,
+    PRIMARY KEY(collection,watch)
+  ) WITHOUT ROWID;`);
+  const members = db.prepare(
+    "SELECT watch FROM page_members WHERE collection=? ORDER BY watch",
+  );
+  function pageSources() {
+    const pages = configs()
+      .filter((w) => w.listingUrl)
+      .map(({ id, q, listingUrl, filter, hours }) => ({
+        id,
+        name: q,
+        listingUrl,
+        sid: filter,
+        hours,
+      }));
+    const sets = db
+      .prepare("SELECT id,name FROM page_groups ORDER BY name")
+      .all()
+      .map((row) => ({ ...row, ids: members.all(row.id).map((r) => r.watch) }));
+    return { pages, sets };
+  }
+  function pageShop(id) {
+    const w = get(id);
+    if (!w?.listingUrl) throw Error("Filterseite fehlt.");
+    const { shop, listingUrl } = listing(store.read(), w.filter, w.listingUrl);
+    return { ...shop, listingUrl };
+  }
+  function savePageGroup(data) {
+    const { id, name, ids, hours } = z
+      .object({
+        id: z.string().optional(),
+        name: z.string().trim().min(1).max(150),
+        ids: z.array(z.string()).min(1).max(50),
+        hours: z.number().optional(),
+      })
+      .parse(data);
+    const pages = configs().filter((w) => w.listingUrl && ids.includes(w.id));
+    if (pages.length !== ids.length)
+      throw Error("Bitte gültige Filterseiten auswählen.");
+    const sets = pageSources().sets;
+    if (id !== undefined && !sets.some((s) => s.id === id))
+      throw Error("Suchgruppe fehlt.");
+    if (!id && sets.length >= 50) throw Error("Maximal 50 Suchgruppen.");
+    if (
+      sets.some(
+        (s) => s.id !== id && s.name.toLowerCase() === name.toLowerCase(),
+      )
+    )
+      throw Error("Name bereits vergeben.");
+    if (hours !== undefined && ![0, 1, 6, 12, 24, 168].includes(hours))
+      throw Error("Ungültiges Intervall.");
+    const key = id ?? randomUUID();
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.prepare(
+        "INSERT INTO page_groups(id,name) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name",
+      ).run(key, name);
+      db.prepare("DELETE FROM page_members WHERE collection=?").run(key);
+      const add = db.prepare(
+        "INSERT INTO page_members(collection,watch) VALUES (?,?)",
+      );
+      const next = Date.now();
+      for (const page of pages) {
+        add.run(key, page.id);
+        if (hours !== undefined)
+          save({ ...page, hours, next: hours ? next + hours * 3600000 : 0 });
+      }
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+    return key;
+  }
   const active = new Map();
   function control(id, action, runId) {
     const job = active.get(id);
@@ -494,6 +572,14 @@ export function watches(store, deliver = send) {
     const { id, action, hours } = data;
     if (typeof action === "string" && action.startsWith("telegram"))
       return telegram.request(data);
+    if (action === "savePageGroup") {
+      const selected = savePageGroup(data);
+      return { ...list(), sources: pageSources(), selected };
+    }
+    if (action === "removePageGroup") {
+      db.prepare("DELETE FROM page_groups WHERE id=?").run(id);
+      return { ...list(), sources: pageSources() };
+    }
     if (action === "previewListing") return preview(data);
     if (action === "count")
       return { unread: unread(), checks: pendingChecks() };
@@ -521,7 +607,10 @@ export function watches(store, deliver = send) {
       if (!old) throw Error("Suche fehlt.");
       db.prepare("DELETE FROM watches WHERE id=?").run(id);
       db.prepare("DELETE FROM alerts WHERE watch=?").run(id);
-      return list();
+      db.exec(
+        "DELETE FROM page_groups WHERE NOT EXISTS (SELECT 1 FROM page_members WHERE collection=page_groups.id)",
+      );
+      return { ...list(), sources: pageSources() };
     }
     if (action === "run" && old) {
       if (active.has(id)) throw Error("Prüfung läuft bereits.");
@@ -628,7 +717,17 @@ export function watches(store, deliver = send) {
       previews.delete(data.previewToken);
       await run(w.id, undefined, initial);
     } else if (hours && !job) void tick();
-    return list();
+    return w.listingUrl
+      ? { ...list(), sources: pageSources(), selected: w.id }
+      : list();
   }
-  return { request, tick, run, checkPending, resolveCheck };
+  return {
+    request,
+    tick,
+    run,
+    checkPending,
+    resolveCheck,
+    pageSources,
+    pageShop,
+  };
 }

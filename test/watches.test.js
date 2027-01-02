@@ -1206,3 +1206,71 @@ test("Scheduled listing checks and manual retries use the original filter URL, n
   const { alerts } = await svc.request({ action: "list" });
   assert.equal(alerts[0].change, "35 € → 10 €");
 });
+
+test("Named page searches reuse individual watches across shops, schedules, edits and restarts", async (t) => {
+  const { store } = fixture(t);
+  const state = store.read();
+  state.groups.push({
+    id: "g2",
+    name: "B",
+    shops: [{ id: "s2", name: "Shop 2", url: "https://another.org/" }],
+  });
+  store.write(state);
+  const svc = watches(store);
+  const ids = [];
+  for (const [sid, url] of [
+    ["s", "https://example.org/sale?size=43&size=44"],
+    ["s2", "https://another.org/schuhe/43"],
+    ["s", "https://example.org/outlet"],
+  ]) {
+    const page = { sid, listingUrl: url };
+    const preview = await svc.request({ ...page, action: "previewListing" });
+    const { selected } = await svc.request({
+      ...page,
+      action: "save",
+      hours: 0,
+      q: "Sale " + sid,
+      previewToken: preview.token,
+    });
+    ids.push(selected);
+  }
+  const create = { action: "savePageGroup", name: "Schuhe", ids };
+  for (const bad of [[], [ids[0], ids[0]], ["missing"]])
+    await assert.rejects(svc.request({ ...create, ids: bad }));
+  const result = await svc.request({ ...create, hours: 6 });
+  assert.equal(result.watches.length, 3);
+  assert.equal(result.unread, 0);
+  assert.ok(result.watches.every((w) => w.hours === 6));
+  const again = watches(store);
+  assert.equal(again.pageSources().sets[0].name, "Schuhe");
+  assert.equal(
+    again.pageShop(ids[0]).listingUrl,
+    "https://example.org/sale?size=43&size=44",
+  );
+  assert.equal(again.pageShop(ids[1]).id, "s2");
+  assert.equal(again.pageShop(ids[2]).listingUrl, "https://example.org/outlet");
+  const second = await again.request({
+    ...create,
+    name: "Sale",
+    ids: ids.slice(0, 2),
+  });
+  assert.equal(second.watches.length, 3);
+  assert.equal(second.sources.sets.length, 2);
+  await again.request({
+    ...create,
+    id: result.selected,
+    name: "Schuhe 43",
+    ids: ids.slice(1),
+  });
+  await again.request({ action: "removePageGroup", id: second.selected });
+  assert.equal(again.pageSources().pages.length, 3);
+  assert.equal(again.pageSources().sets[0].ids.length, 2);
+  await again.request({ action: "remove", id: ids[1] });
+  assert.deepEqual(again.pageSources().sets[0].ids, [ids[2]]);
+  await again.request({ action: "remove", id: ids[2] });
+  assert.equal(again.pageSources().sets.length, 0);
+  assert.equal(
+    store.connection.prepare("SELECT COUNT(*) AS n FROM watch_prices").get().n,
+    1,
+  );
+});

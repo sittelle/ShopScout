@@ -171,7 +171,8 @@ export default function ShopBrowser({
     api(
       "/api/browser",
       {
-        id: shop.id,
+        id: shop.sourceId || shop.id,
+        listingId: shop.listingId,
         token: session.current,
         checkId: verification?.checkId,
         action,

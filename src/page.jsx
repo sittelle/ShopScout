@@ -111,7 +111,7 @@ function shopResult(shop, d) {
       price: withCurrency(i.price, shop.currency),
       shop: shop.name,
       sid: shop.id,
-      id: shop.id + i.url,
+      id: (shop.sourceId || shop.id) + i.url,
     })),
   };
 }
@@ -193,7 +193,7 @@ async function query(shop, q, onProgress, signal) {
         ...auth(),
         ...(onProgress ? { Accept: "application/x-ndjson" } : {}),
       },
-      body: JSON.stringify({ shop, q }),
+      body: JSON.stringify({ shop, q: shop.listingId ? "" : q }),
       signal: signal
         ? AbortSignal.any([signal, AbortSignal.timeout(115000)])
         : AbortSignal.timeout(115000),
@@ -246,6 +246,7 @@ function safeSearchUrl(shop, value) {
 }
 function progressLink(shop, progress, term) {
   if (!shop) return "";
+  if (shop.listingId) return safeSearchUrl(shop, shop.listingUrl);
   const actual = safeSearchUrl(shop, progress.searchUrl);
   if (actual || !shop.path?.includes("{q}")) return actual;
   try {
@@ -444,6 +445,38 @@ function ProductDetails({ p, offers }) {
     </>
   );
 }
+// Resolve saved pages against the latest shop definitions without writing them into shop groups.
+function searchGroups(groups, sources) {
+  const shops = new Map(groups.flatMap((g) => g.shops.map((s) => [s.id, s])));
+  const pages = new Map((sources?.pages || []).map((p) => [p.id, p]));
+  const sets = [
+    ...(sources?.sets || []),
+    ...[...pages.values()].map((p) => ({ ...p, ids: [p.id], single: true })),
+  ];
+  return [
+    ...groups,
+    ...sets.map((set) => ({
+      id: "pages:" + set.id,
+      name: set.name,
+      listing: set,
+      shops: set.ids.flatMap((id) => {
+        const page = pages.get(id),
+          shop = shops.get(page?.sid);
+        if (!shop || !safeSearchUrl(shop, page.listingUrl)) return [];
+        return [
+          {
+            ...shop,
+            id: "page:" + id,
+            sourceId: shop.id,
+            listingId: id,
+            listingUrl: page.listingUrl,
+            name: set.single ? shop.name : shop.name + " · " + page.name,
+          },
+        ];
+      }),
+    })),
+  ];
+}
 function GroupCard({ g, active, select, edit, openSearch, children }) {
   const [expanded, setExpanded] = state(false);
   return (
@@ -542,9 +575,15 @@ export default function App() {
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, [ready, page]);
+  const [sources, setSources] = state({ pages: [], sets: [] });
+  const [newListing, requestListing] = state(null);
+  const available = React.useMemo(
+    () => searchGroups(groups, sources),
+    [groups, sources],
+  );
   const model = useSearchTabs(
     ready,
-    groups,
+    available,
     (id, token) =>
       void api("/api/browser", { id, action: "cancel", token }).catch(() => {}),
   );
@@ -557,7 +596,7 @@ export default function App() {
   const H = page === 2 ? setFavFilter : (v) => patch(current.id, "filter", v);
   const S = page === 2 ? setFavSort : (v) => patch(current.id, "sort", v);
   const setFacets = (v) => patch(current.id, "facets", v);
-  let group = groups.find((g) => g.id === gid) || { shops: [] };
+  let group = available.find((g) => g.id === gid) || { shops: [] };
   const [notice, notify] = state("Verbinde …"),
     [login, L] = state(false),
     [legacy, old] = state(null);
@@ -567,6 +606,8 @@ export default function App() {
     pending = useRef(0),
     failed = useRef(false);
   const disabled = new Set(disabledIds);
+  for (const p of sources.pages)
+    if (disabled.has(p.sid)) disabled.add("page:" + p.id);
   const enabled = (s) => !disabled.has(s.id);
   const activeCount = (g) => g.shops.filter(enabled).length;
   const pickable = group.shops.filter(enabled);
@@ -626,7 +667,16 @@ export default function App() {
     if (pending.current || failed.current) return;
     try {
       const data = await api("/api/state");
-      if (pending.current || rev.current >= data.rev) return;
+      if (pending.current) return;
+      if (data.sources) setSources(data.sources);
+      const choices = searchGroups(data.groups, data.sources);
+      if (
+        !initial &&
+        gid?.startsWith("pages:") &&
+        !choices.some((g) => g.id === gid)
+      )
+        select(data.groups[0]?.id || "");
+      if (rev.current >= data.rev) return;
       setAI(!!data.aiEnabled);
       enableFirefox(data.firefoxEnabled);
       setFirefox(!!data.firefoxEnabled);
@@ -671,10 +721,10 @@ export default function App() {
         }
         const id = model.active ? current.gid : sessionStorage.activeGroup;
         select(
-          visible.find((g) => g.id === id)?.id || visible[0]?.id || "",
+          choices.find((g) => g.id === id)?.id || visible[0]?.id || "",
           true,
         );
-      } else if (!visible.some((g) => g.id === gid))
+      } else if (!choices.some((g) => g.id === gid))
         select(visible[0]?.id || "");
       A(true);
       notify("");
@@ -745,7 +795,7 @@ export default function App() {
           !enabled(shop) ||
           current.hidden?.includes(p.sid) ||
           !safeSearchUrl(shop, p.url) ||
-          !needsPage(p, facets)
+          !needsPage(p, facets, !!shop.listingId)
         )
           continue;
         byShop.set(shop, [...(byShop.get(shop) || []), p]);
@@ -766,7 +816,12 @@ export default function App() {
         for (const [i, p] of items.entries()) {
           const meta = await pacedCall(
             active,
-            () => api("/api/details", { url: p.url, sid: s.id }, signal),
+            () =>
+              api(
+                "/api/details",
+                { url: p.url, sid: s.sourceId || s.id },
+                signal,
+              ),
             true,
             job,
           ).catch(() => ({
@@ -893,11 +948,26 @@ export default function App() {
   }
   async function search(e, saved) {
     e?.preventDefault();
-    const target = saved ? groups.find((g) => g.id === saved.gid) : group;
+    const target =
+      saved?.target ||
+      (saved ? available.find((g) => g.id === saved.gid) : group);
     if (!target) return;
-    const term = (
-      saved?.q ?? e.currentTarget.elements.namedItem("term").value
-    ).trim();
+    const term = target.listing
+      ? target.name
+      : (saved?.q ?? e.currentTarget.elements.namedItem("term").value).trim();
+    if (!saved && !target.listing && /^https:\/\//i.test(term)) {
+      setRecent(false);
+      requestListing({ url: term });
+      return;
+    }
+    const interactive = !saved;
+    if (target.listing)
+      saved = {
+        ...saved,
+        listing: true,
+        facets: saved?.facets || (gid === target.id && submitted ? facets : {}),
+        filter: "",
+      };
     setRecent(false);
     termField.current?.blur();
     if (!term) return;
@@ -906,7 +976,7 @@ export default function App() {
     const selectedShops = target.shops
       .filter(enabled)
       .filter((s) =>
-        saved
+        !interactive
           ? (saved.fresh || !saved.filter || s.id === saved.filter) &&
             (!saved.shops?.length || saved.shops.includes(s.id))
           : !(excluded[target.id] || []).includes(s.id),
@@ -932,7 +1002,7 @@ export default function App() {
                   shop.id === s.id ? { ...shop, status: "searching" } : shop,
                 ),
               );
-              const mode = localMode(allowed, s);
+              const mode = s.listingId ? "server" : localMode(allowed, s);
               const local = async () => {
                 const progress = (message) => {
                   if (!signal.aborted && valid(n))
@@ -1095,7 +1165,7 @@ export default function App() {
   const checks = visibleReports.filter((r) => r.verification);
   const reports = visibleReports.filter((r) => !r.verification);
   const findShop = (gid, sid) =>
-    groups.find((g) => g.id === gid)?.shops.find((s) => s.id === sid);
+    available.find((g) => g.id === gid)?.shops.find((s) => s.id === sid);
   const checkQueue = [
     ...model.tabs.flatMap((tab) =>
       tab.errors
@@ -1183,7 +1253,7 @@ export default function App() {
   }
   const hidden = current.hidden || [];
   const currencies = new Map(
-    groups.flatMap((g) => g.shops.map((s) => [s.id, s.currency])),
+    available.flatMap((g) => g.shops.map((s) => [s.id, s.currency])),
   );
   let all = page == 2 ? fav : rows.filter((p) => !disabled.has(p.sid)),
     list = all.filter((p) =>
@@ -1191,6 +1261,8 @@ export default function App() {
         ? !filter || p.sid == filter
         : !hidden.includes(p.sid) && matches(p, facets),
     );
+  if (page === 0 && group.listing)
+    list = [...new Map(list.map((p) => [p.id, p])).values()];
   const resultShops = [...new Map(all.map((p) => [p.sid, p.shop]))].map(
     ([id, name]) => ({
       id,
@@ -1523,54 +1595,85 @@ export default function App() {
                         )
                       </option>
                     ))}
+                    {["Suchgruppen", "Überwachte Seiten"].map((label, i) => {
+                      const options = available.filter(
+                        (g) => g.listing && !!g.listing.single === !!i,
+                      );
+                      return (
+                        options.length > 0 && (
+                          <optgroup key={label} label={label}>
+                            {options.map((g) => (
+                              <option key={g.id} value={g.id}>
+                                {g.name}
+                                {g.listing.single
+                                  ? " · " +
+                                    new URL(g.listing.listingUrl).hostname
+                                  : ""}{" "}
+                                ({activeCount(g)})
+                              </option>
+                            ))}
+                          </optgroup>
+                        )
+                      );
+                    })}
                     <option value="+">+ Gruppen verwalten</option>
                   </select>
                   <ChevronDown />
                 </div>
-                <div className="term" ref={recentDismiss.trigger}>
-                  <Search />
-                  <input
-                    required
-                    pattern=".*\S.*"
-                    name="term"
-                    autoComplete="off"
-                    ref={termField}
-                    onFocus={() => setRecent(true)}
-                    onClick={() => setRecent(true)}
-                    placeholder="Was suchst du?"
-                    value={q}
-                    onChange={(e) => {
-                      Q(e.target.value);
-                      setRecent(true);
-                    }}
-                  />
-                  {q && (
-                    <button
-                      type="button"
-                      aria-label="Leeren"
-                      onClick={() => {
-                        Q("");
-                        termField.current?.focus();
+                {group.listing ? (
+                  <div className="term listingTerm">
+                    {pickedCount}{" "}
+                    {pickedCount === 1 ? "Filterseite" : "Filterseiten"}
+                  </div>
+                ) : (
+                  <div className="term" ref={recentDismiss.trigger}>
+                    <Search />
+                    <input
+                      required
+                      pattern=".*\S.*"
+                      name="term"
+                      autoComplete="off"
+                      ref={termField}
+                      onFocus={() => setRecent(true)}
+                      onClick={() => setRecent(true)}
+                      placeholder="Suchbegriff oder Filter-URL"
+                      value={q}
+                      onChange={(e) => {
+                        Q(e.target.value);
                         setRecent(true);
                       }}
-                    >
-                      <X />
-                    </button>
-                  )}
-                </div>
+                    />
+                    {q && (
+                      <button
+                        type="button"
+                        aria-label="Leeren"
+                        onClick={() => {
+                          Q("");
+                          termField.current?.focus();
+                          setRecent(true);
+                        }}
+                      >
+                        <X />
+                      </button>
+                    )}
+                  </div>
+                )}
                 <button
                   className="primary"
                   disabled={
-                    !pickedCount ||
+                    (!pickedCount &&
+                      (group.listing || !/^https:\/\//i.test(q.trim()))) ||
                     (busy && normalized(q) === normalized(submitted))
                   }
                 >
-                  Suchen
+                  {!group.listing && /^https:\/\//i.test(q.trim())
+                    ? "Überwachen"
+                    : "Suchen"}
                 </button>
                 <Suggestions
                   model={model}
                   containerRef={recentDismiss.panel}
-                  show={showRecent}
+                  show={showRecent && !group.listing}
                   pick={(term) => {
                     Q(term);
                     termField.current?.focus();
@@ -1591,8 +1694,13 @@ export default function App() {
                 >
                   <Store />
                   {pickedCount === pickable.length
-                    ? "Alle " + pickable.length + " Shops durchsuchen"
-                    : pickedCount + " von " + pickable.length + " Shops"}
+                    ? "Alle " +
+                      pickable.length +
+                      (group.listing ? " Seiten abrufen" : " Shops durchsuchen")
+                    : pickedCount +
+                      " von " +
+                      pickable.length +
+                      (group.listing ? " Seiten" : " Shops")}
                   <ChevronDown />
                 </button>
                 <div id="shopPick" ref={shopDismiss.panel} hidden={!picking}>
@@ -1640,9 +1748,9 @@ export default function App() {
         {page === 0 && (
           <SearchTabs
             model={model}
-            groups={groups}
+            groups={available}
             add={() => {
-              select(gid);
+              select(group.listing ? groups[0]?.id : gid);
               termField.current?.focus();
               setRecent(true);
             }}
@@ -1651,6 +1759,24 @@ export default function App() {
         {(page === 3 || (page === 0 && gid)) && (
           <Watches
             api={api}
+            sources={sources}
+            listing={group.listing}
+            newListing={newListing}
+            consumeListing={() => requestListing(null)}
+            onSources={(next, key) => {
+              setSources(next);
+              if (key && page === 0) {
+                const target = searchGroups(groups, next).find(
+                  (g) => g.id === "pages:" + key,
+                );
+                if (target?.shops.some(enabled)) search(null, { target });
+                else select("pages:" + key);
+              } else if (
+                group.listing &&
+                !searchGroups(groups, next).some((g) => g.id === gid)
+              )
+                select(groups[0]?.id || "");
+            }}
             groups={groups}
             disabled={disabled}
             current={{
@@ -1864,6 +1990,7 @@ export default function App() {
             </div>
             {page === 0 && (
               <Filters
+                listing={!!group.listing}
                 rows={all}
                 f={facets}
                 set={setFacets}
@@ -1909,7 +2036,20 @@ export default function App() {
                 {reports.map(({ s, error }) => (
                   <div key={s.id}>
                     <button
-                      onClick={() => edit({ ...s, kind: "shop" })}
+                      onClick={() => {
+                        if (s.listingId) {
+                          const g = groups.find((g) =>
+                            g.shops.some((x) => x.id === s.sourceId),
+                          );
+                          if (g) {
+                            select(g.id);
+                            edit({
+                              ...g.shops.find((x) => x.id === s.sourceId),
+                              kind: "shop",
+                            });
+                          }
+                        } else edit({ ...s, kind: "shop" });
+                      }}
                       aria-label={s.name + " · " + error + " · Shop bearbeiten"}
                     >
                       <span>
@@ -2004,6 +2144,12 @@ export default function App() {
                       aria-pressed={liked}
                       onClick={() => {
                         const { description, ...item } = p;
+                        if (group.listing && page === 0) {
+                          const origin = group.shops.find(
+                            (s) => s.id === p.sid,
+                          );
+                          if (origin) item.sid = origin.sourceId;
+                        }
                         F(
                           liked
                             ? fav.filter((f) => f.id != p.id)

@@ -61,11 +61,131 @@ const date = (t) =>
     dateStyle: "short",
     timeStyle: "short",
   });
+function PageGroupDialog({ group, pages, call, busy, error, close }) {
+  const ref = useRef(null);
+  const [ids, choose] = useState(group.ids);
+  useEffect(() => {
+    const d = ref.current;
+    d.showModal();
+    return () => d.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="modal transferPanel watchForm"
+      aria-label="Suchgruppe"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) close();
+      }}
+    >
+      <div className="panelHeading">
+        <h2>Suchgruppe</h2>
+        <button disabled={busy} onClick={close} aria-label="Schließen">
+          <X />
+        </button>
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const values = new FormData(e.currentTarget);
+          const hours = values.get("hours");
+          call({
+            action: "savePageGroup",
+            id: group.id,
+            name: values.get("name").trim(),
+            ids,
+            ...(hours !== "" ? { hours: Number(hours) } : {}),
+          });
+        }}
+      >
+        <fieldset disabled={busy}>
+          <label>
+            Name der Suchgruppe
+            <input
+              required
+              maxLength={150}
+              pattern=".*\S.*"
+              name="name"
+              defaultValue={group.name}
+              placeholder="z. B. Schuhe im Sale"
+            />
+          </label>
+          <p>
+            Wähle die Filterseiten für die gemeinsame Suche. Die Preisverläufe
+            bleiben erhalten.
+          </p>
+          {pages.map((p) => (
+            <label key={p.id} className="pick pageMember">
+              <input
+                type="checkbox"
+                checked={ids.includes(p.id)}
+                onChange={(e) =>
+                  choose(
+                    e.target.checked
+                      ? [...ids, p.id]
+                      : ids.filter((id) => id !== p.id),
+                  )
+                }
+              />
+              <span>
+                {p.name}
+                <small>
+                  {new URL(p.listingUrl).hostname} · {intervals[p.hours]}
+                </small>
+                <small>{p.listingUrl}</small>
+              </span>
+            </label>
+          ))}
+          <label>
+            Intervall der gewählten Seiten
+            <select name="hours" defaultValue="">
+              <option value="">Bisherige Intervalle behalten</option>
+              {Object.entries(intervals).map(([v, label]) => (
+                <option key={v} value={v}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p>
+            Ein neues Intervall gilt für die einzelnen Aufträge in allen
+            Gruppen.
+          </p>
+          {error && <p role="alert">{error}</p>}
+          <button className="primary" disabled={!ids.length}>
+            Speichern und suchen
+          </button>
+          {group.id && (
+            <button
+              type="button"
+              onClick={() => {
+                if (
+                  confirm(
+                    "Nur die Suchgruppe entfernen? Die Seitenaufträge bleiben erhalten.",
+                  )
+                )
+                  call({ action: "removePageGroup", id: group.id });
+              }}
+            >
+              Suchgruppe entfernen
+            </button>
+          )}
+        </fieldset>
+      </form>
+    </dialog>
+  );
+}
 export default function Watches({
   api,
   groups,
   disabled = new Set(),
   current,
+  sources,
+  listing,
+  newListing,
+  consumeListing,
+  onSources,
   open,
   show,
   setCount,
@@ -76,6 +196,14 @@ export default function Watches({
     [error, warn] = useState(""),
     [busy, wait] = useState(false);
   const seq = useRef(0);
+  const startPage = (value = "") =>
+    edit({ listingUrl: "", initialUrl: value, q: "", gid: "", hours: 24 });
+  useEffect(() => {
+    if (newListing) {
+      startPage(newListing.url);
+      consumeListing();
+    }
+  }, [newListing]);
   async function call(input) {
     const n = ++seq.current;
     const updating = input.action !== "list";
@@ -89,7 +217,8 @@ export default function Watches({
         warn("");
         edit(null);
       }
-      if (input.action === "save") go();
+      if (result.sources) onSources(result.sources, result.selected);
+      if (input.action === "save" && !input.listingUrl) go();
     } catch (e) {
       warn(e.message);
     } finally {
@@ -112,14 +241,42 @@ export default function Watches({
       {!show && (
         <div className="saveSearch">
           <button
-            disabled={!current.q.trim() || current.shops?.length === 0}
-            onClick={() => edit(current)}
+            onClick={() =>
+              startPage(
+                /^https:\/\//i.test(current.q.trim()) ? current.q.trim() : "",
+              )
+            }
           >
-            <Bookmark />
-            Suche speichern
+            Seite überwachen
           </button>
-          {current.shops?.length === 0 && (
-            <small>Wähle mindestens einen Shop aus.</small>
+          {sources.pages.length > 0 && (
+            <button
+              onClick={() =>
+                edit({ collection: true, ids: listing?.ids || [], name: "" })
+              }
+            >
+              Neue Suchgruppe
+            </button>
+          )}
+          {listing && !listing.single && (
+            <button onClick={() => edit({ ...listing, collection: true })}>
+              <Settings />
+              Gruppe bearbeiten
+            </button>
+          )}
+          {!listing && !/^https:\/\//i.test(current.q.trim()) && (
+            <>
+              <button
+                disabled={!current.q.trim() || current.shops?.length === 0}
+                onClick={() => edit(current)}
+              >
+                <Bookmark />
+                Suche speichern
+              </button>
+              {current.shops?.length === 0 && (
+                <small>Wähle mindestens einen Shop aus.</small>
+              )}
+            </>
           )}
         </div>
       )}
@@ -266,17 +423,31 @@ export default function Watches({
         </>
       )}
       {error && !editing && <p role="alert">{error}</p>}
-      {editing && (
-        <SettingsDialog
-          {...{ editing, error, busy, call, api }}
-          running={data.watches.some((w) => w.id === editing.id && w.running)}
-          groups={groups}
-          disabled={disabled}
+      {editing?.collection ? (
+        <PageGroupDialog
+          group={editing}
+          pages={sources.pages}
+          call={call}
+          error={error}
+          busy={busy}
           close={() => {
             warn("");
             edit(null);
           }}
         />
+      ) : (
+        editing && (
+          <SettingsDialog
+            {...{ editing, error, busy, call, api }}
+            running={data.watches.some((w) => w.id === editing.id && w.running)}
+            groups={groups}
+            disabled={disabled}
+            close={() => {
+              warn("");
+              edit(null);
+            }}
+          />
+        )
       )}
     </>
   );
@@ -297,7 +468,7 @@ function SettingsDialog({
   const [useWithin, setUseWithin] = useState(w.useWithin !== false);
   const [within, setWithin] = useState(w.facets?.within || "");
   const listing = w.listingUrl !== undefined;
-  const [url, setUrl] = useState(w.listingUrl || "");
+  const [url, setUrl] = useState(w.initialUrl || w.listingUrl || "");
   const [selected, setSelected] = useState(w.filter || "");
   const [preview, setPreview] = useState(null);
   const [loading, setLoading] = useState(false);

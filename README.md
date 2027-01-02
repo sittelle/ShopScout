@@ -91,11 +91,17 @@ Unter **Shopgruppen → Shop hinzufügen** kannst du einen Shop manuell anlegen 
 
 ## Filterseiten überwachen
 
-1. Öffne **Aufträge → Seite überwachen** und füge die vollständige öffentliche HTTPS-Adresse einer Ergebnis- oder Kategorieseite ein. Die Filter müssen in der URL enthalten sein. Alle Nutzer der Instanz sehen die Adresse.
+1. Füge die vollständige öffentliche HTTPS-Adresse einer Ergebnis- oder Kategorieseite direkt in das Suchfeld ein und wähle **Überwachen**. Alternativ öffnet **Seite überwachen** unter der Suche oder unter **Aufträge** denselben Dialog. Die Filter müssen in der URL enthalten sein. Alle Nutzer der Instanz sehen die Adresse.
 2. ShopScout erkennt den Shop anhand der Domain. Bei mehreren passenden Zuordnungen wählst du die gewünschte Gruppe. Unter **Vorschau laden** prüfst du die Artikel und die Anzahl der geladenen Seiten. Es gelten die Artikelregeln und das Seitenlimit des Shops (standardmäßig drei Seiten). Für neue Aufträge muss die Vorschau mindestens einen Artikel enthalten.
 3. Vergib einen Namen und wähle das Intervall (Vorgabe täglich). Optional kannst du Ergebnisse zusätzlich filtern. Die Vorschau dient beim Speichern als stiller erster Preisvergleich. Weitere Läufe melden neue Treffer und Preisänderungen über den zentral eingestellten Kanal. Eine andere URL erfordert eine neue Vorschau. Umbenennen erhält die Preise.
 
 Alle Filterparameter bleiben beim Seitenabruf erhalten. Die Einstellung zur Artikelerkennung betrifft nur den Vergleich der einzelnen Produktlinks. Bei späteren manuellen Prüfungen öffnet ShopScout die überwachte Seite.
+
+## Suchgruppen für Filterseiten
+
+Unter **Suche → Neue Suchgruppe** wählst du bereits gespeicherte Seiten aus. Gib der Gruppe einen Namen und tippe auf **Speichern und suchen**. Die Auswahl der Shopgruppen enthält nun auch Suchgruppen und einzelne überwachte Seiten. Mit **Suchen** rufst du alle gewählten Filter-URLs gemeinsam ab. In der Ergebnisliste kannst du weiter filtern und sortieren. Ein manueller Abruf verändert keine Preisverläufe und verschickt keine Meldungen.
+
+Suchgruppen verweisen auf die bestehenden Seitenaufträge. Ein Auftrag kann zu mehreren Gruppen gehören und behält seine eigenen Benachrichtigungskriterien. Standardmäßig bleiben die Intervalle unverändert. Ein neu gewähltes gemeinsames Intervall wird auf alle ausgewählten Seitenaufträge angewendet. Über **Gruppe bearbeiten** kannst du die Auswahl ändern oder die Gruppe entfernen. Die Seitenaufträge bleiben bestehen. Löschst du einen Seitenauftrag unter **Aufträge**, verschwindet er aus allen Suchgruppen. Leere Suchgruppen werden entfernt.
 
 ## Gespeicherte Suchen und Preisvergleich
 

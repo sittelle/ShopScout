@@ -1879,3 +1879,34 @@ body:has(.shade, dialog[open]) {
   font-weight: 600;
   padding: 12px 0;
 }
+
+.saveSearch {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0 8px;
+}
+.saveSearch button {
+  min-height: 44px;
+  padding: 6px 4px;
+  font-size: 14px;
+}
+.pageMember span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pageMember small {
+  display: block;
+  background: none;
+  padding: 2px 0;
+  color: #595955;
+  font-weight: 400;
+}
+.pageMember small:last-child {
+  max-height: 3.2em;
+  overflow: auto;
+}
+.listingTerm {
+  min-height: 44px;
+  font-size: 15px;
+}

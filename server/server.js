@@ -77,6 +77,7 @@ createServer(async (req, res) => {
         return res.end(
           JSON.stringify({
             ...db.read(),
+            sources: saved.pageSources(),
             aiEnabled: aiEnabled(),
             firefoxEnabled,
           }),
@@ -119,6 +120,11 @@ createServer(async (req, res) => {
         if (data.action === "stream") return await browsers.request(data, res);
         delete data.listingUrl;
         let original;
+        if (data.listingId && data.action === "open" && !data.checkId) {
+          const shop = saved.pageShop(data.listingId);
+          if (shop.id !== data.id) throw Error("Falscher Shop.");
+          data.listingUrl = shop.listingUrl;
+        }
         if (data.checkId && ["open", "resume"].includes(data.action)) {
           const pending = saved.checkPending(data.checkId, data.id);
           data.q = pending.term;
@@ -158,6 +164,13 @@ createServer(async (req, res) => {
           JSON.stringify({ name: await resolveName({ url: data.url }) }),
         );
       if (route === "/api/search") {
+        if (data.shop?.listingId) {
+          data.shop = {
+            ...saved.pageShop(data.shop.listingId),
+            fresh: !!data.shop.fresh,
+          };
+          data.q = "";
+        }
         if (
           data.shop?.id &&
           data.shop.kind !== "shop" &&
