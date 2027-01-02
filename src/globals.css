@@ -640,9 +640,36 @@ details {
 .transferPanel button:disabled {
   opacity: 0.5;
 }
-.groupCard .bar b {
-  overflow-wrap: anywhere;
+.groupCard {
+  margin-bottom: 12px;
+}
+.groupCard .bar {
+  flex-wrap: nowrap;
+  padding: 8px 14px;
+}
+.groupCard .bar button {
+  min-height: 44px;
+}
+.groupCard .groupToggle {
+  flex: 1;
+  justify-content: flex-start;
+  text-align: left;
+  color: inherit;
+}
+.groupCard .groupToggle:hover {
+  color: #dc4b14;
+}
+.groupToggle span {
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+.groupToggle small {
+  background: none;
+  padding: 0;
+  display: block;
+  color: #676762;
+  font-weight: 400;
+  margin-top: 2px;
 }
 .shopEntry {
   width: 100%;
@@ -806,23 +833,21 @@ body:has(.shade, dialog[open]) {
     padding: 5px;
   }
   .groupCard .bar {
-    padding: 10px 14px;
-    gap: 4px 8px;
+    padding: 6px;
+    gap: 0;
   }
-  .groupCard .bar b {
-    font-size: 17px;
-    flex: 1;
+  .groupCard .bar button:not(.groupToggle) {
+    flex: 0 0 44px;
   }
-  .groupCard .bar > span {
-    height: 0;
+  .groupCard .bar button:not(.groupToggle) span {
+    display: none;
   }
-  .groupCard .bar > span ~ button {
-    background: #f6f6f3;
-    border-radius: 10px;
-    flex: auto;
-    font-size: 14px;
-    padding: 7px;
-    gap: 6px;
+  .groupCard .groupToggle {
+    padding: 8px 4px;
+    gap: 4px;
+  }
+  .groupToggle b {
+    font-size: 16px;
   }
   .shopEntry {
     padding: 13px 15px;

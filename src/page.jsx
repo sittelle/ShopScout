@@ -44,7 +44,6 @@ import {
   Package,
   ChevronDown,
   ChevronRight,
-  Folder,
   Settings,
 } from "lucide-react";
 const pickKey = "shopscout.pick.v1";
@@ -445,6 +444,66 @@ function ProductDetails({ p, offers }) {
     </>
   );
 }
+function GroupCard({ g, active, select, edit, openSearch, children }) {
+  const [expanded, setExpanded] = state(false);
+  return (
+    <article className="groupCard">
+      <div className="bar">
+        <button
+          type="button"
+          className="groupToggle"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? <ChevronDown /> : <ChevronRight />}
+          <span>
+            <b>{g.name}</b>
+            <small>
+              {active} von {g.shops.length} aktiv
+            </small>
+          </span>
+        </button>
+        <button
+          aria-label="Umbenennen"
+          title="Umbenennen"
+          onClick={() => {
+            select(g.id);
+            edit({ kind: "group", id: g.id, name: g.name });
+          }}
+        >
+          <Pencil />
+        </button>
+        <button
+          aria-label="Suchen"
+          title="Suchen"
+          onClick={() => {
+            select(g.id);
+            openSearch();
+          }}
+        >
+          <Search />
+          <span>Suchen</span>
+        </button>
+        <button
+          aria-label="Shop hinzufügen"
+          title="Shop hinzufügen"
+          onClick={() => {
+            select(g.id);
+            edit({ kind: "shop" });
+          }}
+        >
+          <Plus />
+          <span>Shop hinzufügen</span>
+        </button>
+      </div>
+      {expanded && g.description && (
+        <p className="groupDescription">{g.description}</p>
+      )}
+      {expanded && children()}
+    </article>
+  );
+}
+
 export default function App() {
   let [groups, G] = state([]),
     [page, P] = state(0),
@@ -1663,88 +1722,62 @@ export default function App() {
               legacy={legacy ? migrate : null}
             />
             {groups.map((g) => (
-              <article className="groupCard" key={g.id}>
-                <div className="bar">
-                  <Folder />
-                  <b>{g.name}</b>
-                  <button
-                    aria-label="Umbenennen"
-                    onClick={() => {
-                      select(g.id);
-                      edit({ kind: "group", id: g.id, name: g.name });
-                    }}
-                  >
-                    <Pencil />
-                  </button>
-                  <span style={{ flex: 1 }} />
-                  <button
-                    onClick={() => {
-                      select(g.id);
-                      P(0);
-                    }}
-                  >
-                    <Search />
-                    Suchen
-                  </button>
-                  <button
-                    onClick={() => {
-                      select(g.id);
-                      edit({ kind: "shop" });
-                    }}
-                  >
-                    <Plus />
-                    Shop hinzufügen
-                  </button>
-                </div>
-                {g.description && (
-                  <p className="groupDescription">{g.description}</p>
-                )}
-                {g.shops.map((s) => (
-                  <div
-                    key={s.id}
-                    className={"shopLine" + (enabled(s) ? "" : " inactive")}
-                  >
-                    <button
-                      className="shopEntry"
-                      aria-label={s.name + " prüfen und bearbeiten"}
-                      onClick={() => {
-                        select(g.id);
-                        edit({ ...s, kind: "shop" });
-                      }}
+              <GroupCard
+                key={g.id}
+                g={g}
+                active={activeCount(g)}
+                select={select}
+                edit={edit}
+                openSearch={() => P(0)}
+              >
+                {() =>
+                  g.shops.map((s) => (
+                    <div
+                      key={s.id}
+                      className={"shopLine" + (enabled(s) ? "" : " inactive")}
                     >
-                      <Store />
-                      <span>
-                        <b>{s.name}</b>
-                        {s.url && (
-                          <sub>
-                            {new URL(s.url).hostname.replace(/^www\./, "")}
-                          </sub>
-                        )}
-                        {s.summary && <small>{s.summary}</small>}
-                      </span>
-                      <ChevronRight />
-                    </button>
-                    <button
-                      type="button"
-                      className="shopToggle"
-                      role="switch"
-                      aria-label={s.name + " in " + g.name + " aktiv"}
-                      aria-checked={enabled(s)}
-                      onClick={() => {
-                        setDisabled((ids) =>
-                          ids.includes(s.id)
-                            ? ids.filter((id) => id !== s.id)
-                            : [...ids, s.id],
-                        );
-                        for (const t of model.tabs)
-                          if (t.filter === s.id) patch(t.id, "filter", "");
-                      }}
-                    >
-                      <span />
-                    </button>
-                  </div>
-                ))}
-              </article>
+                      <button
+                        className="shopEntry"
+                        aria-label={s.name + " prüfen und bearbeiten"}
+                        onClick={() => {
+                          select(g.id);
+                          edit({ ...s, kind: "shop" });
+                        }}
+                      >
+                        <Store />
+                        <span>
+                          <b>{s.name}</b>
+                          {s.url && (
+                            <sub>
+                              {new URL(s.url).hostname.replace(/^www\./, "")}
+                            </sub>
+                          )}
+                          {s.summary && <small>{s.summary}</small>}
+                        </span>
+                        <ChevronRight />
+                      </button>
+                      <button
+                        type="button"
+                        className="shopToggle"
+                        role="switch"
+                        aria-label={s.name + " in " + g.name + " aktiv"}
+                        aria-checked={enabled(s)}
+                        onClick={() => {
+                          setDisabled((ids) =>
+                            ids.includes(s.id)
+                              ? ids.filter((id) => id !== s.id)
+                              : [...ids, s.id],
+                          );
+                          for (const t of model.tabs)
+                            if (t.filter === s.id) patch(t.id, "filter", "");
+                        }}
+                      >
+                        <span />
+                      </button>
+                    </div>
+                  ))
+                }
+              </GroupCard>
             ))}
             <p>
               Deaktivierte Shops bleiben beim Sync erhalten und werden bei der
