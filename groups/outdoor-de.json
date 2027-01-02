@@ -1,0 +1,33 @@
+{
+  "format": "shopscout",
+  "version": 1,
+  "groups": [
+    {
+      "id": "de-outdoor",
+      "name": "Outdoor Deutschland 🏔️",
+      "description": "Deutsche Outdoor-Shops für Bergsport, Klettern und Trekking. Für die Artikelsuche und zum Überwachen gefilterter Kategorien.",
+      "shops": [
+        {
+          "id": "de-bergfreunde",
+          "name": "Bergfreunde",
+          "url": "https://www.bergfreunde.de/",
+          "summary": "Bergsport, Klettern und Trekking. Für Suchergebnisse und gefilterte Kategorien. Bei Ab-Preisen gilt der günstigste angezeigte Variantenpreis.",
+          "term": "Mammut Jacke",
+          "mode": "browser",
+          "path": "/index.php?cl=search&searchparam={q}",
+          "card": "#product-list > .product-item:has(a.product-link[href])",
+          "title": ".product-title",
+          "brand": ".manufacturer-title",
+          "price": ".product-price [data-codecept='currentPrice'], .product-price .price:not(.uvp)",
+          "link": "a.product-link[href]",
+          "img": "img.product-image",
+          "currency": "EUR",
+          "emptySelector": "#emptysearch",
+          "pagination": "links",
+          "nextSelector": "a[aria-label='Nächste Seite anzeigen'][href]",
+          "maxPages": 3
+        }
+      ]
+    }
+  ]
+}

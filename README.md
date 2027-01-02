@@ -79,6 +79,12 @@ Du kannst bis zu fünf Klammerpaare ineinander verschachteln und 512 Zeichen ver
 
 Suchaufträge laden Artikelseiten außerdem nur bei neuen Artikeln oder geändertem Preis. Kann eine Seite nicht geladen werden, versucht es der nächste Lauf erneut. Die Trefferzahl enthält nur Artikel, die ohne weiteren Seitenaufruf als passend erkannt wurden, sowie neu geprüfte Artikel. Ändern sich Suchkriterien, Shopauswahl oder Shopgruppe eines Auftrags, entfernt ShopScout dessen bisherige Meldungen.
 
+## Outdoor Deutschland
+
+[Bergfreunde.de als importierbare Shopvorlage](groups/outdoor-de.json) wird beim Start als eigene kuratierte Gruppe mit wöchentlichem Abgleich eingebunden. Für einen manuellen Import per URL verwende [die JSON-Quelle](https://raw.githubusercontent.com/sittelle/ShopScout/main/groups/outdoor-de.json).
+
+Mit „Mammut Jacke“ kannst du die Suche testen. Bergfreunde leitet manche Begriffe wie „Kletterhelm“ direkt auf eine Kategorie weiter. Die Vorlage liest den aktuellen Preis aus der Produktliste und folgt dem Link zur nächsten Seite, standardmäßig bis zu drei Seiten. Bei „ab“ wird der Einstiegspreis erfasst. Für eine bestimmte Auswahl kannst du die gefilterte Kategorie unter **Aufträge → Seite überwachen** einfügen und die Vorschau prüfen.
+
 ## Shops in mehreren Gruppen
 
 Unter **Shopgruppen → Shop hinzufügen** kannst du einen Shop manuell anlegen oder einen vorhandenen Shop auswählen, auch aus einer importierten oder synchronisierten Liste. Unter **Shopgruppen zuordnen** legst du beim Anlegen oder Bearbeiten weitere Gruppen fest. Alle Zuordnungen teilen die Konfiguration. Der Aktiv-Schalter gilt pro Gruppe. Entfernst du die ursprüngliche Zuordnung, bleibt die Konfiguration in den übrigen Gruppen erhalten. Bestehende, unabhängig angelegte Shops bleiben getrennt.
