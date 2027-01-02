@@ -117,14 +117,13 @@ export function matches(item, f = {}) {
 
 // The only reason to open a product page: the user wants descriptions searched,
 // the article has every search term, and only refining terms are still missing.
-export function needsPage(item, f = {}) {
+export function needsPage(item, f = {}, listing = false) {
   const r = item.relevance;
   return !!(
     f.descriptions &&
     f.within?.trim() &&
     !refinement(f.within).error &&
-    r?.total &&
-    r.matched === r.total &&
+    (listing || (r?.total && r.matched === r.total)) &&
     !item.description &&
     !item.detailStatus &&
     !contains(item, f.within) &&

@@ -127,6 +127,14 @@ export default function Watches({
         <>
           <div className="panelHeading watchHeading">
             <h2>Gespeicherte Suchen</h2>
+            <button
+              className="primary"
+              onClick={() =>
+                edit({ listingUrl: "", q: "", gid: "", hours: 24 })
+              }
+            >
+              <Bookmark /> Seite überwachen
+            </button>
           </div>
           {!data.watches.length && (
             <p>
@@ -146,11 +154,13 @@ export default function Watches({
                 </button>
               </div>
               <div>
-                {title(w)}
-                {w.shops?.length
+                {w.listingUrl
+                  ? "Filterseite · " + new URL(w.listingUrl).hostname
+                  : title(w)}
+                {!w.listingUrl && w.shops?.length
                   ? " · " + w.shops.length + " Shops"
-                  : ""} · {intervals[w.hours]} ·{" "}
-                {w.telegram ? "Telegram" : "App"}
+                  : ""}{" "}
+                · {intervals[w.hours]} · {w.telegram ? "Telegram" : "App"}
               </div>
               <Criteria watch={w} />
               <p>
@@ -186,13 +196,24 @@ export default function Watches({
               )}
               {!!w.last && <p>Letzter Lauf am {date(w.last)}</p>}
               <div className="panelHeading">
-                <button
-                  disabled={!groups.some((g) => g.id === w.gid)}
-                  onClick={() => open(w)}
-                >
-                  <Search />
-                  Öffnen
-                </button>
+                {w.listingUrl ? (
+                  <a
+                    className="listingOpen"
+                    href={w.listingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Seite öffnen
+                  </a>
+                ) : (
+                  <button
+                    disabled={!groups.some((g) => g.id === w.gid)}
+                    onClick={() => open(w)}
+                  >
+                    <Search />
+                    Öffnen
+                  </button>
+                )}
                 <button
                   disabled={busy || w.running}
                   onClick={() => call({ action: "run", id: w.id })}
@@ -247,7 +268,7 @@ export default function Watches({
       {error && !editing && <p role="alert">{error}</p>}
       {editing && (
         <SettingsDialog
-          {...{ editing, error, busy, call }}
+          {...{ editing, error, busy, call, api }}
           running={data.watches.some((w) => w.id === editing.id && w.running)}
           groups={groups}
           disabled={disabled}
@@ -262,6 +283,7 @@ export default function Watches({
 }
 function SettingsDialog({
   editing: w,
+  api,
   groups,
   disabled,
   close,
@@ -274,6 +296,50 @@ function SettingsDialog({
   const [useFilters, setUseFilters] = useState(w.useFilters !== false);
   const [useWithin, setUseWithin] = useState(w.useWithin !== false);
   const [within, setWithin] = useState(w.facets?.within || "");
+  const listing = w.listingUrl !== undefined;
+  const [url, setUrl] = useState(w.listingUrl || "");
+  const [selected, setSelected] = useState(w.filter || "");
+  const [preview, setPreview] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [problem, setProblem] = useState("");
+  let domain;
+  try {
+    const u = new URL(url.trim());
+    if (u.protocol === "https:") domain = u.hostname.replace(/^www\./, "");
+  } catch {}
+  const options = listing
+    ? groups.flatMap((g) =>
+        g.shops
+          .filter(
+            (s) => new URL(s.url).hostname.replace(/^www\./, "") === domain,
+          )
+          .map((s) => ({ s, g })),
+      )
+    : [];
+  const eligible = options.filter((x) => !disabled.has(x.s.id));
+  const match = eligible.find((x) => x.s.id === selected) || eligible[0];
+  const sid = match?.s.id;
+  const changedPage =
+    listing && (url.trim() !== w.listingUrl || sid !== w.filter);
+  const validPreview =
+    preview?.sid === sid && preview?.url === url && preview?.token;
+  async function inspect() {
+    setLoading(true);
+    setProblem("");
+    setPreview(null);
+    try {
+      const data = await api("/api/watches", {
+        action: "previewListing",
+        sid,
+        listingUrl: url.trim(),
+      });
+      setPreview({ ...data, sid, url });
+    } catch (e) {
+      setProblem(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
   const [term, setTerm] = useState(w.q);
   const [gid, setGroup] = useState(w.gid);
   const [selection, select] = useState(
@@ -304,7 +370,7 @@ function SettingsDialog({
     facets.minPrice &&
     facets.maxPrice &&
     Number(facets.minPrice) > Number(facets.maxPrice);
-  const changed = w.id && (term.trim() !== w.q || gid !== w.gid);
+  const changed = !listing && w.id && (term.trim() !== w.q || gid !== w.gid);
 
   useEffect(() => {
     const d = ref.current;
@@ -319,10 +385,16 @@ function SettingsDialog({
         e.preventDefault();
         if (!busy) close();
       }}
-      aria-label="Suche speichern"
+      aria-label={listing ? "Seite überwachen" : "Suche speichern"}
     >
       <div className="panelHeading">
-        <h2>{w.id ? "Suchauftrag" : "Suche speichern"}</h2>
+        <h2>
+          {listing
+            ? "Seite überwachen"
+            : w.id
+              ? "Suchauftrag"
+              : "Suche speichern"}
+        </h2>
         <button disabled={busy} onClick={close} aria-label="Schließen">
           <X />
         </button>
@@ -334,8 +406,10 @@ function SettingsDialog({
         </p>
       )}
       <p>
-        Die Shopauswahl wird mitgespeichert. Alle Nutzer dieser Instanz können
-        Suchen und App-Meldungen sehen.
+        {listing
+          ? "Nutze eine öffentliche Ergebnis- oder Kategorieseite ohne persönliche Zugangsdaten."
+          : "Die Shopauswahl wird mitgespeichert."}{" "}
+        Alle Nutzer dieser Instanz können Suchen und App-Meldungen sehen.
       </p>
       <form
         onSubmit={(e) => {
@@ -343,6 +417,9 @@ function SettingsDialog({
           const values = Object.fromEntries(new FormData(e.currentTarget));
           call({
             id: w.id,
+            ...(listing
+              ? { listingUrl: url.trim(), sid, previewToken: validPreview }
+              : {}),
             q: term.trim(),
             gid,
             filter: "",
@@ -357,93 +434,200 @@ function SettingsDialog({
           });
         }}
       >
-        <fieldset disabled={busy}>
-          <label>
-            Suchbegriff
-            <input
-              required
-              maxLength={512}
-              value={term}
-              onChange={(e) => setTerm(e.target.value)}
-            />
-          </label>
-          <label>
-            Shopgruppe
-            <select
-              required
-              value={gid}
-              onChange={(e) => {
-                setGroup(e.target.value);
-                select(null);
-              }}
-            >
-              {!groups.some((g) => g.id === gid) && (
-                <option value={gid} disabled>
-                  Gruppe auswählen
-                </option>
-              )}
-              {groups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {changed && (
-            <p role="status">
-              Mit einem anderen Suchbegriff oder einer anderen Gruppe startet
-              der Preisvergleich neu. Der erste Lauf bleibt stumm.
-            </p>
-          )}
-          <details>
-            <summary>
-              Shops ·{" "}
-              {selection
-                ? chosen.length + " von " + shops.length
-                : "Alle (" + shops.length + ")"}
-            </summary>
-            <div className="pickAll">
-              <button type="button" onClick={() => select(null)}>
-                Alle auswählen
-              </button>
-              <button type="button" onClick={() => select([])}>
-                Keine auswählen
-              </button>
-            </div>
-            {shops.map((shop) => (
-              <label key={shop.id} className="pick">
+        <fieldset disabled={busy || loading}>
+          {listing ? (
+            <div className="listingSetup">
+              <label>
+                URL der Filterseite
                 <input
-                  type="checkbox"
-                  checked={chosen.includes(shop.id)}
-                  onChange={(e) =>
-                    select(
-                      e.target.checked
-                        ? [...chosen, shop.id]
-                        : chosen.filter((id) => id !== shop.id),
-                    )
-                  }
+                  type="url"
+                  required
+                  maxLength={2048}
+                  value={url}
+                  placeholder="https://shop.de/sale?size=43"
+                  onChange={(e) => {
+                    setUrl(e.target.value);
+                    setPreview(null);
+                    setProblem("");
+                  }}
                 />
-                {shop.name}
-                {disabled.has(shop.id) && " (deaktiviert)"}
               </label>
-            ))}
-          </details>
-          {!chosen.length ? (
-            <p role="alert">Bitte mindestens einen Shop auswählen.</p>
+              {url &&
+                (!options.length ? (
+                  <p role="alert">
+                    Kein passender Shop. Bitte eine HTTPS-Adresse eines
+                    eingerichteten Shops eingeben.
+                  </p>
+                ) : !match ? (
+                  <p role="alert">Bitte den Shop in einer Gruppe aktivieren.</p>
+                ) : eligible.length === 1 ? (
+                  <p>
+                    {match.s.name} · {match.g.name}
+                  </p>
+                ) : (
+                  <label>
+                    Shop und Gruppe
+                    <select
+                      value={sid}
+                      onChange={(e) => {
+                        setSelected(e.target.value);
+                        setPreview(null);
+                        setProblem("");
+                      }}
+                    >
+                      {eligible.map(({ g, s }) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} · {g.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              <button
+                className="listingPreview"
+                type="button"
+                disabled={!sid}
+                onClick={inspect}
+              >
+                <Search />
+                {loading ? "Seite wird geprüft …" : "Vorschau laden"}
+              </button>
+              {problem && <p role="alert">{problem}</p>}
+              {validPreview && (
+                <div role="status">
+                  <strong>
+                    {preview.count} Artikel · {preview.pages}{" "}
+                    {preview.pages === 1 ? "Seite" : "Seiten"}
+                  </strong>
+                  {preview.partial && (
+                    <p>
+                      Nur ein Teil der Ergebnisse wurde geladen. Prüfe das
+                      Seitenlimit im Shop.
+                    </p>
+                  )}
+                  <ul>
+                    {preview.items.map((item) => (
+                      <li key={item.url}>
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {item.name}
+                        </a>{" "}
+                        <b>{formatPrice(item.price) || "–"}</b>
+                      </li>
+                    ))}
+                  </ul>
+                  {preview.count > preview.items.length && (
+                    <small>Auszug aus den erkannten Artikeln</small>
+                  )}
+                </div>
+              )}
+              <label>
+                Name des Auftrags
+                <input
+                  required
+                  maxLength={150}
+                  value={term}
+                  placeholder="z. B. Sale · Schuhe 43"
+                  onChange={(e) => setTerm(e.target.value)}
+                />
+              </label>
+              {w.id && changedPage && (
+                <p>Die neue Seite startet mit einem eigenen Preisvergleich.</p>
+              )}
+            </div>
           ) : (
-            chosen.every((id) => disabled.has(id)) && (
-              <p>Alle gewählten Shops sind deaktiviert.</p>
-            )
+            <>
+              <label>
+                Suchbegriff
+                <input
+                  required
+                  maxLength={512}
+                  value={term}
+                  onChange={(e) => setTerm(e.target.value)}
+                />
+              </label>
+              <label>
+                Shopgruppe
+                <select
+                  required
+                  value={gid}
+                  onChange={(e) => {
+                    setGroup(e.target.value);
+                    select(null);
+                  }}
+                >
+                  {!groups.some((g) => g.id === gid) && (
+                    <option value={gid} disabled>
+                      Gruppe auswählen
+                    </option>
+                  )}
+                  {groups.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {changed && (
+                <p role="status">
+                  Mit einem anderen Suchbegriff oder einer anderen Gruppe
+                  startet der Preisvergleich neu. Der erste Lauf bleibt stumm.
+                </p>
+              )}
+              <details>
+                <summary>
+                  Shops ·{" "}
+                  {selection
+                    ? chosen.length + " von " + shops.length
+                    : "Alle (" + shops.length + ")"}
+                </summary>
+                <div className="pickAll">
+                  <button type="button" onClick={() => select(null)}>
+                    Alle auswählen
+                  </button>
+                  <button type="button" onClick={() => select([])}>
+                    Keine auswählen
+                  </button>
+                </div>
+                {shops.map((shop) => (
+                  <label key={shop.id} className="pick">
+                    <input
+                      type="checkbox"
+                      checked={chosen.includes(shop.id)}
+                      onChange={(e) =>
+                        select(
+                          e.target.checked
+                            ? [...chosen, shop.id]
+                            : chosen.filter((id) => id !== shop.id),
+                        )
+                      }
+                    />
+                    {shop.name}
+                    {disabled.has(shop.id) && " (deaktiviert)"}
+                  </label>
+                ))}
+              </details>
+              {!chosen.length ? (
+                <p role="alert">Bitte mindestens einen Shop auswählen.</p>
+              ) : (
+                chosen.every((id) => disabled.has(id)) && (
+                  <p>Alle gewählten Shops sind deaktiviert.</p>
+                )
+              )}
+              <label>
+                Sortierung beim Öffnen
+                <select name="sort" defaultValue={w.sort || ""}>
+                  <option value="">Relevanz</option>
+                  <option value="1">Preis aufsteigend</option>
+                  <option value="-1">Preis absteigend</option>
+                  <option value="shop">Shop A–Z</option>
+                </select>
+              </label>
+            </>
           )}
-          <label>
-            Sortierung beim Öffnen
-            <select name="sort" defaultValue={w.sort || ""}>
-              <option value="">Relevanz</option>
-              <option value="1">Preis aufsteigend</option>
-              <option value="-1">Preis absteigend</option>
-              <option value="shop">Shop A–Z</option>
-            </select>
-          </label>
           <label className="pick">
             <input
               type="checkbox"
@@ -458,14 +642,16 @@ function SettingsDialog({
           {useFilters && (
             <details>
               <summary>Filter bearbeiten</summary>
-              <label className="pick">
-                <input
-                  type="checkbox"
-                  checked={!!draft.allWords}
-                  onChange={(e) => update("allWords", e.target.checked)}
-                />
-                Alle Suchwörter
-              </label>
+              {!listing && (
+                <label className="pick">
+                  <input
+                    type="checkbox"
+                    checked={!!draft.allWords}
+                    onChange={(e) => update("allWords", e.target.checked)}
+                  />
+                  Alle Suchwörter
+                </label>
+              )}
               <p>Mehrere Werte pro Feld mit Semikolon trennen.</p>
               {Object.entries(fields).map(([k, name]) => (
                 <label key={k}>
@@ -623,7 +809,9 @@ function SettingsDialog({
             className="primary"
             disabled={
               !term.trim() ||
-              !chosen.length ||
+              (listing
+                ? !sid || (changedPage && !validPreview)
+                : !chosen.length) ||
               !!invalid ||
               (useWithin && !!refinement(within).error)
             }

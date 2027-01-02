@@ -69,7 +69,7 @@ async function api(url, data, signal) {
             ? 60000
             : url === "/api/browser"
               ? 60000
-              : data?.action === "recheckCheck"
+              : ["recheckCheck", "previewListing"].includes(data?.action)
                 ? 115000
                 : url === "/api/transfer" || url === "/api/advice"
                   ? 32000
@@ -788,16 +788,23 @@ export default function App() {
         )}
       </main>
     );
+  const catalog = groups.flatMap((g) => g.shops.filter((s) => !s.shopRef));
+  const rootId = (s) => s.shopRef || s.id;
   function edit(m) {
     trial.current++;
     M(
       m.kind === "shop"
         ? {
             ...m,
-            paramNames: articleParams[m.id]?.join(", ") || "",
-            articleMode: articleModes[m.id] || "sku",
+            memberships: m.id
+              ? groups
+                  .filter((g) => g.shops.some((s) => rootId(s) === rootId(m)))
+                  .map((g) => g.id)
+              : [],
+            paramNames: articleParams[rootId(m)]?.join(", ") || "",
+            articleMode: articleModes[rootId(m)] || "sku",
             listMode: m.mode,
-            mode: modes[m.id] || m.mode || "auto",
+            mode: modes[rootId(m)] || m.mode || "auto",
           }
         : m,
     );
@@ -1179,7 +1186,8 @@ export default function App() {
   }
   async function save(e) {
     e.preventDefault();
-    let { kind, mode, listMode, articleMode, paramNames, ...m } = modal;
+    let { kind, mode, listMode, articleMode, paramNames, memberships, ...m } =
+      modal;
     if (listMode) m.mode = listMode;
     else delete m.mode;
     if (saving) return;
@@ -1218,7 +1226,20 @@ export default function App() {
           savingName(false);
         }
       }
-      const shopId = m.id || uid();
+      const shopId = m.shopRef || m.id || uid();
+      const targets = new Set([...memberships, group.id]);
+      if (
+        groups.some(
+          (g) =>
+            targets.has(g.id) &&
+            g.shops.length >= 100 &&
+            !g.shops.some((s) => rootId(s) === shopId),
+        )
+      ) {
+        T({ error: "Maximal 100 Shops pro Gruppe." });
+        return;
+      }
+      delete m.shopRef;
       const names = [
         ...new Set((paramNames || "").split(/[\s,;]+/).filter(Boolean)),
       ];
@@ -1251,12 +1272,25 @@ export default function App() {
         else delete next[shopId];
         return next;
       });
-      update({
-        ...group,
-        shops: m.id
-          ? group.shops.map((s) => (s.id == m.id ? m : s))
-          : [...group.shops, { ...m, id: shopId }],
-      });
+      G(
+        groups.map((g) => {
+          const member = g.shops.find((s) => rootId(s) === shopId);
+          if (member && member.shopRef && !targets.has(g.id))
+            return { ...g, shops: g.shops.filter((s) => s !== member) };
+          if (!member && !targets.has(g.id)) return g;
+          const entry = {
+            ...m,
+            id: member?.id || (g.id === group.id && !m.id ? shopId : uid()),
+          };
+          if (entry.id !== shopId) entry.shopRef = shopId;
+          return {
+            ...g,
+            shops: member
+              ? g.shops.map((s) => (s === member ? entry : s))
+              : [...g.shops, entry],
+          };
+        }),
+      );
     }
     M(null);
   }
@@ -2028,6 +2062,80 @@ export default function App() {
                   {modal.kind === "group" && field("name", "Name", "", true)}
                   {modal.kind == "shop" && (
                     <>
+                      {!modal.id && (
+                        <label>
+                          Vorhandenen Shop zuordnen
+                          <select
+                            value=""
+                            onChange={(e) => {
+                              const shop = catalog.find(
+                                (s) => s.id === e.target.value,
+                              );
+                              if (group.shops.length >= 100) {
+                                T({ error: "Maximal 100 Shops pro Gruppe." });
+                                return;
+                              }
+                              if (shop)
+                                update({
+                                  ...group,
+                                  shops: [
+                                    ...group.shops,
+                                    { ...shop, id: uid(), shopRef: shop.id },
+                                  ],
+                                });
+                            }}
+                          >
+                            <option value="">Shop auswählen …</option>
+                            {catalog
+                              .filter(
+                                (s) =>
+                                  !group.shops.some((x) => rootId(x) === s.id),
+                              )
+                              .map((s) => (
+                                <option key={s.id} value={s.id}>
+                                  {s.name} · {new URL(s.url).hostname}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                      )}
+                      {groups.length > 1 && (
+                        <details className="shopMembership">
+                          <summary>Shopgruppen zuordnen</summary>
+                          <p>
+                            Alle Gruppen teilen die Shop-Konfiguration. Der
+                            Aktiv-Schalter gilt je Gruppe.
+                          </p>
+                          {groups.map((g) => {
+                            const fixed =
+                              g.id === group.id ||
+                              (modal.id &&
+                                g.shops.some((s) => s.id === rootId(modal)));
+                            return (
+                              <label key={g.id}>
+                                <input
+                                  type="checkbox"
+                                  disabled={!!fixed}
+                                  checked={
+                                    !!fixed || modal.memberships.includes(g.id)
+                                  }
+                                  onChange={(e) =>
+                                    M({
+                                      ...modal,
+                                      memberships: e.target.checked
+                                        ? [...modal.memberships, g.id]
+                                        : modal.memberships.filter(
+                                            (id) => id !== g.id,
+                                          ),
+                                    })
+                                  }
+                                />
+                                {g.name}
+                              </label>
+                            );
+                          })}
+                        </details>
+                      )}
                       {field("url", "Shop-Adresse", "https://shop.de", true)}
                       {field(
                         "name",
@@ -2416,7 +2524,13 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => {
-                          if (confirm(modal.name + " löschen?")) {
+                          if (
+                            confirm(
+                              modal.kind === "shop"
+                                ? modal.name + " aus dieser Gruppe entfernen?"
+                                : modal.name + " löschen?",
+                            )
+                          ) {
                             if (modal.kind == "shop")
                               update({
                                 ...group,
@@ -2431,7 +2545,9 @@ export default function App() {
                         }}
                       >
                         <Trash2 />
-                        Löschen
+                        {modal.kind === "shop"
+                          ? "Aus Gruppe entfernen"
+                          : "Löschen"}
                       </button>
                     )}
                     <button className="primary">

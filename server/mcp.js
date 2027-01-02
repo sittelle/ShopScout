@@ -81,7 +81,11 @@ export function makeServer(db, run = db.search || search) {
       url: url.optional(),
       ...config,
     },
-    async ({ shopId, ...patch }, { shop }) => {
+    async ({ shopId, ...patch }, { shop, data }) => {
+      if (shop.shopRef)
+        shop = data.groups
+          .flatMap((g) => g.shops)
+          .find((s) => s.id === shop.shopRef);
       if (patch.name === "")
         patch.name = await resolveName({ ...shop, ...patch });
       return Object.assign(shop, patch);

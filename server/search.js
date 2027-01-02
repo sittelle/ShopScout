@@ -205,6 +205,11 @@ export function checkAccess($) {
 export async function search(s, q, read = page, analyze = false) {
   let base = check(s.url),
     path = s.path;
+  if (s.listingUrl) {
+    path = s.listingUrl;
+    q = "";
+    return lookup("");
+  }
   if (!q?.trim()) throw Error("Suchbegriff fehlt");
   if (!path) {
     let [u, $] = await read(base);
@@ -214,7 +219,8 @@ export async function search(s, q, read = page, analyze = false) {
   if (!path.includes("{q}")) throw Error("In der Suchadresse fehlt {q}.");
   async function lookup(term) {
     const target = check(
-      new URL(path.replaceAll("{q}", encodeURIComponent(term)), base),
+      s.listingUrl ||
+        new URL(path.replaceAll("{q}", encodeURIComponent(term)), base),
     );
     if (host(target) !== host(base))
       throw Error("Suchadresse muss zum Shop gehören.");
@@ -230,6 +236,13 @@ export async function search(s, q, read = page, analyze = false) {
   }
   async function lookupPage(u, $) {
     checkAccess($);
+    if (
+      s.listingUrl &&
+      $(
+        'meta[property="og:type"][content="product"],body.single-product,body.template-product',
+      ).length
+    )
+      throw Error("Bitte eine Ergebnisseite statt einer Artikelseite angeben.");
     // Shopify can fill the same product grid with recommendations even at zero hits.
     const emptyTitle =
       /^(?:(?:suche|search)\s*[:–-]\s*)?0\s+(?:ergebnisse|treffer|suchergebnisse|results|products)\b/i.test(

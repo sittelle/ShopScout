@@ -107,13 +107,19 @@ export function transfers(store, fetchFile = fetchGroupFile) {
             notes.push(link.name + " fehlt in der Quelle");
             continue;
           }
-          if (digest(data.groups[i]) !== link.hash) {
+          const localLinks = data.groups[i].shops.filter((s) => s.shopRef);
+          const sourceGroup = {
+            ...data.groups[i],
+            shops: data.groups[i].shops.filter((s) => !s.shopRef),
+          };
+          if (digest(sourceGroup) !== link.hash) {
             notes.push(link.name + " lokal geändert");
             continue;
           }
           const prev = link.hash,
             updated = local(g, link);
           if (link.hash !== prev) {
+            updated.shops.push(...localLinks);
             data.groups[i] = updated;
             changed++;
           }

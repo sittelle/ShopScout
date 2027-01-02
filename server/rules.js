@@ -9,6 +9,7 @@ export function withRules(db, run = search) {
   const save = db.prepare("INSERT OR REPLACE INTO shop_rules VALUES(?,?,?,?)");
   const remove = db.prepare("DELETE FROM shop_rules WHERE url=?");
   return async function lookup(shop, q, read, analyze) {
+    if (shop.listingUrl) return run(shop, q, read, analyze);
     const automatic = ![
       "path",
       "card",

@@ -1791,3 +1791,66 @@ body:has(.shade, dialog[open]) {
     padding-right: 2px;
   }
 }
+
+.shopMembership summary {
+  cursor: pointer;
+  padding: 14px 0;
+  font-weight: 650;
+}
+.shopMembership label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.shopMembership input[type="checkbox"] {
+  width: 22px;
+  flex-shrink: 0;
+  margin: 0;
+}
+.listingSetup {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.listingSetup input,
+.shopMembership + label input {
+  min-width: 0;
+  max-width: 100%;
+}
+.listingSetup .listingPreview {
+  width: 100%;
+  margin: 12px 0;
+  border: 1px solid #ccc;
+  border-radius: 12px;
+  justify-content: center;
+  min-height: 46px;
+}
+.listingSetup ul {
+  list-style: none;
+  padding: 0;
+  max-height: 30dvh;
+  overflow: auto;
+  margin: 8px 0;
+}
+.listingSetup li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid #eee;
+}
+.listingSetup li b {
+  white-space: nowrap;
+}
+.listingOpen,
+.listingSetup a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.listingOpen {
+  font-weight: 600;
+  padding: 12px 0;
+}

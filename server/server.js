@@ -117,10 +117,12 @@ createServer(async (req, res) => {
         return res.end(JSON.stringify({ text: await advice(data) }));
       if (route === "/api/browser") {
         if (data.action === "stream") return await browsers.request(data, res);
+        delete data.listingUrl;
         let original;
         if (data.checkId && ["open", "resume"].includes(data.action)) {
           const pending = saved.checkPending(data.checkId, data.id);
           data.q = pending.term;
+          data.listingUrl = pending.listingUrl;
           original = pending.diagnostics;
         }
         const response = await browsers.request(data);

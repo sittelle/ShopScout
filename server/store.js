@@ -104,7 +104,13 @@ const schema = z.object({
   articleModes: z.record(id, z.literal("url")),
   browserModes: z.record(id, z.enum(["auto", "http", "browser"])),
   disabledShopIds: z.array(id).max(20000),
-  groups: z.array(group).max(200),
+  groups: z
+    .array(
+      group.extend({
+        shops: z.array(shop.extend({ shopRef: id.optional() })).max(100),
+      }),
+    )
+    .max(200),
   fav: z.array(favorite).max(5000),
 });
 export function openStore(file) {
@@ -113,12 +119,20 @@ export function openStore(file) {
  INSERT OR IGNORE INTO state VALUES(1,0,'{"groups":[],"fav":[]}')`);
   function read() {
     let row = db.prepare("SELECT * FROM state WHERE id=1").get();
+    const state = JSON.parse(row.value);
+    const byId = new Map(
+      state.groups.flatMap((g) => g.shops.map((s) => [s.id, s])),
+    );
+    for (const g of state.groups)
+      g.shops = g.shops.map((s) =>
+        s.shopRef ? { ...byId.get(s.shopRef), ...s } : s,
+      );
     return {
       articleParams: {},
       articleModes: {},
       browserModes: {},
       disabledShopIds: [],
-      ...JSON.parse(row.value),
+      ...state,
       rev: row.rev,
     };
   }
@@ -134,6 +148,39 @@ export function openStore(file) {
       ids = [...v.groups, ...v.groups.flatMap((g) => g.shops)].map((i) => i.id);
     if (new Set(ids).size !== ids.length) throw Error("Doppelte ID");
     const shopIds = new Set(v.groups.flatMap((g) => g.shops.map((s) => s.id)));
+    // Each group has its own membership ID. Only the original stores shop configuration.
+    const all = v.groups.flatMap((g) => g.shops);
+    const roots = new Map(all.filter((s) => !s.shopRef).map((s) => [s.id, s]));
+    const promoted = new Map();
+    for (const s of all) {
+      if (!s.shopRef || roots.has(s.shopRef)) continue;
+      if (shopIds.has(s.shopRef)) throw Error("Ungültige Shop-Verknüpfung.");
+      if (promoted.has(s.shopRef)) s.shopRef = promoted.get(s.shopRef);
+      else {
+        // Removing the original group must not remove a shop from other groups.
+        promoted.set(s.shopRef, s.id);
+        delete s.shopRef;
+        roots.set(s.id, s);
+      }
+    }
+    for (const g of v.groups) {
+      const members = new Set();
+      g.shops = g.shops.map((s) => {
+        const key = s.shopRef || s.id;
+        if (members.has(key)) throw Error("Shop bereits in der Gruppe.");
+        members.add(key);
+        if (!s.shopRef) return s;
+        for (const settings of [
+          v.articleParams,
+          v.articleModes,
+          v.browserModes,
+        ]) {
+          if (Object.hasOwn(settings, key)) settings[s.id] = settings[key];
+          else delete settings[s.id];
+        }
+        return { id: s.id, shopRef: key };
+      });
+    }
     v.articleParams = Object.fromEntries(
       Object.entries(v.articleParams).filter(([id]) => shopIds.has(id)),
     );

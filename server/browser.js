@@ -768,27 +768,34 @@ export function browserService(store, start = launch) {
       if (data.action === "open") {
         const job = (current.job = await acquire(shop, true, current.viewport));
         const base = check(shop.url);
-        let path = shop.path;
-        if (!path || !data.q) await job.visit(base);
-        if (data.q && !path) {
-          const html = await job.tab.content();
-          const $ = load(html);
-          if (!needsVerification($)) {
-            checkAccess($);
-            path = formPath($, check(job.tab.url())) || "/search?q={q}";
+        if (data.listingUrl) {
+          const target = check(data.listingUrl);
+          if (host(target) !== host(base)) throw Error("Fremde Domain");
+          current.listingUrl = target.href;
+          await job.visit(target);
+        } else {
+          let path = shop.path;
+          if (!path || !data.q) await job.visit(base);
+          if (data.q && !path) {
+            const html = await job.tab.content();
+            const $ = load(html);
+            if (!needsVerification($)) {
+              checkAccess($);
+              path = formPath($, check(job.tab.url())) || "/search?q={q}";
+            }
           }
-        }
-        current.path = path;
-        if (path && typeof data.q === "string" && data.q.trim())
-          await job.visit(
-            new URL(
-              path.replaceAll(
-                "{q}",
-                encodeURIComponent(data.q.trim().slice(0, 300)),
+          current.path = path;
+          if (path && typeof data.q === "string" && data.q.trim())
+            await job.visit(
+              new URL(
+                path.replaceAll(
+                  "{q}",
+                  encodeURIComponent(data.q.trim().slice(0, 300)),
+                ),
+                base,
               ),
-              base,
-            ),
-          );
+            );
+        }
       }
       const { tab, verify } = current.job;
       // A retained search tab already has the shop open. Resize once before
@@ -819,7 +826,11 @@ export function browserService(store, start = launch) {
           read.more = current.job.read.more;
           read.browser = true;
           const result = await search(
-            { ...shop, path: current.path || shop.path },
+            {
+              ...shop,
+              listingUrl: current.listingUrl,
+              path: current.path || shop.path,
+            },
             current.q,
             read,
           );

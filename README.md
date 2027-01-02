@@ -79,6 +79,18 @@ Du kannst bis zu fünf Klammerpaare ineinander verschachteln und 512 Zeichen ver
 
 Suchaufträge laden Artikelseiten außerdem nur bei neuen Artikeln oder geändertem Preis. Kann eine Seite nicht geladen werden, versucht es der nächste Lauf erneut. Die Trefferzahl enthält nur Artikel, die ohne weiteren Seitenaufruf als passend erkannt wurden, sowie neu geprüfte Artikel. Ändern sich Suchkriterien, Shopauswahl oder Shopgruppe eines Auftrags, entfernt ShopScout dessen bisherige Meldungen.
 
+## Shops in mehreren Gruppen
+
+Unter **Shopgruppen → Shop hinzufügen** kannst du einen Shop manuell anlegen oder einen vorhandenen Shop auswählen, auch aus einer importierten oder synchronisierten Liste. Unter **Shopgruppen zuordnen** legst du beim Anlegen oder Bearbeiten weitere Gruppen fest. Alle Zuordnungen teilen die Konfiguration. Der Aktiv-Schalter gilt pro Gruppe. Entfernst du die ursprüngliche Zuordnung, bleibt die Konfiguration in den übrigen Gruppen erhalten. Bestehende, unabhängig angelegte Shops bleiben getrennt.
+
+## Filterseiten überwachen
+
+1. Öffne **Aufträge → Seite überwachen** und füge die vollständige öffentliche HTTPS-Adresse einer Ergebnis- oder Kategorieseite ein. Die Filter müssen in der URL enthalten sein. Alle Nutzer der Instanz sehen die Adresse.
+2. ShopScout erkennt den Shop anhand der Domain. Bei mehreren passenden Zuordnungen wählst du die gewünschte Gruppe. Unter **Vorschau laden** prüfst du die Artikel und die Anzahl der geladenen Seiten. Es gelten die Artikelregeln und das Seitenlimit des Shops (standardmäßig drei Seiten). Für neue Aufträge muss die Vorschau mindestens einen Artikel enthalten.
+3. Vergib einen Namen und wähle das Intervall (Vorgabe täglich). Optional kannst du Ergebnisse zusätzlich filtern. Die Vorschau dient beim Speichern als stiller erster Preisvergleich. Weitere Läufe melden neue Treffer und Preisänderungen über den zentral eingestellten Kanal. Eine andere URL erfordert eine neue Vorschau. Umbenennen erhält die Preise.
+
+Alle Filterparameter bleiben beim Seitenabruf erhalten. Die Einstellung zur Artikelerkennung betrifft nur den Vergleich der einzelnen Produktlinks. Bei späteren manuellen Prüfungen öffnet ShopScout die überwachte Seite.
+
 ## Gespeicherte Suchen und Preisvergleich
 
 Beim Speichern und Bearbeiten eines Auftrags kannst du die aktiven Filter und die Suche innerhalb der Ergebnisse unabhängig voneinander ein- oder ausschalten. Den Suchtext für die Ergebnisse kannst du im Auftrag ändern. Beim Öffnen der Suche gelten die ausgewählten Kriterien auch in der App.

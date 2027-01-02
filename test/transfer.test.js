@@ -190,3 +190,41 @@ test("Einmalimport mit identischem Inhalt wird ohne neue IDs angebunden", async 
   assert.equal(db.read().groups[0].shops[0].id, before.shops[0].id);
   assert.equal(db.read().groups[0].shops[0].title, "h1");
 });
+
+test("Linked shop memberships follow list sync, keep independent switches and survive original removal", async (t) => {
+  const db = openStore(":memory:");
+  t.after(() => db.close());
+  const file = fixture();
+  const { request } = transfers(db, async () => file);
+  const { signature } = await request({ action: "preview", address });
+  await request({
+    action: "import",
+    address,
+    signature,
+    hours: 1,
+    selected: ["a", "b"],
+  });
+  const state = db.read();
+  const [a, b] = state.groups;
+  const source = a.shops[0];
+  b.shops.push({ ...source, id: "linked", shopRef: source.id });
+  state.disabledShopIds = ["linked"];
+  state.articleParams = { [source.id]: ["pid"] };
+  db.write(state);
+  file.groups[0].shops[0].title = "h4";
+  file.groups[1].name = "Updated";
+  const {
+    feeds: [{ id }],
+  } = await request({ action: "list" });
+  await request({ action: "sync", id });
+  const updated = db.read();
+  assert.equal(updated.groups[1].name, "Updated");
+  assert.equal(updated.groups[1].shops[1].title, "h4");
+  assert.deepEqual(updated.disabledShopIds, ["linked"]);
+  assert.deepEqual(updated.articleParams.linked, ["pid"]);
+  updated.groups.shift();
+  db.write(updated);
+  const retained = db.read().groups[0].shops[1];
+  assert.equal(retained.shopRef, undefined);
+  assert.equal(retained.title, "h4");
+});

@@ -1071,3 +1071,138 @@ test("Removing identifying parameters does not merge different shop SKUs", async
     ["15 € → 10 €"],
   );
 });
+
+test("Filter pages preserve query options, preview both pages and track new products and prices across restarts", async (t) => {
+  const { search } = await import("../server/search.js");
+  const { load } = await import("cheerio");
+  const { store } = fixture(t);
+  const listingUrl = "https://www.example.org/sale?size=43&brand=A%20B&brand=C";
+  const calls = [];
+  let price = 40,
+    extra = false;
+  store.search = (shop, q) =>
+    search({ ...shop, path: "/wrong?q={q}" }, q, async (u) => {
+      calls.push(u.href);
+      const second = u.searchParams.has("page");
+      const product = (id, n) =>
+        '<div class="product"><a href="/item' +
+        id +
+        '"><h2>Schuh ' +
+        id +
+        '</h2></a><span class="price">' +
+        n +
+        " €</span></div>";
+      return [
+        u,
+        load(
+          second
+            ? product(2, price) + (extra ? product(3, 27) : "")
+            : product(1, 35) +
+                '<a rel="next" href="' +
+                listingUrl +
+                '&page=2">Weiter</a>',
+        ),
+      ];
+    });
+  const svc = watches(store);
+  const input = { sid: "s", listingUrl };
+  const preview = await svc.request({ ...input, action: "previewListing" });
+  assert.equal(preview.count, 2);
+  assert.equal(preview.pages, 2);
+  const {
+    watches: [{ id }],
+    unread,
+  } = await svc.request({
+    ...input,
+    action: "save",
+    hours: 0,
+    q: "Nur Angebote",
+    previewToken: preview.token,
+  });
+  assert.equal(unread, 0);
+  assert.deepEqual(calls, [listingUrl, listingUrl + "&page=2"]);
+  const next = watches(store);
+  await next.request({ action: "save", id, q: "Umbenannt", hours: 0 });
+  price = 31;
+  extra = true;
+  await next.run(id);
+  await next.run(id);
+  const list = await next.request({ action: "list" });
+  assert.equal(list.unread, 2);
+  assert.deepEqual(list.alerts.map((x) => x.change).sort(), [
+    "40 € → 31 €",
+    "Neu",
+  ]);
+  assert.ok(list.alerts.every((x) => x.q === "Umbenannt"));
+  assert.equal(calls[2], listingUrl);
+});
+test("Page watches require an enabled matching shop and a preview for this exact URL", async (t) => {
+  const { store, items } = fixture(t);
+  const svc = watches(store);
+  const input = {
+    action: "previewListing",
+    sid: "s",
+    listingUrl: "https://example.org/sale",
+  };
+  for (const listingUrl of [
+    "https://example.org.evil.org",
+    "http://example.org",
+    "https://user@example.org",
+    "https://127.0.0.1/",
+  ])
+    await assert.rejects(svc.request({ ...input, listingUrl }));
+  const preview = await svc.request(input);
+  await assert.rejects(
+    svc.request({
+      ...input,
+      action: "save",
+      q: "Sale",
+      hours: 1,
+      listingUrl: input.listingUrl + "?page=2",
+      previewToken: preview.token,
+    }),
+    /Vorschau/,
+  );
+  items.length = 0;
+  await assert.rejects(svc.request(input), /Keine Artikel/);
+  store.write({ ...store.read(), disabledShopIds: ["s"] });
+  await assert.rejects(svc.request(input), /aktivieren/);
+});
+
+test("Scheduled listing checks and manual retries use the original filter URL, never the watch title", async (t) => {
+  const { store, items } = fixture(t);
+  const svc = watches(store);
+  const input = { sid: "s", listingUrl: "https://example.org/sale?size=43" };
+  const preview = await svc.request({ ...input, action: "previewListing" });
+  const {
+    watches: [{ next }],
+  } = await svc.request({
+    ...input,
+    action: "save",
+    hours: 1,
+    q: "Mein Sale",
+    previewToken: preview.token,
+  });
+  t.mock.method(Date, "now", () => next + 100);
+  let blocked = true;
+  const calls = [];
+  store.search = async (shop, q) => {
+    calls.push([shop.listingUrl, q]);
+    if (blocked) throw Object.assign(Error(), { verification: true });
+    return { items };
+  };
+  await svc.tick();
+  const {
+    checks: [{ key }],
+  } = await svc.request({ action: "count" });
+  assert.equal(svc.checkPending(key, "s").listingUrl, input.listingUrl);
+  blocked = false;
+  items[0].price = "10 €";
+  await svc.request({ action: "recheckCheck", sid: "s", key });
+  assert.deepEqual(calls, [
+    [input.listingUrl, ""],
+    [input.listingUrl, ""],
+  ]);
+  const { alerts } = await svc.request({ action: "list" });
+  assert.equal(alerts[0].change, "35 € → 10 €");
+});

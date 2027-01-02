@@ -35,6 +35,7 @@ const filters = z.object({
 const query = z.object({
   gid: text,
   q: text.min(1),
+  listingUrl: z.string().trim().min(1).max(2048).optional(),
   filter: text.default(""),
   sort: z.enum(["", "1", "-1", "shop"]).default(""),
   shops: z.array(text).max(100).nullish(),
@@ -49,7 +50,7 @@ function criteriaKey(w) {
     .map(([k, v]) => [k, Array.isArray(v) ? [...v].sort() : v])
     .sort(([a], [b]) => a.localeCompare(b));
   const shops = w.filter ? [w.filter] : [...(w.shops || [])].sort();
-  return JSON.stringify([w.q, w.gid, shops, filters]);
+  return JSON.stringify([w.listingUrl || w.q, w.gid, shops, filters]);
 }
 const host = (url) => check(url).hostname.replace(/^www\./, "");
 export function watches(store, deliver = send) {
@@ -57,6 +58,60 @@ export function watches(store, deliver = send) {
   db.exec(`CREATE TABLE IF NOT EXISTS watches (id TEXT PRIMARY KEY, config TEXT, bot TEXT, snapshot TEXT);
  CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY, watch TEXT, data TEXT, unread INTEGER DEFAULT 1)`);
   const prices = watchPrices(db);
+  const previews = new Map();
+  function listing(state, sid, address) {
+    if (typeof address !== "string" || address.length > 2048)
+      throw Error("Bitte eine gültige Filterseite angeben.");
+    const url = check(address);
+    const group = state.groups.find((g) => g.shops.some((s) => s.id === sid));
+    const shop = group?.shops.find((s) => s.id === sid);
+    if (!shop || host(shop.url) !== host(url))
+      throw Error("Die URL muss zu einem eingerichteten Shop gehören.");
+    if (state.disabledShopIds.includes(sid))
+      throw Error("Bitte den Shop zuerst aktivieren.");
+    return { group, shop, listingUrl: url.href };
+  }
+  const lookup = (shop, term, listingUrl) =>
+    listingUrl
+      ? store.search({ ...shop, listingUrl }, "")
+      : store.search(shop, term);
+  async function preview(data) {
+    const state = store.read();
+    const { shop, listingUrl } = listing(state, data.sid, data.listingUrl);
+    const result = await lookup(shop, "", listingUrl);
+    if (result.verification)
+      throw Error(
+        "Der Shop verlangt eine Prüfung. Bitte zuerst im Shopdialog prüfen.",
+      );
+    if (result.items?.length === 1 && result.items[0].url === listingUrl)
+      throw Error("Bitte eine Ergebnisseite statt einer Artikelseite angeben.");
+    if (!result.items?.length)
+      throw Error(
+        "Keine Artikel erkannt. Bitte Filterseite und Shop-Konfiguration prüfen.",
+      );
+    const token = randomUUID();
+    for (const [key, value] of previews)
+      if (value.until < Date.now()) previews.delete(key);
+    if (previews.size >= 10) previews.delete(previews.keys().next().value);
+    previews.set(token, {
+      sid: shop.id,
+      listingUrl,
+      result,
+      config: JSON.stringify(shop),
+      until: Date.now() + 600000,
+    });
+    return {
+      token,
+      count: result.items.length,
+      pages: result.pages || 1,
+      partial: !!(result.partial || result.limited),
+      items: result.items.slice(0, 8).map(({ name, url, price }) => ({
+        name,
+        url,
+        price: withCurrency(price, shop.currency),
+      })),
+    };
+  }
   const telegram = telegramSettings(db, deliver);
   const configs = () =>
     db
@@ -140,6 +195,7 @@ export function watches(store, deliver = send) {
       throw Error("Auftrag läuft noch. Bitte kurz warten.");
     return {
       ...pending,
+      listingUrl: get(pending.watch).listingUrl,
       diagnostics: get(pending.watch).pending.find((c) => c.key === key)
         ?.diagnostics,
     };
@@ -156,21 +212,21 @@ export function watches(store, deliver = send) {
   }
   // Try again without the user, e.g. after another check unlocked the shop.
   async function recheck(key, sid) {
-    const { gid, term } = checkPending(key, sid);
+    const { gid, term, listingUrl } = checkPending(key, sid);
     const shop = store
       .read()
       .groups.find((g) => g.id === gid)
       .shops.find((s) => s.id === sid);
     let result;
     try {
-      result = await store.search(shop, term);
+      result = await lookup(shop, term, listingUrl);
     } catch (e) {
       if (e.verification) return;
       throw e;
     }
     if (!result.verification) await resolveCheck(key, sid, result);
   }
-  async function run(id, completion) {
+  async function run(id, completion, initial) {
     const w = get(id);
     if (!w || active.has(id)) return;
     const job = {
@@ -238,7 +294,10 @@ export function watches(store, deliver = send) {
       for (const shop of shops) {
         await checkpoint();
         try {
-          const result = completion?.result ?? (await store.search(shop, w.q));
+          const result =
+            completion?.result ??
+            initial ??
+            (await lookup(shop, w.q, w.listingUrl));
           await checkpoint();
           if (result.verification)
             throw Object.assign(Error(), {
@@ -269,7 +328,7 @@ export function watches(store, deliver = send) {
             if (seen.has(key)) continue;
             [item] = rank(
               [{ ...item, price: withCurrency(item.price, shop.currency) }],
-              w.q,
+              w.listingUrl ? "" : w.q,
             );
             let match = matches(item, criteria);
             if (match) total++;
@@ -285,7 +344,7 @@ export function watches(store, deliver = send) {
               before &&
               change &&
               host(u) === host(shop.url) &&
-              needsPage(item, criteria)
+              needsPage(item, criteria, !!w.listingUrl)
             ) {
               const meta =
                 failures < 3 ? await store.details(link) : { detailStatus: "" };
@@ -435,6 +494,7 @@ export function watches(store, deliver = send) {
     const { id, action, hours } = data;
     if (typeof action === "string" && action.startsWith("telegram"))
       return telegram.request(data);
+    if (action === "previewListing") return preview(data);
     if (action === "count")
       return { unread: unread(), checks: pendingChecks() };
     if (action === "skipCheck") {
@@ -477,7 +537,36 @@ export function watches(store, deliver = send) {
     const job = active.get(id);
     if (!old && configs().length >= 50)
       throw Error("Maximal 50 gespeicherte Suchen.");
-    const parsed = query.safeParse({ ...old, ...data });
+    const input = { ...old, ...data };
+    let initial;
+    if (input.listingUrl !== undefined || old?.listingUrl) {
+      const sid = data.sid ?? old?.filter;
+      const { shop, group, listingUrl } = listing(
+        store.read(),
+        sid,
+        input.listingUrl,
+      );
+      Object.assign(input, {
+        gid: group.id,
+        filter: sid,
+        shops: [sid],
+        listingUrl,
+        facets: { ...input.facets, allWords: false },
+      });
+      if (old?.listingUrl !== listingUrl || old?.filter !== sid) {
+        const p = previews.get(data.previewToken);
+        if (
+          !p ||
+          p.until < Date.now() ||
+          p.sid !== sid ||
+          p.listingUrl !== listingUrl ||
+          p.config !== JSON.stringify(shop)
+        )
+          throw Error("Bitte die Seite erneut in der Vorschau prüfen.");
+        initial = p.result;
+      }
+    }
+    const parsed = query.safeParse(input);
     if (!parsed.success) throw Error("Suchbegriff und Suchoptionen prüfen.");
     const updated = parsed.data;
     const problem = refinement(updated.facets.within).error;
@@ -500,7 +589,13 @@ export function watches(store, deliver = send) {
       (f.minPrice && f.maxPrice && Number(f.minPrice) > Number(f.maxPrice))
     )
       throw Error("Bitte die Preisgrenzen prüfen.");
-    const replaced = old && (old.q !== updated.q || old.gid !== updated.gid);
+    const replaced =
+      old &&
+      (old.gid !== updated.gid ||
+        (updated.listingUrl
+          ? old.listingUrl !== updated.listingUrl ||
+            old.filter !== updated.filter
+          : old.q !== updated.q));
     const w = { ...old, ...updated, id: old?.id ?? randomUUID(), hours };
     if (!old || replaced) {
       Object.assign(w, { last: 0, message: "Noch nicht geprüft", pending: [] });
@@ -529,7 +624,10 @@ export function watches(store, deliver = send) {
     }
     // Even if the term is changed back, an older run must not repopulate the baseline.
     if (replaced && job) job.replaced = true;
-    if (hours && !job) void tick();
+    if (initial && !job) {
+      previews.delete(data.previewToken);
+      await run(w.id, undefined, initial);
+    } else if (hours && !job) void tick();
     return list();
   }
   return { request, tick, run, checkPending, resolveCheck };
